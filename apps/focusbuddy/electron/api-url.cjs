@@ -1,10 +1,13 @@
+// El cliente local empieza en la API del equipo; el canal oficial requiere un destino explícito.
 const DEFAULT_API_BASE_URL = 'http://localhost:3000/api/v1'
 const LOCAL_API_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+// Los errores de configuración comparten un tipo reconocible para quien prepara el cliente.
 function invalidApiUrl(message = 'La URL de la API de Konea no es válida.') {
   return new TypeError(message)
 }
 
+// Validamos el destino antes de usarlo: HTTPS para remoto y HTTP solo en este equipo.
 function parseApiBaseUrl(candidate, { allowSuffix = false } = {}) {
   if (typeof candidate !== 'string' || !candidate.trim()) {
     throw invalidApiUrl()
@@ -17,6 +20,7 @@ function parseApiBaseUrl(candidate, { allowSuffix = false } = {}) {
     throw invalidApiUrl()
   }
 
+  // La dirección no debe convertirse en un lugar donde se guarden credenciales por accidente.
   if (url.username || url.password) {
     throw invalidApiUrl('La URL de la API no puede incluir credenciales.')
   }
@@ -36,6 +40,7 @@ function parseApiBaseUrl(candidate, { allowSuffix = false } = {}) {
   return url
 }
 
+// Quitamos barras finales para construir las rutas sin dobles separadores.
 function normalizeApiBaseUrl(candidate) {
   const url = parseApiBaseUrl(candidate)
   const path = url.pathname.replace(/\/+$/, '')
@@ -44,6 +49,7 @@ function normalizeApiBaseUrl(candidate) {
   return url.toString().replace(/\/$/, '')
 }
 
+// A partir del origen web conservamos solo la raíz de la API, sin parámetros del navegador.
 function apiBaseUrlFromAppUrl(candidate) {
   const appUrl = parseApiBaseUrl(candidate, { allowSuffix: true })
   appUrl.pathname = '/api/v1'
@@ -52,6 +58,7 @@ function apiBaseUrlFromAppUrl(candidate) {
   return normalizeApiBaseUrl(appUrl.toString())
 }
 
+// Local y Oficial tienen destinos distintos; un instalador oficial no debe apuntar a una red privada.
 function normalizeChannelApiUrl(candidate, channel = 'local') {
   const normalized = normalizeApiBaseUrl(candidate)
   const url = new URL(normalized)
@@ -64,6 +71,7 @@ function normalizeChannelApiUrl(candidate, channel = 'local') {
       )
     }
   } else if (channel === 'production') {
+    // El instalador oficial rechaza loopback, redes privadas y nombres reservados para entornos internos.
     const ipv4 = hostname.split('.').map(Number)
     const isPrivateIpv4 =
       /^\d+\.\d+\.\d+\.\d+$/.test(hostname) &&
@@ -98,6 +106,7 @@ function normalizeChannelApiUrl(candidate, channel = 'local') {
   return normalized
 }
 
+// La ruta de una operación debe permanecer dentro de la API que se configuró.
 function buildApiUrl(apiBaseUrl, resourcePath) {
   const normalizedBase = normalizeApiBaseUrl(apiBaseUrl)
   if (
@@ -117,6 +126,7 @@ function buildApiUrl(apiBaseUrl, resourcePath) {
     throw invalidApiUrl('La ruta solicitada de la API no es válida.')
   }
 
+  // Comprobamos origen y prefijo después de resolver la URL para detectar escapes de ruta.
   const base = new URL(`${normalizedBase}/`)
   const basePath = base.pathname.replace(/\/+$/, '')
   if (
@@ -130,6 +140,7 @@ function buildApiUrl(apiBaseUrl, resourcePath) {
   return result.toString()
 }
 
+// El instalador usa su configuración incorporada; los ajustes del entorno quedan para desarrollo.
 function selectApiBaseUrl({
   isPackaged,
   channel = 'local',

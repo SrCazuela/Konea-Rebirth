@@ -1,3 +1,5 @@
+// La bienvenida permite conocer las funciones antes de ingresar al portal.
+
 import {
   useLayoutEffect,
   useRef,
@@ -32,6 +34,7 @@ type IconName =
   | 'heart'
   | 'code'
 
+// Los iconos de la bienvenida se reutilizan sin convertir cada dibujo en una imagen externa.
 function Icon({
   name,
   className = '',
@@ -118,10 +121,12 @@ const previewTabs = [
 
 type PreviewTab = (typeof previewTabs)[number]['id']
 
+// La muestra permite explorar comunidad, organización y estudio antes de crear una cuenta.
 function CampusPreview({ motionEnabled }: { motionEnabled: boolean }) {
   const [tab, setTab] = useState<PreviewTab>('community')
   const previewRef = useRef<HTMLDivElement>(null)
 
+  // Las pestañas de la muestra conservan selección y foco al utilizar flechas, Home o End.
   function navigateTabs(
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -364,6 +369,7 @@ function CampusPreview({ motionEnabled }: { motionEnabled: boolean }) {
   )
 }
 
+// La bienvenida reúne el acceso a la cuenta, la muestra del producto y sus opciones de movimiento.
 export default function LandingPage({
   apiState,
   onAuth,
@@ -379,6 +385,7 @@ export default function LandingPage({
       ? focusBuddyDownloadUrl
       : null
 
+  // Las animaciones se limitan a esta página y se revierten al salir o reducir el movimiento.
   useLayoutEffect(() => {
     const root = pageRef.current
     if (!root || !motionEnabled) return
@@ -455,6 +462,7 @@ export default function LandingPage({
       <a className="landing-skip" href="#landing-main">
         Ir al contenido
       </a>
+      {/* Marca y accesos de cuenta comparten la cabecera. */}
       <header className="landing-header">
         <a className="landing-brand" href="#top" aria-label="Konea, inicio">
           <KoneaLogo width={128} />
@@ -483,6 +491,7 @@ export default function LandingPage({
       </header>
 
       <main id="landing-main">
+        {/* El mensaje principal y la muestra del producto comparten la primera vista. */}
         <section
           className="landing-hero landing-container"
           id="top"
@@ -558,6 +567,7 @@ export default function LandingPage({
           </div>
         </div>
 
+        {/* Las funciones del producto se agrupan después de la bienvenida. */}
         <section
           className="landing-features landing-container"
           id="tu-espacio"
@@ -733,6 +743,7 @@ export default function LandingPage({
           </div>
         </section>
 
+        {/* La presentación de conexiones acompaña la idea de consentimiento mutuo. */}
         <section
           className="landing-connections landing-container"
           id="conexiones"
@@ -801,6 +812,7 @@ export default function LandingPage({
           </div>
         </section>
 
+        {/* La invitación final reúne las acciones para entrar o registrarse. */}
         <section
           className="landing-cta landing-container"
           aria-labelledby="landing-cta-title"
@@ -837,6 +849,7 @@ export default function LandingPage({
         </section>
       </main>
 
+      {/* El pie conserva marca e información de cierre. */}
       <footer className="landing-footer landing-container">
         <a
           className="landing-brand"

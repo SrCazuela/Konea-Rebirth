@@ -1,3 +1,5 @@
+// La bandeja y la campana comparten los estados de lectura que confirma el servidor.
+
 import { apiRequest } from './base'
 
 export type NotificationType =
@@ -27,6 +29,7 @@ export type KoneaNotification = {
   } | null
 }
 
+// La lista y su contador llegan juntos para que la campana coincida con el panel.
 export async function getNotifications() {
   return apiRequest<{
     notifications: KoneaNotification[]
@@ -34,6 +37,7 @@ export async function getNotifications() {
   }>('/notifications')
 }
 
+// El sondeo de la campana descarga sólo el contador que necesita.
 export async function getUnreadNotificationCount() {
   const response = await apiRequest<{ unreadCount: number }>(
     '/notifications/unread-count',
@@ -41,6 +45,7 @@ export async function getUnreadNotificationCount() {
   return response.unreadCount
 }
 
+// Marcar una notificación devuelve el nuevo contador autorizado por el servidor.
 export async function markNotificationRead(notificationId: string) {
   return apiRequest<{
     notification?: KoneaNotification
@@ -50,6 +55,7 @@ export async function markNotificationRead(notificationId: string) {
   })
 }
 
+// La lectura masiva es explícita y no depende de recorrer botones uno por uno.
 export async function markAllNotificationsRead() {
   return apiRequest<{ updated: boolean; unreadCount: number }>(
     '/notifications/read-all',

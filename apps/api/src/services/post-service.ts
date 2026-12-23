@@ -1,3 +1,6 @@
+// Las consultas del feed comparten selección, visibilidad y contadores para devolver
+// publicaciones coherentes entre pantallas.
+
 import { and, count, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '../db/client.js'
 import {
@@ -29,6 +32,7 @@ type RawPost = {
   }
 }
 
+// Usamos la misma selección de publicación y autor en los listados y en el detalle.
 const postSelection = {
   id: posts.id,
   authorId: posts.authorId,
@@ -49,6 +53,8 @@ const postSelection = {
   },
 }
 
+// La consulta base reúne publicación y autor con los filtros de acceso que le pasan sus
+// consumidores.
 async function loadPostRows(condition: SQL | undefined, limit = 50) {
   return db
     .select(postSelection)
@@ -59,6 +65,8 @@ async function loadPostRows(condition: SQL | undefined, limit = 50) {
     .limit(limit)
 }
 
+// Añadimos reacciones y comentarios al lote para que la interfaz no tenga que pedir cada
+// contador por separado.
 async function enrichPosts(rows: RawPost[], currentUser: AuthenticatedUser) {
   if (rows.length === 0) return []
 
@@ -104,6 +112,7 @@ async function enrichPosts(rows: RawPost[], currentUser: AuthenticatedUser) {
   }))
 }
 
+// El feed combina los criterios de visibilidad con el cursor y el límite solicitado.
 export async function getFeedPosts(currentUser: AuthenticatedUser) {
   const condition =
     currentUser.role === 'moderator' || currentUser.role === 'admin'
@@ -116,6 +125,8 @@ export async function getFeedPosts(currentUser: AuthenticatedUser) {
   return enrichPosts(rows, currentUser)
 }
 
+// Las publicaciones de un perfil siguen respetando quién está mirando, incluso al filtrar por
+// autor.
 export async function getPostsByAuthor(
   authorId: string,
   currentUser: AuthenticatedUser,
@@ -126,6 +137,8 @@ export async function getPostsByAuthor(
   return enrichPosts(rows, currentUser)
 }
 
+// Mostramos las publicaciones marcadas por la cuenta solo cuando el visitante puede acceder a
+// ellas.
 export async function getLikedPostsByUser(
   userId: string,
   currentUser: AuthenticatedUser,
@@ -140,6 +153,8 @@ export async function getLikedPostsByUser(
   return enrichPosts(rows, currentUser)
 }
 
+// La bandeja filtra por estado de revisión usando la misma presentación del resto de
+// publicaciones.
 export async function getModerationPosts(
   currentUser: AuthenticatedUser,
   status?: typeof posts.$inferSelect.moderationStatus,
@@ -151,6 +166,7 @@ export async function getModerationPosts(
   return enrichPosts(rows, currentUser)
 }
 
+// Aplicamos el permiso de lectura antes de devolver una publicación concreta.
 export async function getPostForUser(
   postId: string,
   currentUser: AuthenticatedUser,
@@ -167,6 +183,8 @@ export async function getPostForUser(
   return post
 }
 
+// Centralizamos las condiciones de visibilidad para que listado y detalle no tengan reglas
+// distintas.
 function postAccessCondition(currentUser: AuthenticatedUser) {
   if (currentUser.role === 'moderator' || currentUser.role === 'admin') {
     return undefined
@@ -192,6 +210,7 @@ function postAccessCondition(currentUser: AuthenticatedUser) {
   )
 }
 
+// El contador se obtiene del estado guardado, no de una suma enviada por el navegador.
 export async function getLikeCount(postId: string) {
   const [result] = await db
     .select({ total: count() })

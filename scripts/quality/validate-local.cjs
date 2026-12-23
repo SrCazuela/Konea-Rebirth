@@ -1,3 +1,5 @@
+// Ejecuta la validación sobre servicios propios y una base PostgreSQL desechable.
+// Cada comando conserva su resultado para poder relacionarlo con el código comprobado.
 const fs = require('node:fs')
 const path = require('node:path')
 const net = require('node:net')
@@ -5,6 +7,7 @@ const assert = require('node:assert/strict')
 const { spawn, spawnSync, execFileSync } = require('node:child_process')
 const { randomUUID, createHash } = require('node:crypto')
 
+// Los informes usan la fecha de Chile y una carpeta nueva para conservar evidencias anteriores.
 const root = path.resolve(__dirname, '../..')
 const date = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Santiago',
@@ -55,6 +58,7 @@ assert.ok(
 )
 const docker = process.platform === 'win32' ? 'docker.exe' : 'docker'
 const { Client } = require(path.join(root, 'node_modules/pg'))
+// Nombres y credenciales aleatorias separan esta ejecución de los servicios habituales del proyecto.
 const suffix = randomUUID().replaceAll('-', '').slice(0, 12)
 const runId = `quality-${date.replaceAll('-', '')}-${suffix}`
 const containerName = `konea-${runId}`
@@ -86,6 +90,7 @@ try {
       windowsHide: true,
     }).trim().length > 0
 } catch {}
+// Los hashes relacionan el resultado con las fuentes concretas que se ejecutaron.
 const sourceHashes = Object.fromEntries(
   [
     'package.json',
@@ -115,6 +120,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const children = []
 let containerId, environment, apiOrigin, origin
 
+// Cada verificación guarda comando, salida y resultado antes de permitir el paso siguiente.
 function command(name, arguments_, cwd = root, env = environment) {
   console.log(`START ${name}`)
   const started = new Date().toISOString()
@@ -147,6 +153,7 @@ function command(name, arguments_, cwd = root, env = environment) {
   assert.equal(result.status, 0, `${name} failed; inspect ${log}`)
   console.log(`PASS ${name}`)
 }
+// Los servicios de esta ejecución tienen logs propios y se registran para cerrarlos al terminar.
 function service(label, arguments_) {
   const fd = fs.openSync(path.join(output, 'Logs', `${label}.log`), 'w')
   const child = spawn(process.execPath, ['--no-maglev', ...arguments_], {
@@ -162,6 +169,7 @@ function service(label, arguments_) {
   children.push(child)
   return child
 }
+// Esperamos una respuesta del servicio y dejamos de esperar si su proceso ya terminó.
 async function ready(url, child) {
   for (let i = 0; i < 150; i++) {
     assert.equal(child.exitCode, null, 'Private QA service exited')
@@ -174,6 +182,7 @@ async function ready(url, child) {
   }
   throw Error('Private QA service did not become ready')
 }
+// Pedimos al sistema un puerto libre en loopback y evitamos reutilizar uno de esta misma ejecución.
 async function freePort(excluded = []) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const port = await new Promise((resolve, reject) => {
@@ -188,6 +197,7 @@ async function freePort(excluded = []) {
   }
   throw Error('Unable to allocate a private loopback port')
 }
+// Solo detenemos un proceso creado por esta ejecución y comprobamos que haya salido.
 async function stopOwnedChild(child) {
   const stopped = () =>
     child.exitCode !== null || child.signalCode !== null || !child.pid
@@ -206,6 +216,7 @@ async function stopOwnedChild(child) {
   }
   assert.ok(stopped(), 'An owned QA process did not stop')
 }
+// La validación crea su entorno, ejecuta las comprobaciones y limpia sus recursos incluso si algo falla.
 async function main() {
   try {
     execFileSync(docker, ['version', '--format', '{{.Server.Version}}'], {
@@ -254,6 +265,7 @@ async function main() {
     const dbPort = Number(binding[0].HostPort)
     assert.ok(Number.isInteger(dbPort) && dbPort > 0)
     const databaseUrl = `postgresql://konea_qa:${encodeURIComponent(password)}@127.0.0.1:${dbPort}/${database}`
+    // El entorno de pruebas usa reglas locales de KUCO y su propia base, sin consumir una IA remota.
     environment = {
       ...process.env,
       NODE_ENV: 'test',
@@ -295,6 +307,7 @@ async function main() {
         await client.end().catch(() => {})
       }
     }
+    // La secuencia comprueba migraciones, análisis, pruebas y compilación antes de abrir el navegador.
     command('01-migration-consistency', ['run', 'db:check'])
     command('02-migration-apply', ['run', 'db:migrate'])
     command('03-migration-idempotency', ['run', 'db:migrate'])
@@ -336,6 +349,7 @@ async function main() {
     console.error(error.message)
     process.exitCode = 1
   } finally {
+    // Incluso ante un fallo, comprobamos que se detengan nuestros procesos y se retire nuestro contenedor.
     const cleanupErrors = []
     for (const child of children.reverse()) {
       try {

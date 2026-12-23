@@ -1,3 +1,6 @@
+// KUCO combina flujos locales con el proveedor configurado. Una respuesta de texto no acredita
+// que se haya creado o enviado algo.
+
 import { z } from 'zod'
 import { env } from '../config/env.js'
 import type {
@@ -21,6 +24,8 @@ const requestCategories = [
 const urgencyLevels = ['low', 'medium', 'high'] as const
 const taskPriorities = ['low', 'medium', 'high'] as const
 
+// Comprobamos el JSON recibido del modelo antes de interpretar su respuesta y cualquier
+// borrador sugerido.
 const kucoAiOutputSchema = z.strictObject({
   reply: z.string().trim().min(1).max(1_200),
   action: z.enum(['none', 'manage_request', 'create_task']),
@@ -36,6 +41,8 @@ const kucoAiOutputSchema = z.strictObject({
   taskPriority: z.enum(taskPriorities),
 })
 
+// El proveedor debe devolver esta estructura; después la salida vuelve a validarse con las
+// reglas locales.
 const kucoOutputJsonSchema = {
   type: 'object',
   additionalProperties: false,
@@ -72,6 +79,8 @@ const kucoOutputJsonSchema = {
   ],
 } as const
 
+// El contexto del modelo fija el papel organizador de KUCO y separa la redacción de la
+// confirmación de acciones.
 const systemInstructions = `Eres KUCO, el asistente de organización académica de una plataforma universitaria chilena.
 Responde en español claro, empático y breve. Puedes explicar conceptos, proponer un plan de estudio y orientar al estudiante, pero no debes hacer una evaluación o entrega completa por él.
 Las acciones visibles son sugerencias: nunca afirmes que una tarea fue creada, una solicitud fue enviada o una persona fue contactada. El estudiante siempre revisa y confirma.
@@ -123,13 +132,21 @@ type RequestReadiness = {
   missing: string[]
 }
 
+// La marca permite reconocer la pregunta de seguridad pendiente dentro del flujo de
+// conversación.
 const safetyQuestionMarker =
   'Antes de preparar una solicitud de apoyo necesito confirmar'
+// Esta referencia distingue una petición de datos para una solicitud de otros mensajes del
+// asistente.
 const requestQuestionMarker =
   'Antes de mostrar el botón “Gestionar solicitud” necesito'
+// Los recursos de ayuda se mantienen como datos explícitos para no pedirle al modelo que
+// improvise teléfonos.
 const crisisResources =
   'En Chile puedes llamar gratis desde un celular al *4141, disponible las 24 horas. Si hay peligro inmediato para ti u otra persona, llama al SAMU 131 o a Carabineros 133, o ve al servicio de urgencia más cercano.'
 
+// Normalizamos el texto para las comparaciones de este módulo sin cambiar los datos originales
+// de la conversación.
 function normalizeText(value: string) {
   return value
     .normalize('NFD')
@@ -139,6 +156,8 @@ function normalizeText(value: string) {
     .trim()
 }
 
+// Solo los mensajes escritos por la persona cuentan como hechos aportados para preparar un
+// borrador.
 function userMessages(input: BuildKucoReplyInput) {
   return [
     ...input.conversation
@@ -148,6 +167,8 @@ function userMessages(input: BuildKucoReplyInput) {
   ].slice(-6)
 }
 
+// Si el contexto es largo, conservamos la parte reciente que puede contener la última
+// corrección.
 function truncateRecentText(value: string, maximum: number) {
   const characters = Array.from(value.trim())
   return characters.length <= maximum
@@ -155,16 +176,20 @@ function truncateRecentText(value: string, maximum: number) {
     : characters.slice(-maximum).join('')
 }
 
+// Reunimos los datos recientes del usuario sin arrastrar indefinidamente gestiones anteriores.
 function recentUserFacts(input: BuildKucoReplyInput, maximum: number) {
   return truncateRecentText(userMessages(input).join('\n'), maximum)
 }
 
+// La última respuesta permite interpretar una confirmación breve en el contexto que
+// corresponde.
 function lastAssistantMessage(input: BuildKucoReplyInput) {
   return [...input.conversation]
     .reverse()
     .find((message) => message.role === 'assistant')?.content
 }
 
+// Buscamos señales explícitas de riesgo antes de seguir con tareas o formularios.
 function hasSafetyRisk(value: string) {
   const normalized = normalizeText(value)
   return {
@@ -181,6 +206,7 @@ function hasSafetyRisk(value: string) {
 
 type SafetyAnswer = 'immediate' | 'not_immediate' | 'unknown'
 
+// Preparamos una respuesta de apoyo según las señales de riesgo detectadas.
 function safetyAnswer(value: string): SafetyAnswer {
   const normalized = normalizeText(value)
   const immediate = [
@@ -205,10 +231,12 @@ function safetyAnswer(value: string): SafetyAnswer {
   return notImmediate ? 'not_immediate' : 'unknown'
 }
 
+// Distinguimos una respuesta sobre peligro inmediato de una confirmación de trámite.
 function hasImmediateSafetyAnswer(value: string) {
   return safetyAnswer(value) !== 'unknown'
 }
 
+// El flujo de seguridad tiene prioridad sobre cualquier sugerencia de tarea o solicitud.
 function safetyDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   const currentRisk = hasSafetyRisk(input.prompt)
   const continuingSafety = normalizeText(
@@ -249,6 +277,8 @@ function safetyDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   }
 }
 
+// Clasificamos el motivo de la gestión con el contexto disponible sin inventar datos
+// académicos.
 function inferCategory(value: string): KucoRequestDraft['category'] {
   const normalized = normalizeText(value)
   const risk = hasSafetyRisk(value)
@@ -280,6 +310,7 @@ function inferCategory(value: string): KucoRequestDraft['category'] {
   return 'other'
 }
 
+// Detectamos cuándo el usuario necesita gestionar apoyo o un cambio institucional.
 function needsInstitutionalRequest(value: string) {
   const normalized = normalizeText(value)
   return /\b(solicitud|solicitar|gestionar|tramite|cambio de seccion|cambiar.*seccion|inscrib|inscripcion|asignatura.*falt|ramo.*falt|problema.*horario|tope.*horario|acoso|amenaz|hostig|bienestar|apoyo psicolog|salud mental|problema tecnico|no puedo.*(ava|blackboard|portal|plataforma)|problema financiero|cobro|arancel|beca|hablar con.*(administrador|coordinador)|contactar.*(administrador|coordinador))\b/.test(
@@ -287,6 +318,7 @@ function needsInstitutionalRequest(value: string) {
   )
 }
 
+// Comprobamos si ya hay información suficiente para identificar la asignatura involucrada.
 function hasCourseDetails(value: string) {
   const normalized = normalizeText(value)
   return /\b(asignatura|ramo|materia|curso)\s+(?:es|se llama|llamad[oa]|de)\s+[a-z0-9]/.test(
@@ -294,6 +326,7 @@ function hasCourseDetails(value: string) {
   )
 }
 
+// Buscamos la sección de origen antes de preparar un cambio de sección.
 function hasCurrentSection(value: string) {
   const normalized = normalizeText(value)
   return /\bseccion(?:\s+actual)?\s*(?:es|numero|nro\.?|:)\s*[a-z0-9][a-z0-9-]{0,15}\b/.test(
@@ -301,6 +334,7 @@ function hasCurrentSection(value: string) {
   )
 }
 
+// Reunimos los hechos de la gestión y los datos que todavía hay que preguntar.
 function analyzeRequest(value: string): RequestReadiness {
   const normalized = normalizeText(value)
   const category = inferCategory(value)
@@ -383,6 +417,7 @@ function analyzeRequest(value: string): RequestReadiness {
   return { category, missing }
 }
 
+// El asunto sugerido refleja el tipo de solicitud que se está preparando.
 function categorySubject(category: KucoRequestDraft['category']) {
   const subjects: Record<KucoRequestDraft['category'], string> = {
     section_change: 'Solicitud de cambio de sección',
@@ -398,6 +433,8 @@ function categorySubject(category: KucoRequestDraft['category']) {
   return subjects[category]
 }
 
+// Proponemos un resultado esperado coherente con la categoría, para que el usuario pueda
+// revisarlo.
 function categoryOutcome(category: KucoRequestDraft['category']) {
   const outcomes: Record<KucoRequestDraft['category'], string> = {
     section_change: 'Solicito revisar las alternativas de sección disponibles.',
@@ -418,6 +455,8 @@ function categoryOutcome(category: KucoRequestDraft['category']) {
   return outcomes[category]
 }
 
+// Solo ofrecemos gestionar la solicitud cuando están los datos mínimos; si faltan, los
+// preguntamos primero.
 function requestDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   const lastAssistant = lastAssistantMessage(input) ?? ''
   const continuingRequest = normalizeText(lastAssistant).includes(
@@ -466,6 +505,7 @@ function requestDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   }
 }
 
+// Separamos el deseo de organizar una nueva tarea de una consulta sobre pendientes existentes.
 function isTaskIntent(value: string) {
   const normalized = normalizeText(value)
   const deliverable =
@@ -487,6 +527,7 @@ function isTaskIntent(value: string) {
   return deliverable && (pendingWork || explicitlyCreatesTask) && !asksExisting
 }
 
+// Reconocemos cuándo la persona está hablando del borrador que ya tiene abierto.
 function referencesActiveTaskDraft(value: string) {
   const normalized = normalizeText(value)
   return (
@@ -503,12 +544,14 @@ function referencesActiveTaskDraft(value: string) {
   )
 }
 
+// Una confirmación breve se interpreta como tal solo dentro del contexto de preparación.
 function isSimpleDraftAffirmation(value: string) {
   return /^(si|sí|dale|perfecto|bien|de acuerdo|ok|okay|hazlo|hagamoslo)[.!\s]*$/iu.test(
     value.trim(),
   )
 }
 
+// La última oferta del asistente ayuda a entender un sí sin tomarlo como creación automática.
 function isTaskPreparationOffer(value: string) {
   const normalized = normalizeText(value)
   const mentionsTaskDraft =
@@ -526,6 +569,7 @@ function isTaskPreparationOffer(value: string) {
   return mentionsTaskDraft && (offersPreparation || requestsReview)
 }
 
+// Identificamos datos útiles de la tarea, en lugar de guardar un saludo como descripción.
 function isSubstantiveTaskFact(value: string) {
   const normalized = normalizeText(value)
   const mentionsTask =
@@ -544,6 +588,7 @@ function isSubstantiveTaskFact(value: string) {
   )
 }
 
+// Los detalles complementarios pueden completar una tarea mencionada en otro mensaje.
 function isSupportingTaskFact(value: string) {
   const normalized = normalizeText(value)
   return (
@@ -558,6 +603,8 @@ function isSupportingTaskFact(value: string) {
   )
 }
 
+// Buscamos hechos que permitan reconstruir un borrador cuando el historial proviene de una
+// versión anterior.
 function recoverableTaskContext(input: BuildKucoReplyInput) {
   const userConversation = input.conversation
     .filter((message) => message.role === 'user')
@@ -576,6 +623,7 @@ function recoverableTaskContext(input: BuildKucoReplyInput) {
   }
 }
 
+// Comprobamos que la persona quiera recuperar el borrador antes de volver a ofrecerlo.
 function wantsRecoveredTaskDraft(input: BuildKucoReplyInput) {
   return (
     referencesActiveTaskDraft(input.prompt) ||
@@ -584,6 +632,7 @@ function wantsRecoveredTaskDraft(input: BuildKucoReplyInput) {
   )
 }
 
+// Elegimos el texto de usuario que aporta hechos para esta tarea concreta.
 function taskSourceText(input: BuildKucoReplyInput) {
   const candidates = [
     ...input.conversation
@@ -602,6 +651,8 @@ function taskSourceText(input: BuildKucoReplyInput) {
   return useful.at(-1) ?? input.prompt
 }
 
+// Limpiamos la redacción de la tarea para que el formulario no conserve el prompt como si fuera
+// una descripción.
 function normalizeTaskWording(value: string) {
   return value
     .replaceAll(/\bto\s*-?\s*be\b/giu, 'to be')
@@ -610,6 +661,7 @@ function normalizeTaskWording(value: string) {
     .trim()
 }
 
+// Separamos el plazo relativo de la frase que servirá como título.
 function stripRelativeDeadline(value: string) {
   return value
     .replace(/\s+(?:en|dentro de)\s+\d{1,3}\s+d[ií]as?\b[\s\S]*$/iu, '')
@@ -620,6 +672,7 @@ function stripRelativeDeadline(value: string) {
     .trim()
 }
 
+// Proponemos un título breve a partir de la actividad que la persona necesita organizar.
 function taskTitle(value: string) {
   const normalized = normalizeText(value)
   const isBareCreationRequest =
@@ -644,6 +697,8 @@ function taskTitle(value: string) {
   return `${result.charAt(0).toUpperCase()}${result.slice(1)}`.slice(0, 160)
 }
 
+// Las correcciones de escritura mejoran el nombre sugerido sin cambiar la asignatura del
+// usuario.
 const courseWordCorrections: Record<string, string> = {
   administracion: 'Administración',
   algebra: 'Álgebra',
@@ -667,6 +722,7 @@ const courseWordCorrections: Record<string, string> = {
   tic: 'TIC',
 }
 
+// Estas palabras de enlace conservan minúscula al presentar el nombre de la materia.
 const lowercaseCourseWords = new Set([
   'de',
   'del',
@@ -679,6 +735,8 @@ const lowercaseCourseWords = new Set([
   'y',
 ])
 
+// Corregimos la presentación del nombre de la asignatura sin añadir una materia que no fue
+// mencionada.
 function formatCourseName(value: string | null | undefined) {
   if (!value) return null
   const cleaned = normalizeTaskWording(stripRelativeDeadline(value))
@@ -701,6 +759,7 @@ function formatCourseName(value: string | null | undefined) {
   return formatted.join(' ').slice(0, 300)
 }
 
+// Extraemos la asignatura del contexto cuando el usuario la ha indicado.
 function taskCourseName(value: string) {
   const explicit = value.match(
     /\b(?:asignatura|materia|ramo|curso)\s+(?:es|se llama|llamad[oa]|de)\s+([^,.!?]+)/iu,
@@ -728,12 +787,14 @@ function taskCourseName(value: string) {
   return formatCourseName(result)
 }
 
+// Una fecha sugerida debe poder interpretarse y mantenerse dentro del formato aceptado.
 function validTaskDueAt(value: string | null | undefined) {
   if (!value) return null
   const parsed = new Date(value)
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
 }
 
+// Convertimos expresiones de plazo en una fecha de referencia para el borrador.
 function relativeTaskDueAt(value: string, now = new Date()) {
   const normalized = normalizeText(value)
   const numericDeadline = [
@@ -762,6 +823,7 @@ function relativeTaskDueAt(value: string, now = new Date()) {
   return dueAt.toISOString()
 }
 
+// Detectamos descripciones que todavía parecen una copia de la conversación.
 function taskDescriptionLooksLikeTranscript(
   description: string,
   facts: string,
@@ -781,6 +843,7 @@ function taskDescriptionLooksLikeTranscript(
   )
 }
 
+// Damos un cierre legible al texto breve que irá en el formulario.
 function finishTaskSentence(value: string, maxLength = 240) {
   const cleaned = normalizeTaskWording(value).replace(/[.!?]+$/u, '')
   if (cleaned.length + 1 <= maxLength) return `${cleaned}.`
@@ -789,6 +852,7 @@ function finishTaskSentence(value: string, maxLength = 240) {
   return `${shortened.slice(0, Math.max(lastSpace, 1)).trim()}…`
 }
 
+// Resumimos los hechos de la tarea sin incluir pedidos conversacionales al asistente.
 function naturalTaskDescription(
   title: string,
   courseName: string | null,
@@ -826,6 +890,7 @@ type PolishTaskDraftOptions = {
   previousDraft?: KucoTaskDraft | null
 }
 
+// Si el título del modelo aporta poco, preferimos uno construido con los hechos disponibles.
 function preferFallbackTaskTitle(candidate: string, fallback: string) {
   const normalizedCandidate = normalizeText(normalizeTaskWording(candidate))
   const normalizedFallback = normalizeText(normalizeTaskWording(fallback))
@@ -844,6 +909,7 @@ function preferFallbackTaskTitle(candidate: string, fallback: string) {
   )
 }
 
+// Completamos y limpiamos el borrador del modelo respetando los datos aportados por el usuario.
 function polishTaskDraft(
   draft: KucoTaskDraft,
   facts: string,
@@ -898,6 +964,7 @@ function polishTaskDraft(
   }
 }
 
+// Preparamos la sugerencia editable; todavía no creamos un pendiente en la cuenta.
 function taskDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   const activeDraft = input.activeTaskDraft
   if (
@@ -989,10 +1056,13 @@ function taskDecision(input: BuildKucoReplyInput): KucoAiResult | null {
   }
 }
 
+// Los flujos locales resuelven primero seguridad, solicitudes y borradores que necesitan reglas
+// explícitas.
 function deterministicWorkflow(input: BuildKucoReplyInput) {
   return safetyDecision(input) ?? requestDecision(input)
 }
 
+// Acotamos mensajes y pendientes antes de construir el contexto que recibirá el proveedor.
 function buildModelInput(input: BuildKucoReplyInput) {
   const conversation = input.conversation
     .slice(-10)
@@ -1023,6 +1093,7 @@ function buildModelInput(input: BuildKucoReplyInput) {
   return `Contexto reciente:\n${conversation || '(sin mensajes anteriores)'}\n\nBorrador de tarea activo validado:\n${activeDraft}\n\nTareas pendientes:\n${tasks || '(sin tareas pendientes)'}\n\nMensaje actual del estudiante:\n${input.prompt}`
 }
 
+// La salida del modelo también se valida; un JSON inválido no puede convertirse en una acción.
 function parseModelOutput(value: unknown, provider: 'ollama' | 'openai') {
   if (typeof value !== 'string') throw new Error('KUCO AI returned no text')
   const output = kucoAiOutputSchema.parse(JSON.parse(value))
@@ -1082,6 +1153,7 @@ function parseModelOutput(value: unknown, provider: 'ollama' | 'openai') {
   } satisfies KucoAiResult
 }
 
+// Llamamos al modelo de Ollama con el contrato esperado y un tiempo de espera limitado.
 async function queryOllama(input: BuildKucoReplyInput) {
   const response = await fetch(
     `${env.OLLAMA_BASE_URL.replace(/\/$/, '')}/api/chat`,
@@ -1115,6 +1187,8 @@ async function queryOllama(input: BuildKucoReplyInput) {
   return parseModelOutput(body.message?.content, 'ollama')
 }
 
+// Pedimos una respuesta estructurada a OpenAI; el resultado seguirá pasando por las
+// validaciones locales.
 async function queryOpenAi(input: BuildKucoReplyInput) {
   if (!env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is not configured')
 
@@ -1158,6 +1232,8 @@ async function queryOpenAi(input: BuildKucoReplyInput) {
   return parseModelOutput(outputText, 'openai')
 }
 
+// Detectamos frases que anuncian un borrador sin que la respuesta incluya la acción
+// correspondiente.
 function falselyClaimsDraft(reply: string) {
   const normalized = normalizeText(reply)
   const mutationBeforeResource =
@@ -1171,6 +1247,8 @@ function falselyClaimsDraft(reply: string) {
   return mutationBeforeResource || resourceBeforeMutation
 }
 
+// La alternativa de texto evita afirmar que se guardó o envió algo cuando no hay una acción
+// válida.
 function safeReplyWithoutAction(result: KucoAiResult) {
   return falselyClaimsDraft(result.reply)
     ? {
@@ -1182,6 +1260,7 @@ function safeReplyWithoutAction(result: KucoAiResult) {
     : { ...result, action: null }
 }
 
+// Las correcciones de la conversación completan el borrador vigente sin perder su identidad.
 function mergeTaskDraft(
   current: KucoTaskDraft,
   proposed: KucoTaskDraft,
@@ -1219,6 +1298,7 @@ function mergeTaskDraft(
   }
 }
 
+// Comprobamos que la acción de tarea tenga los datos necesarios para ofrecer su formulario.
 function validatesTaskAction(input: BuildKucoReplyInput) {
   return (
     isTaskIntent(input.prompt) ||
@@ -1230,6 +1310,8 @@ function validatesTaskAction(input: BuildKucoReplyInput) {
   )
 }
 
+// Contrastamos la respuesta y su borrador con las reglas del producto antes de devolverlos al
+// chat.
 function validateModelResult(
   input: BuildKucoReplyInput,
   result: KucoAiResult,
@@ -1284,10 +1366,14 @@ function validateModelResult(
     : safeReplyWithoutAction(result)
 }
 
+// El texto visible y la acción deben coincidir: anunciar un borrador exige devolver uno
+// revisable.
 function enforceActionReplyInvariant(result: KucoAiResult) {
   return result.action ? result : safeReplyWithoutAction(result)
 }
 
+// Aplicamos primero las reglas locales; el proveedor configurado y sus fallbacks completan los
+// casos restantes.
 export async function buildKucoAiReply(
   input: BuildKucoReplyInput,
 ): Promise<KucoAiResult> {

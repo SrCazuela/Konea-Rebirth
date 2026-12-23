@@ -11,6 +11,7 @@ const {
   configSha256,
 } = require('../electron/release-channel.cjs')
 
+// El canal oficial necesita una API remota explícita; el local conserva un destino de este equipo.
 function releaseConfigForEnvironment(
   channel,
   { apiUrl, environment = process.env } = {},
@@ -36,6 +37,7 @@ function releaseConfigForEnvironment(
   return createReleaseConfig('local', candidate || DEFAULT_API_BASE_URL)
 }
 
+// Guardamos la configuración del canal y sus metadatos para que el paquete pueda verificarlos.
 function prepareReleaseConfig(channel, options = {}) {
   const config = releaseConfigForEnvironment(channel, options)
   const source = serializeReleaseConfig(config)
@@ -52,6 +54,7 @@ function prepareReleaseConfig(channel, options = {}) {
   }
 }
 
+// El mismo módulo se puede probar sin escribir archivos; solo la ejecución directa prepara el canal.
 if (require.main === module) {
   try {
     const channel =

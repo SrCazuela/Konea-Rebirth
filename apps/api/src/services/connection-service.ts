@@ -1,3 +1,6 @@
+// Una solicitud unilateral se mantiene privada. La conexión se crea cuando coinciden dos
+// intenciones vigentes.
+
 import { and, eq, gt, or, sql } from 'drizzle-orm'
 import { db } from '../db/client.js'
 import { connectionIntents, connections } from '../db/schema.js'
@@ -6,6 +9,7 @@ import type { ChatTransaction } from './chat-service.js'
 
 const INTENT_VALIDITY_MS = 30 * 24 * 60 * 60 * 1_000
 
+// Una pareja tiene un orden estable para que ambas cuentas consulten la misma conexión.
 export function canonicalConnectionPair(
   firstUserId: string,
   secondUserId: string,
@@ -15,6 +19,7 @@ export function canonicalConnectionPair(
   return { userOneId, userTwoId }
 }
 
+// Buscamos la relación confirmada de la pareja, sin confundirla con un intento privado.
 export async function connectionExists(
   firstUserId: string,
   secondUserId: string,
@@ -33,6 +38,7 @@ export async function connectionExists(
   return Boolean(connection)
 }
 
+// Un chat directo requiere que la conexión ya esté confirmada por ambas personas.
 export async function requireConnection(
   firstUserId: string,
   secondUserId: string,
@@ -46,6 +52,8 @@ export async function requireConnection(
   }
 }
 
+// Comprobamos la relación del creador con todos los invitados, retirando duplicados y a la
+// propia cuenta.
 export async function requireConnections(ownerId: string, userIds: string[]) {
   const uniqueIds = [...new Set(userIds.filter((userId) => userId !== ownerId))]
   const results = await Promise.all(
@@ -60,6 +68,7 @@ export async function requireConnections(ownerId: string, userIds: string[]) {
   }
 }
 
+// Guardamos la conexión y retiramos sus intenciones privadas dentro de la misma transacción.
 export async function createConfirmedConnection(
   transaction: ChatTransaction,
   firstUserId: string,
@@ -88,11 +97,14 @@ export async function createConfirmedConnection(
   return Boolean(inserted.length)
 }
 
+// Serializamos la pareja y solo confirmamos cuando existe una intención recíproca todavía
+// vigente.
 export async function sendPrivateConnectionRequest(
   requesterId: string,
   recipientId: string,
 ) {
   return db.transaction(async (transaction) => {
+    // El bloqueo de la pareja hace que la reciprocidad se decida sobre el estado más reciente.
     const pair = canonicalConnectionPair(requesterId, recipientId)
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`${pair.userOneId}:${pair.userTwoId}`}))`,
@@ -138,6 +150,8 @@ export async function sendPrivateConnectionRequest(
         set: { expiresAt },
       })
 
+    // La segunda intención debe seguir vigente; un intento unilateral nunca basta para
+    // confirmar la conexión.
     const [reverseIntent] = await transaction
       .select({ requesterId: connectionIntents.requesterId })
       .from(connectionIntents)

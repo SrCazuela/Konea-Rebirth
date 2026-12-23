@@ -13,10 +13,12 @@ const desktopJavaScript = readFileSync(
 const avatarLibrary = require('./avatar-library.js')
 
 describe('FocusBuddy local desktop renderer', () => {
+  // El archivo del renderer debe poder ejecutarse como JavaScript independiente.
   it('parses as standalone JavaScript', () => {
     assert.doesNotThrow(() => new vm.Script(desktopJavaScript))
   })
 
+  // La interfaz mantiene su CSP local sin abrir accesos de red o scripts inline.
   it('uses a strict local-only content security policy', () => {
     assert.match(desktopHtml, /default-src 'none'/)
     assert.match(desktopHtml, /script-src 'self'/)
@@ -30,6 +32,7 @@ describe('FocusBuddy local desktop renderer', () => {
     assert.doesNotMatch(desktopHtml, /<script(?![^>]*\bsrc=)/i)
   })
 
+  // Los datos de cuenta y de API no pasan por métodos que interpreten HTML.
   it('does not use HTML parsing sinks for API or account data', () => {
     assert.doesNotMatch(
       desktopJavaScript,
@@ -39,6 +42,7 @@ describe('FocusBuddy local desktop renderer', () => {
     assert.match(desktopJavaScript, /replaceChildren/)
   })
 
+  // La navegación y los controles del bloque de estudio deben existir en el documento local.
   it('contains the complete local navigation and study controls', () => {
     for (const panel of ['study', 'progress', 'settings', 'account']) {
       assert.match(desktopHtml, new RegExp(`data-panel="${panel}"`))
@@ -59,6 +63,7 @@ describe('FocusBuddy local desktop renderer', () => {
     assert.match(desktopHtml, /id="cancel-button"/)
   })
 
+  // El chibi es la elección inicial y Kuco sigue siendo una opción del dispositivo.
   it('uses the official chibi by default and keeps Kuco as a local option', () => {
     assert.match(desktopHtml, /data-character="chibi"/)
     assert.match(desktopHtml, /data-preference="companionCharacter"/)
@@ -82,6 +87,7 @@ describe('FocusBuddy local desktop renderer', () => {
     assert.doesNotMatch(desktopHtml + desktopJavaScript, /https?:\/\//)
   })
 
+  // Los motores compartidos se cargan antes de los scripts que los utilizan.
   it('loads the shared animation engine and artist library before each renderer', () => {
     for (const [htmlFile, rendererFile] of [
       ['desktop.html', 'desktop.js'],
@@ -91,7 +97,11 @@ describe('FocusBuddy local desktop renderer', () => {
       const scripts = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(
         (match) => path.basename(match[1]),
       )
-      for (const dependency of ['avatar-animation.js', 'avatar-library.js']) {
+      for (const dependency of [
+        'avatar-animation.js',
+        'avatar-library.js',
+        'avatar-entrance.js',
+      ]) {
         assert.ok(
           scripts.includes(dependency),
           `${htmlFile} omits ${dependency}`,
@@ -102,11 +112,13 @@ describe('FocusBuddy local desktop renderer', () => {
     }
   })
 
+  // El personaje se presenta sin adornos circulares detrás de su silueta.
   it('does not draw circular ornaments behind either character', () => {
     assert.doesNotMatch(desktopHtml, /buddy-orbit|account-orbit/)
     assert.doesNotMatch(desktopCss, /\.buddy-orbit|\.account-orbit/)
   })
 
+  // La tarjeta de Kuco conserva una mirada frontal y un parpadeo independiente.
   it('keeps Kuco facing forward in the study card and blinks naturally', () => {
     assert.match(
       desktopJavaScript,
@@ -131,6 +143,7 @@ describe('FocusBuddy local desktop renderer', () => {
     )
   })
 
+  // La interfaz usa solo las capacidades nombradas que ofrece su preload.
   it('targets the bounded preload contract', () => {
     for (const method of [
       'health',
@@ -160,6 +173,7 @@ describe('FocusBuddy local desktop renderer', () => {
     )
   })
 
+  // Cerrar una cuenta limpia el compañero, pero un inicio de resultado incierto conserva su identificador.
   it('clears sensitive companion state and preserves ambiguous start ids', () => {
     assert.match(desktopJavaScript, /function clearSensitiveSession/)
     assert.match(desktopJavaScript, /sendDesktopSnapshot\('idle', true\)/)
@@ -169,6 +183,7 @@ describe('FocusBuddy local desktop renderer', () => {
     assert.match(desktopJavaScript, /window\.addEventListener\('pagehide'/)
   })
 
+  // Los estilos incluyen adaptación compacta y respeto al movimiento reducido.
   it('provides compact layouts and reduced-motion behavior', () => {
     assert.match(desktopCss, /@media \(max-width: 410px\)/)
     assert.match(desktopCss, /@media \(max-width: 860px\)/)

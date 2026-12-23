@@ -17,14 +17,16 @@ const { FUSE_POLICY } = require('./fuse-policy.cjs')
 
 const enabled = '1'.charCodeAt(0)
 const disabled = '0'.charCodeAt(0)
+// La verificación se apoya en el manifiesto de procedencia de los PNG del artista.
 const avatarDirectory = 'electron/assets/avatar-hq'
 const manifestFile = `${avatarDirectory}/source-manifest.json`
 
+// Comprobamos los archivos reales del ASAR y las huellas de los dibujos, no solo su lista de nombres.
 function verifyRuntimeArchive(archivePath) {
   const manifest = JSON.parse(
     readFileSync(path.resolve(__dirname, '..', manifestFile), 'utf8'),
   )
-  assert.equal(manifest.fileCount, 35)
+  assert.equal(manifest.fileCount, 41)
   assert.equal(manifest.files.length, manifest.fileCount)
   assert.equal(
     new Set(manifest.files.map((asset) => asset.local)).size,
@@ -49,14 +51,17 @@ function verifyRuntimeArchive(archivePath) {
     'electron/owl-shimeji-provisional.png',
     'electron/avatar-library.js',
     'electron/avatar-animation.js',
+    'electron/avatar-entrance.js',
     'electron/motion-policy.js',
     'electron/companion.html',
     'electron/companion.css',
     'electron/companion.js',
+    'electron/companion-drop.cjs',
     'electron/companion-preload.cjs',
     manifestFile,
     ...manifest.files.map((asset) => `${avatarDirectory}/${asset.local}`),
   ]
+  // La lista del paquete se contrasta con su contenido real antes de revisar las huellas.
   for (const requiredFile of requiredFiles) {
     assert.ok(
       packagedFiles.has(requiredFile),
@@ -89,6 +94,7 @@ function verifyRuntimeArchive(archivePath) {
     manifest,
     'El manifiesto de sprites del ASAR no coincide con los originales.',
   )
+  // Cada dibujo debe mantener su tamaño y sus bytes originales dentro del ASAR.
   for (const asset of manifest.files) {
     const bytes = extractFile(
       archivePath,
@@ -107,6 +113,7 @@ function verifyRuntimeArchive(archivePath) {
   }
 }
 
+// El canal y la API incorporados deben coincidir con la configuración que se pidió compilar.
 function verifyPackagedReleaseConfig(
   archivePath,
   publicConfigPath,
@@ -135,6 +142,7 @@ function verifyPackagedReleaseConfig(
   return config
 }
 
+// Guardamos huellas del instalador y su nombre estable para poder verificar la descarga.
 function writeInstallerChecksums(installerPath, { channel, version }) {
   const directory = path.dirname(installerPath)
   const files = [installerPath]
@@ -169,6 +177,7 @@ function writeInstallerChecksums(installerPath, { channel, version }) {
   )
 }
 
+// Revisamos ejecutable, fuses, configuración y recursos antes de dar el paquete por válido.
 async function verifyRelease({
   channel = 'local',
   requireInstaller = false,
@@ -236,6 +245,7 @@ async function verifyRelease({
   console.log(`API incorporada: ${config.apiBaseUrl}`)
 }
 
+// La comprobación directa devuelve un fallo visible si el paquete no coincide con el canal solicitado.
 if (require.main === module) {
   const argumentsFromCommandLine = process.argv.slice(2)
   const channel =

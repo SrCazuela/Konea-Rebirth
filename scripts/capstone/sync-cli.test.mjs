@@ -1,3 +1,4 @@
+// Probamos la consola con carpetas temporales y procesos propios, sin tocar los documentos reales.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { execFile, spawn } from 'node:child_process'
@@ -22,6 +23,7 @@ const fixtures = fileURLToPath(
 const wait = (milliseconds) =>
   new Promise((done) => setTimeout(done, milliseconds))
 
+// La prueba distingue un archivo ausente de un fallo real del sistema de archivos.
 async function exists(file) {
   try {
     await access(file)
@@ -32,6 +34,7 @@ async function exists(file) {
   }
 }
 
+// Cada escenario recibe sus propias carpetas, configuración y procesos, con limpieza al terminar.
 async function fixture(context) {
   await mkdir(fixtures, { recursive: true })
   const parent = await realpath(fixtures)
@@ -72,6 +75,7 @@ async function fixture(context) {
   return { directory, project, drive, backup, config, run, setup }
 }
 
+// Esperamos un cambio observable con un límite de tiempo, en vez de dar por terminado al proceso.
 async function until(predicate, timeout = 18000) {
   const deadline = Date.now() + timeout
   while (Date.now() < deadline) {
@@ -83,6 +87,7 @@ async function until(predicate, timeout = 18000) {
   )
 }
 
+// La consola debe rechazar opciones incoherentes antes de crear archivos de configuración.
 it('CLI validates setup before writing configuration and refuses watch with dry-run', async (context) => {
   const f = await fixture(context)
   const initial = JSON.parse(await f.run('--status', '--json'))
@@ -105,6 +110,7 @@ it('CLI validates setup before writing configuration and refuses watch with dry-
   assert.equal(await exists(f.config), false)
 })
 
+// La vista previa conserva los documentos y una resolución explícita aplica solo la versión elegida.
 it('CLI preview preserves documents and resolution only changes the chosen version', async (context) => {
   const f = await fixture(context)
   await f.setup()
@@ -133,6 +139,7 @@ it('CLI preview preserves documents and resolution only changes the chosen versi
   assert.equal(status.lastRun.conflicts, 0)
 })
 
+// Probamos el vigilante completo: cambios en ambos lados, una sola instancia y cierre cooperativo.
 it(
   'watch automatically propagates both directions, rejects duplicates and stops without killing another process',
   { timeout: 45000 },
@@ -181,9 +188,9 @@ it(
     const finalStatus = JSON.parse(await f.run('--status', '--json'))
     assert.equal(finalStatus.watching, false)
     assert.equal(finalStatus.lastRun.success, true)
-    // A destination appears before the watcher's final snapshot verification.
-    // Editing the other file at that moment legitimately defers that cycle.
-    // Require structured retry notices only, and a successful final run above.
+    // El destino puede aparecer antes de la verificación final del vigilante.
+    // Un cambio simultáneo en el otro archivo puede aplazar esa ronda.
+    // Comprobamos el aviso estructurado de reintento y la ejecución posterior correcta.
     const notices = errors.trim()
       ? errors
           .trim()

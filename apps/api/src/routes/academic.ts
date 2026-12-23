@@ -1,3 +1,6 @@
+// Materias y pendientes pertenecen a una cuenta. Las ediciones manuales respetan el origen de
+// los datos importados desde AVA.
+
 import { and, asc, desc, eq, gt, gte, ne, or } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -32,17 +35,20 @@ const optionalUpdateText = (maximum: number) =>
     .transform((value) => value || null)
     .optional()
 
+// Las altas de materias admiten nombres y metadatos acotados para la cuenta actual.
 const courseCreateSchema = z.strictObject({
   name: z.string().trim().min(2).max(300),
   code: optionalText(80),
   section: optionalText(80),
   term: optionalText(100),
 })
+// La edición permite cambios parciales, pero conserva las reglas de nombre y metadatos.
 const courseUpdateSchema = courseCreateSchema
   .partial()
   .refine((input) => Object.keys(input).length > 0, {
     message: 'Debes enviar al menos un cambio.',
   })
+// El pendiente valida título, estado, prioridad, fecha y su vínculo opcional con una materia.
 const taskCreateSchema = z.strictObject({
   courseId: z.string().uuid().nullable().optional(),
   title: z.string().trim().min(2).max(160),
@@ -50,6 +56,7 @@ const taskCreateSchema = z.strictObject({
   dueAt: z.string().datetime({ offset: true }).nullable().optional(),
   priority: z.enum(['low', 'medium', 'high']).default('medium'),
 })
+// Una edición parcial del pendiente vuelve a validar cada dato recibido.
 const taskUpdateSchema = z
   .strictObject({
     courseId: z.string().uuid().nullable().optional(),
@@ -63,6 +70,7 @@ const taskUpdateSchema = z
     message: 'Debes enviar al menos un cambio.',
   })
 
+// Buscamos el código de PostgreSQL sin depender de una única forma de envolver el error.
 function hasDatabaseCode(error: unknown, expectedCode: string) {
   let current = error
   for (let depth = 0; depth < 4; depth += 1) {
@@ -73,6 +81,7 @@ function hasDatabaseCode(error: unknown, expectedCode: string) {
   return false
 }
 
+// Traducimos una materia duplicada a un conflicto que el formulario pueda explicar.
 function courseConflict() {
   return new ApiError(
     409,
@@ -81,6 +90,7 @@ function courseConflict() {
   )
 }
 
+// Validamos el identificador antes de enviarlo a las consultas de la ruta.
 function parseId(value: string | undefined) {
   const parsed = z.string().uuid().safeParse(value)
   if (!parsed.success) {
@@ -89,6 +99,7 @@ function parseId(value: string | undefined) {
   return parsed.data
 }
 
+// Una tarea solo puede vincularse a una materia disponible de la misma cuenta.
 async function ensureOwnedCourse(
   userId: string,
   courseId: string | null,
@@ -115,6 +126,8 @@ async function ensureOwnedCourse(
   }
 }
 
+// Reunimos materias, pendientes y eventos visibles para construir el resumen académico de esta
+// cuenta.
 async function loadDashboard(userId: string) {
   const now = new Date()
   const currentAllDayDate = calendarDateFloorInTimeZone(now)
@@ -186,11 +199,15 @@ async function loadDashboard(userId: string) {
 export const academicRouter = Router()
 academicRouter.use(requireAuthentication)
 
+// El resumen pertenece a la sesión actual e incluye las materias y pendientes que puede
+// gestionar.
 academicRouter.get('/', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   response.json(await loadDashboard(currentUser.id))
 })
 
+// La materia manual se crea en la cuenta actual y los nombres repetidos reciben un conflicto
+// legible.
 academicRouter.post('/courses', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(courseCreateSchema, request.body)
@@ -242,6 +259,7 @@ academicRouter.post('/courses', async (request, response) => {
   }
 })
 
+// La edición comprueba propiedad y origen antes de actualizar o reactivar una materia manual.
 academicRouter.patch('/courses/:courseId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const courseId = parseId(request.params.courseId)
@@ -305,6 +323,7 @@ academicRouter.patch('/courses/:courseId', async (request, response) => {
   }
 })
 
+// Archivamos la materia sin borrar el historial de sus tareas.
 academicRouter.delete('/courses/:courseId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const courseId = parseId(request.params.courseId)
@@ -350,6 +369,7 @@ academicRouter.delete('/courses/:courseId', async (request, response) => {
   response.status(204).end()
 })
 
+// El pendiente puede vincularse a una materia propia, con prioridad, estado y fecha validados.
 academicRouter.post('/tasks', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(taskCreateSchema, request.body)
@@ -365,6 +385,8 @@ academicRouter.post('/tasks', async (request, response) => {
   response.status(201).json({ task })
 })
 
+// Actualizamos el pendiente de esta cuenta conservando su identidad y comprobando los vínculos
+// nuevos.
 academicRouter.patch('/tasks/:taskId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const taskId = parseId(request.params.taskId)
@@ -408,6 +430,7 @@ academicRouter.patch('/tasks/:taskId', async (request, response) => {
   response.json({ task })
 })
 
+// La eliminación se limita al pendiente del usuario autenticado.
 academicRouter.delete('/tasks/:taskId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const taskId = parseId(request.params.taskId)

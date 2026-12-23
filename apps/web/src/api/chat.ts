@@ -1,3 +1,5 @@
+// Los contratos del chat reúnen conversación, participantes, mensajes y colaboración.
+
 import { apiRequest as chatRequest } from './base'
 
 export const messageTags = [
@@ -147,19 +149,23 @@ export type UploadedFile = {
   url: string
 }
 
+// Codificamos el identificador antes de incorporarlo a una ruta de conversación.
 function chatPath(chatId: string, suffix = '') {
   return `/chats/${encodeURIComponent(chatId)}${suffix}`
 }
 
+// La lista incluye el último mensaje y los contadores necesarios para la bandeja.
 export async function listChats() {
   const response = await chatRequest<{ chats: ChatSummary[] }>('/chats')
   return response.chats
 }
 
+// El menú sólo necesita el total de conversaciones sin leer, no todos sus mensajes.
 export async function getChatUnreadCount() {
   return chatRequest<{ unreadCount: number }>('/chats/unread-count')
 }
 
+// La API decide si puede abrirse el chat y reutiliza la conversación cuando ya existe.
 export async function createDirectChat(userId: string) {
   return chatRequest<{ chat: ChatSummary; created: boolean }>('/chats/direct', {
     method: 'POST',
@@ -167,6 +173,7 @@ export async function createDirectChat(userId: string) {
   })
 }
 
+// La creación del grupo envía su nombre y las personas elegidas por el usuario.
 export async function createGroupChat(input: {
   name: string
   participantIds: string[]
@@ -178,11 +185,13 @@ export async function createGroupChat(input: {
   })
 }
 
+// Pedimos el detalle de la conversación antes de mostrar sus participantes y permisos.
 export async function getChat(chatId: string) {
   const response = await chatRequest<{ chat: ChatDetail }>(chatPath(chatId))
   return response.chat
 }
 
+// Nombre e imagen se actualizan mediante la ruta del grupo seleccionado.
 export async function updateChat(
   chatId: string,
   input: { name?: string; avatarUrl?: string | null },
@@ -193,6 +202,7 @@ export async function updateChat(
   })
 }
 
+// Los participantes se consultan desde el chat al que pertenecen.
 export async function getChatParticipants(chatId: string) {
   const response = await chatRequest<{ participants: ChatPerson[] }>(
     chatPath(chatId, '/participants'),
@@ -200,6 +210,7 @@ export async function getChatParticipants(chatId: string) {
   return response.participants
 }
 
+// La incorporación y su rol se validan en la API, aunque el botón ya esté filtrado en la web.
 export async function addChatParticipant(
   chatId: string,
   userId: string,
@@ -215,6 +226,7 @@ export async function addChatParticipant(
   return response.participants
 }
 
+// Cambiar un rol es una operación del chat y no modifica el rol general de la cuenta.
 export async function updateChatParticipant(
   chatId: string,
   userId: string,
@@ -230,6 +242,7 @@ export async function updateChatParticipant(
   return response.participants
 }
 
+// El servidor comprueba quién puede retirar a otra persona o abandonar el grupo.
 export async function removeChatParticipant(chatId: string, userId: string) {
   await chatRequest<void>(
     chatPath(chatId, `/participants/${encodeURIComponent(userId)}`),
@@ -237,6 +250,7 @@ export async function removeChatParticipant(chatId: string, userId: string) {
   )
 }
 
+// La búsqueda, las etiquetas y el cursor viajan como parámetros de lectura, sin modificar el chat.
 export async function getMessages(
   chatId: string,
   input: {
@@ -258,6 +272,7 @@ export async function getMessages(
   )
 }
 
+// Actualizamos la entrega de mensajes concretos sin recargar todo el historial.
 export async function getMessageDeliveryStatuses(
   chatId: string,
   messageIds: string[],
@@ -274,6 +289,7 @@ export async function getMessageDeliveryStatuses(
   return response.statuses
 }
 
+// Texto, archivo y etiquetas se envían juntos para crear un único mensaje.
 export async function sendMessage(
   chatId: string,
   input: {
@@ -291,6 +307,7 @@ export async function sendMessage(
   )
 }
 
+// La edición apunta al mensaje original y conserva la conversación a la que pertenece.
 export async function updateMessage(
   chatId: string,
   messageId: string,
@@ -302,6 +319,7 @@ export async function updateMessage(
   )
 }
 
+// Retirar un mensaje requiere una respuesta correcta del servidor antes de actualizar la vista.
 export async function deleteMessage(chatId: string, messageId: string) {
   await chatRequest<void>(
     chatPath(chatId, `/messages/${encodeURIComponent(messageId)}`),
@@ -309,6 +327,7 @@ export async function deleteMessage(chatId: string, messageId: string) {
   )
 }
 
+// Marcar como leído también puede actualizar las notificaciones asociadas al chat.
 export async function markChatRead(chatId: string) {
   return chatRequest<{
     readAt: string
@@ -317,6 +336,7 @@ export async function markChatRead(chatId: string) {
   }>(chatPath(chatId, '/read'), { method: 'POST' })
 }
 
+// Las tareas de colaboración pertenecen a una conversación, no al calendario personal.
 export async function getChatTasks(chatId: string) {
   const response = await chatRequest<{ tasks: ChatTask[] }>(
     chatPath(chatId, '/tasks'),
@@ -324,6 +344,7 @@ export async function getChatTasks(chatId: string) {
   return response.tasks
 }
 
+// Enviamos la tarea con su responsable, prioridad y fecha cuando están disponibles.
 export async function createChatTask(
   chatId: string,
   input: {
@@ -340,6 +361,7 @@ export async function createChatTask(
   })
 }
 
+// El servidor recibe un cambio parcial para no sobrescribir campos que el formulario no editó.
 export async function updateChatTask(
   chatId: string,
   taskId: string,
@@ -358,6 +380,7 @@ export async function updateChatTask(
   )
 }
 
+// La eliminación mantiene explícitos tanto el chat como la tarea afectados.
 export async function deleteChatTask(chatId: string, taskId: string) {
   await chatRequest<void>(
     chatPath(chatId, `/tasks/${encodeURIComponent(taskId)}`),
@@ -365,6 +388,7 @@ export async function deleteChatTask(chatId: string, taskId: string) {
   )
 }
 
+// La encuesta se crea con sus opciones y la regla de selección simple o múltiple.
 export async function createChatPoll(
   chatId: string,
   input: { question: string; options: string[]; allowMultiple?: boolean },
@@ -376,6 +400,7 @@ export async function createChatPoll(
   return response.poll
 }
 
+// Consultamos los resultados actuales antes de reemplazar la tarjeta de la encuesta.
 export async function getPoll(pollId: string) {
   const response = await chatRequest<{ poll: ChatPoll }>(
     `/polls/${encodeURIComponent(pollId)}`,
@@ -383,6 +408,7 @@ export async function getPoll(pollId: string) {
   return response.poll
 }
 
+// El voto contiene los identificadores de opción, que la API comprueba contra la encuesta.
 export async function votePoll(pollId: string, optionIds: string[]) {
   const response = await chatRequest<{ poll: ChatPoll }>(
     `/polls/${encodeURIComponent(pollId)}/votes`,
@@ -391,6 +417,7 @@ export async function votePoll(pollId: string, optionIds: string[]) {
   return response.poll
 }
 
+// Retirar el voto devuelve el estado actualizado de la encuesta.
 export async function removePollVote(pollId: string) {
   const response = await chatRequest<{ poll: ChatPoll }>(
     `/polls/${encodeURIComponent(pollId)}/votes`,
@@ -399,20 +426,24 @@ export async function removePollVote(pollId: string) {
   return response.poll
 }
 
+// Recuperamos el código personal vigente en lugar de generar uno nuevo al abrir el panel.
 export async function getCurrentQrCode() {
   return chatRequest<{ qrCode: PersonalQrCode | null }>('/qr-codes/current')
 }
 
+// La API genera un código temporal; la web sólo muestra el resultado.
 export async function createPersonalQrCode() {
   return chatRequest<{ qrCode: PersonalQrCode }>('/qr-codes/personal', {
     method: 'POST',
   })
 }
 
+// Invalidar el código impide que siga utilizándose para nuevas conexiones.
 export async function invalidateCurrentQrCode() {
   await chatRequest<void>('/qr-codes/current', { method: 'DELETE' })
 }
 
+// El código se normaliza antes de pedir al servidor que lo canjee y abra el chat.
 export async function redeemQrCode(code: string) {
   return chatRequest<{
     chatId: string
@@ -424,6 +455,7 @@ export async function redeemQrCode(code: string) {
   })
 }
 
+// FormData permite enviar los bytes del adjunto sin convertirlos a JSON.
 export async function uploadChatFile(file: File) {
   const data = new FormData()
   data.set('file', file)

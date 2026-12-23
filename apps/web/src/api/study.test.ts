@@ -1,3 +1,5 @@
+// Las pruebas de study comprueban el contrato del cliente sin necesitar cuentas ni servicios reales.
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createStudySession,
@@ -6,6 +8,7 @@ import {
   updateStudySession,
 } from './study'
 
+// Construimos respuestas HTTP pequeñas para probar el cliente sin levantar la API.
 function jsonResponse(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -13,11 +16,14 @@ function jsonResponse(value: unknown, status = 200) {
   })
 }
 
+// Restauramos los cambios de prueba para que no afecten al caso siguiente.
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Las peticiones de estudio se verifican contra su contrato HTTP esperado.
 describe('study API client', () => {
+  // La zona horaria debe codificarse correctamente sin perder la cookie.
   it('encodes the requested IANA time zone and includes the session cookie', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
@@ -38,6 +44,7 @@ describe('study API client', () => {
     )
   })
 
+  // El inicio conserva su identificador para reconocer una petición repetida.
   it('sends an idempotent session draft as JSON', async () => {
     const fetchMock = vi
       .fn()
@@ -63,6 +70,7 @@ describe('study API client', () => {
     )
   })
 
+  // El heartbeat se envía como transición, sin inventar segundos de estudio en el cliente.
   it('uses the heartbeat transition expected by the server', async () => {
     const fetchMock = vi
       .fn()
@@ -80,6 +88,7 @@ describe('study API client', () => {
     )
   })
 
+  // Filtros y cursor deben formar una consulta de historial compatible con la API.
   it('builds a filtered and cursor-based history query', async () => {
     const fetchMock = vi
       .fn()

@@ -1,3 +1,5 @@
+// Los mensajes distinguen credenciales incorrectas, indisponibilidad y fallos de conexión.
+
 import { ApiClientError } from '../api/base'
 
 const errorMessages: Record<string, string> = {
@@ -19,6 +21,7 @@ const errorMessages: Record<string, string> = {
     'El servidor de Konea respondió de forma inesperada. Espera un momento y vuelve a intentarlo.',
 }
 
+// Distinguimos un problema de conexión de unas credenciales incorrectas.
 export function authErrorMessage(error: unknown) {
   if (error instanceof ApiClientError) {
     return (

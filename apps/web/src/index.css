@@ -1,3 +1,4 @@
+/* La tipografía y los colores base se comparten en toda la web. */
 :root {
   --primary: #673ab7;
   --primary-light: #8b5fda;
@@ -19,37 +20,44 @@
   scroll-behavior: smooth;
 }
 
+/* El modelo de caja evita que borde y relleno desborden el ancho declarado. */
 * {
   box-sizing: border-box;
 }
 
+/* El documento conserva su tamaño y comportamiento de desplazamiento base. */
 html {
   min-width: 320px;
   background: var(--surface);
 }
 
+/* La página parte de un fondo y un margen comunes. */
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
 }
 
+/* Los botones heredan la tipografía y conservan su comportamiento accesible. */
 button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* El foco del teclado se distingue también en enlaces y controles. */
 a:focus-visible,
 button:focus-visible {
   outline: 3px solid rgb(103 58 183 / 32%);
   outline-offset: 3px;
 }
 
+/* El texto seleccionado conserva contraste con la identidad visual. */
 ::selection {
   color: white;
   background: var(--primary);
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     scroll-behavior: auto;

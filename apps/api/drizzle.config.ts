@@ -1,3 +1,5 @@
+// Drizzle toma la conexión del entorno y deja las migraciones junto al esquema de la API.
+
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from 'dotenv'

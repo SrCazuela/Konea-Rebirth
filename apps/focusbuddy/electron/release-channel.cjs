@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto')
 const path = require('node:path')
 const { normalizeChannelApiUrl, selectApiBaseUrl } = require('./api-url.cjs')
 
+// La separación de identidad evita mezclar accesos, cookies o preferencias entre instalaciones.
 const RELEASE_CHANNELS = Object.freeze({
   local: Object.freeze({
     channel: 'local',
@@ -26,6 +27,7 @@ const RELEASE_CHANNELS = Object.freeze({
   }),
 })
 
+// Cada canal conserva nombre, protocolo, datos y cookies propios.
 function releaseIdentity(channel) {
   if (!Object.hasOwn(RELEASE_CHANNELS, channel)) {
     throw new TypeError('El canal de FocusBuddy debe ser local o production.')
@@ -33,6 +35,7 @@ function releaseIdentity(channel) {
   return RELEASE_CHANNELS[channel]
 }
 
+// La configuración publicada incluye un canal conocido y una API válida para ese canal.
 function createReleaseConfig(channel, apiBaseUrl) {
   releaseIdentity(channel)
   return {
@@ -42,14 +45,17 @@ function createReleaseConfig(channel, apiBaseUrl) {
   }
 }
 
+// Usamos el mismo formato al generar y verificar la configuración incorporada.
 function serializeReleaseConfig(config) {
   return `${JSON.stringify(createReleaseConfig(config.channel, config.apiBaseUrl), null, 2)}\n`
 }
 
+// La huella permite comprobar que el archivo del instalador no cambió respecto al esperado.
 function configSha256(source) {
   return createHash('sha256').update(source).digest('hex')
 }
 
+// El paquete debe coincidir en versión, canal y huella antes de usar su API.
 function validatePackagedConfig(source, metadata) {
   if (
     !metadata ||
@@ -95,6 +101,7 @@ function validatePackagedConfig(source, metadata) {
   return validated
 }
 
+// Un instalador ignora los overrides del entorno; el desarrollo permanece en el canal local.
 function resolveRuntimeChannel({
   isPackaged = false,
   packagedConfigSource,
@@ -115,6 +122,7 @@ function resolveRuntimeChannel({
   }
 }
 
+// Local y Oficial usan perfiles separados; solo desarrollo admite un perfil temporal de pruebas.
 function channelDataPaths(
   identity,
   appDataDirectory,

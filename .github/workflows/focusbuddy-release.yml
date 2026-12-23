@@ -1,10 +1,13 @@
+# Este flujo construye y publica el instalador de Windows del canal oficial de FocusBuddy.
 name: FocusBuddy Release
 
+# Solo las etiquetas focusbuddy-v disparan una publicación del instalador.
 on:
   push:
     tags:
       - 'focusbuddy-v*'
 
+# La publicación necesita permiso para adjuntar los archivos a una GitHub Release.
 permissions:
   contents: write
 
@@ -27,6 +30,7 @@ jobs:
           node-version: 24
           cache: npm
 
+      # La etiqueta debe coincidir con package.json y la API debe ser un destino público HTTPS.
       - name: Validate the production tag and public Konea API URL
         shell: pwsh
         run: |
@@ -66,18 +70,21 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Este flujo ejecuta las pruebas del escritorio; la validación general del repositorio vive en CI.
       - name: Test FocusBuddy
         run: npm run test --workspace @konea/focusbuddy
 
       - name: Validate FocusBuddy sources
         run: npm run build --workspace @konea/focusbuddy
 
+      # El paquete incorpora su canal y endpoint, y verifica los recursos que necesita para funcionar.
       - name: Build and verify the production NSIS installer
         run: npm run dist:production --workspace @konea/focusbuddy
 
       - name: Verify the packaged production channel and installer
         run: npm run verify:release --workspace @konea/focusbuddy -- --channel=production --require-installer
 
+      # El nombre estable facilita la descarga desde la web; SHA-256 comprueba integridad y no es una firma digital.
       - name: Prepare stable release assets
         id: assets
         shell: pwsh
@@ -101,6 +108,7 @@ jobs:
           "checksum=$checksumFile" >> $env:GITHUB_OUTPUT
           "checksum_list=$checksumList" >> $env:GITHUB_OUTPUT
 
+      # La Release recibe el instalador y sus hashes después de que hayan pasado las comprobaciones.
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,3 +1,6 @@
+// El lector ICS interpreta fechas y eventos de AVA con límites de tamaño y origen, sin
+// conservar la URL privada del feed.
+
 import { createHash } from 'node:crypto'
 import { ApiError } from '../errors/api-error.js'
 
@@ -25,10 +28,12 @@ export type ImportedCalendarEvent = {
   allDay: boolean
 }
 
+// Acotamos el texto importado para que un evento no exceda los límites que admite Konea.
 function truncate(value: string, maximum: number) {
   return Array.from(value).slice(0, maximum).join('')
 }
 
+// Retiramos caracteres de control que no aportan contenido visible al calendario.
 function stripUnsafeControlCharacters(value: string) {
   return Array.from(value)
     .filter((character) => {
@@ -44,6 +49,7 @@ function stripUnsafeControlCharacters(value: string) {
     .join('')
 }
 
+// Interpretamos los escapes de ICS para recuperar saltos de línea, comas y texto legible.
 function decodeIcsText(value: string) {
   return stripUnsafeControlCharacters(
     value
@@ -54,10 +60,12 @@ function decodeIcsText(value: string) {
   ).trim()
 }
 
+// Las líneas continuadas del estándar ICS deben reunirse antes de leer sus propiedades.
 function unfoldIcsLines(content: string) {
   return content.replaceAll(/\r?\n[ \t]/g, '').split(/\r?\n/)
 }
 
+// Separamos nombre, parámetros y valor de una propiedad sin perder su zona horaria.
 function parseProperty(line: string) {
   const separator = line.indexOf(':')
   if (separator < 1) return null
@@ -78,6 +86,7 @@ function parseProperty(line: string) {
   }
 }
 
+// Agrupamos las propiedades repetidas para que el lector decida cómo utilizarlas.
 function addProperty(
   properties: Map<string, IcsProperty[]>,
   name: string,
@@ -86,6 +95,7 @@ function addProperty(
   properties.set(name, [...(properties.get(name) ?? []), property])
 }
 
+// Cuando basta un valor, tomamos la primera propiedad disponible del grupo.
 function firstProperty(
   properties: Map<string, IcsProperty[]>,
   ...names: string[]
@@ -97,6 +107,7 @@ function firstProperty(
   return undefined
 }
 
+// Extraemos las partes de fecha que admite el calendario antes de construir un instante.
 function dateParts(value: string) {
   const match = value.match(
     /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2}))?(Z|[+-]\d{4})?$/,
@@ -138,6 +149,7 @@ function dateParts(value: string) {
   return parts
 }
 
+// Ajustamos la fecha de la zona indicada para representarla como un instante UTC.
 function zonedDateToUtc(
   parts: NonNullable<ReturnType<typeof dateParts>>,
   timeZone: string,
@@ -206,6 +218,8 @@ function zonedDateToUtc(
   return result
 }
 
+// Distinguimos fechas de día completo y horas con zona para no mover una evaluación al día
+// anterior.
 function parseIcsDate(property: IcsProperty | undefined) {
   if (!property) return null
   const parts = dateParts(property.value.trim())
@@ -259,6 +273,8 @@ function parseIcsDate(property: IcsProperty | undefined) {
   }
 }
 
+// Convertimos un VEVENT válido en un evento académico y descartamos entradas canceladas o
+// incompletas.
 function eventFromProperties(properties: Map<string, IcsProperty[]>) {
   const status = decodeIcsText(
     firstProperty(properties, 'STATUS')?.value ?? '',
@@ -310,6 +326,8 @@ function eventFromProperties(properties: Map<string, IcsProperty[]>) {
   } satisfies ImportedCalendarEvent
 }
 
+// La interfaz recibe un error de calendario comprensible sin incluir la dirección privada del
+// feed.
 function invalidCalendarError() {
   return new ApiError(
     422,
@@ -318,6 +336,7 @@ function invalidCalendarError() {
   )
 }
 
+// Recorremos los eventos de un contenedor ICS válido, deduplicando y acotando el resultado.
 export function parseIcsCalendar(content: string) {
   const lines = unfoldIcsLines(content.replace(/^\uFEFF/u, ''))
   const firstMeaningfulLine = lines.findIndex((line) => line.trim().length > 0)
@@ -368,6 +387,8 @@ export function parseIcsCalendar(content: string) {
   return [...new Map(events.map((event) => [event.externalId, event])).values()]
 }
 
+// Calculamos el inicio del día del calendario para distinguir eventos vigentes de fechas ya
+// pasadas.
 export function calendarDateFloorInTimeZone(
   now = new Date(),
   timeZone = DEFAULT_TIME_ZONE,
@@ -389,6 +410,8 @@ export function calendarDateFloorInTimeZone(
   return result
 }
 
+// El feed solo puede venir de la ruta y el host autorizados de AVA, sin redirecciones
+// arbitrarias.
 export function validateAvaCalendarUrl(value: string) {
   let url: URL
   try {
@@ -420,6 +443,7 @@ export function validateAvaCalendarUrl(value: string) {
   return url
 }
 
+// Leemos el feed con timeout y límite de bytes antes de interpretar el calendario.
 export async function fetchAvaCalendar(value: string) {
   const url = validateAvaCalendarUrl(value)
   let response: Response

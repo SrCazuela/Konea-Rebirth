@@ -16,8 +16,8 @@
     "width": 1778,
     "height": 2065
   },
-  "fileCount": 35,
-  "totalBytes": 36150336,
+  "fileCount": 41,
+  "totalBytes": 43667143,
   "files": [
     {
       "local": "break-1.png",
@@ -126,6 +126,66 @@
       "alphaBoundingBox": [295, 928, 1816, 2980],
       "bytes": 1021179,
       "sha256": "c3711a363e3374bfe60ce9cb74d04ddc9df052fb1e612913bf64d02be7dde619"
+    },
+    {
+      "local": "moving-1.png",
+      "original": "moving 1.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [177, 8, 1955, 3284],
+      "bytes": 1278129,
+      "sha256": "7fbdf64cb1764a2ca2eeebe3ca2bd263b083360f94ae528e33c9b13aa8fc85d3"
+    },
+    {
+      "local": "moving-2.png",
+      "original": "moving 2.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [191, 7, 1961, 3282],
+      "bytes": 1292638,
+      "sha256": "bb676e19f619a089691ef1d1d7d3de3f2f3b1b564ab0b5d8e52d83319f39887c"
+    },
+    {
+      "local": "moving-3.png",
+      "original": "moving 3.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [30, 8, 1857, 3267],
+      "bytes": 1296365,
+      "sha256": "87067f57cce1fcd89e3888a64cb1d2965b98903faa270ec92c42cc50e69b78a5"
+    },
+    {
+      "local": "moving-4.png",
+      "original": "moving 4.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [277, 7, 2105, 3267],
+      "bytes": 1302685,
+      "sha256": "75431833b5f36f1ec7815df0881e48321523853741db8e542e5cf25f11a6d20c"
+    },
+    {
+      "local": "moving-5.png",
+      "original": "moving 5.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [106, 8, 2017, 3291],
+      "bytes": 1214890,
+      "sha256": "5bb9e7bc413a21566861dfbaa2c6106e49eb1d75250dfcc7dea6e83d5da3e183"
+    },
+    {
+      "local": "moving-6.png",
+      "original": "moving 6.png",
+      "sourceArchive": "updateframes.zip",
+      "width": 2136,
+      "height": 3300,
+      "alphaBoundingBox": [65, 354, 2031, 3280],
+      "bytes": 1132100,
+      "sha256": "b6538746ba6845b34dfa29a6ba07b2204980a60e1e901121b573392cefd4ee71"
     },
     {
       "local": "studying-1.png",
@@ -410,11 +470,44 @@
       "frames": ["writing-concentrated-1.png", "writing-concentrated-2.png"],
       "eyeStates": ["focused-open", "focused-open"],
       "blink": null
+    },
+    "entrance": {
+      "frames": [
+        "moving-1.png",
+        "moving-2.png",
+        "moving-3.png",
+        "moving-4.png",
+        "moving-5.png",
+        "moving-6.png"
+      ],
+      "playback": "once-on-first-visible-appearance",
+      "description": "Five airborne poses and a seated landing; CSS/WAAPI supplies the fall and squash-and-stretch."
     }
   },
   "eyeTrackingSource": {
     "directory": "D:/konea-rebirth/Avatar de Konea (recortado)",
     "usedAtRuntime": false,
     "description": "Same full canvases; some open-eye images move the iris pair into detached transparent islands near the upper right and leave the eye whites in the face. Separate layer files and registration metadata are not supplied."
-  }
+  },
+  "additionalSources": [
+    {
+      "importedAt": "2026-11-27",
+      "archive": "updateframes.zip",
+      "sha256": "b3507bed37d366da83deb3d56474e88fa1c9a144dc7cac89c48b455cf6279754",
+      "sourceType": "artist-supplied transparent PNG exports",
+      "canvas": {
+        "width": 2136,
+        "height": 3300
+      },
+      "files": [
+        "moving-1.png",
+        "moving-2.png",
+        "moving-3.png",
+        "moving-4.png",
+        "moving-5.png",
+        "moving-6.png"
+      ],
+      "copyPolicy": "Byte-for-byte originals; presentation uses transforms without altering the artwork."
+    }
+  ]
 }

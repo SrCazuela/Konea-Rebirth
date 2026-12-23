@@ -1,3 +1,5 @@
+// Este router reúne los módulos complementarios bajo /api/v1 sin mezclar sus reglas internas.
+
 import { Router } from 'express'
 import { avaCalendarRouter } from './ava-calendar.js'
 import { avaImportsRouter } from './ava-imports.js'

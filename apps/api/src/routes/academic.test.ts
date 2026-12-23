@@ -1,3 +1,6 @@
+// Recorremos altas, ediciones y sincronizaciones para comprobar la propiedad de las materias y
+// la conservación de sus pendientes.
+
 import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import request from 'supertest'
@@ -16,6 +19,8 @@ import { academicCalendarEvents, academicCourses, users } from '../db/schema.js'
 import { normalizeCourseName } from '../domain/academic.js'
 import { calendarDateFloorInTimeZone } from '../services/ics-calendar-service.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount() {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -33,6 +38,7 @@ describe.sequential('academic API', () => {
   let userId = ''
   let manualCourseId = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const registration = await studentAgent
       .post('/api/v1/auth/register')
@@ -41,19 +47,24 @@ describe.sequential('academic API', () => {
     userId = registration.body.user.id
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db.delete(users).where(eq(users.email, account.email))
     await closeDatabaseConnection()
   })
 
+  // Devolvemos el reloj real al terminar para que el avance simulado no afecte al caso
+  // siguiente.
   afterEach(() => {
     vi.useRealTimers()
   })
 
+  // Sin una sesión válida, estas operaciones no deben acceder a datos académicos.
   it('requires authentication', async () => {
     await request(app).get('/api/v1/academic').expect(401)
   })
 
+  // Recorremos la edición y el archivo de una materia manual conservando su identidad.
   it('edits, deactivates and reactivates a manual course', async () => {
     const creation = await studentAgent.post('/api/v1/academic/courses').send({
       name: 'Fundamentos de Matemáticas',
@@ -104,6 +115,7 @@ describe.sequential('academic API', () => {
     })
   })
 
+  // Renombrar una materia con un nombre ya ocupado debe producir un conflicto entendible.
   it('returns a friendly conflict when renaming to an existing course', async () => {
     const second = await studentAgent.post('/api/v1/academic/courses').send({
       name: 'Arquitectura de Software',
@@ -140,6 +152,8 @@ describe.sequential('academic API', () => {
     ).toHaveLength(300)
   })
 
+  // Una ruta de edición manual no debe convertirse en una vía para sobrescribir materias
+  // importadas.
   it('keeps AVA courses read-only through the manual API', async () => {
     const [avaCourse] = await db
       .insert(academicCourses)
@@ -164,6 +178,7 @@ describe.sequential('academic API', () => {
     expect(deletion.body.error.code).toBe('ACADEMIC_COURSE_READ_ONLY')
   })
 
+  // Volver a sincronizar el calendario debe respetar una materia que la persona archivó.
   it('does not reactivate a manually archived course during AVA sync', async () => {
     const courseName = `Optativo manual ${randomUUID().slice(0, 8)}`
     const [manualCourse] = await db
@@ -211,6 +226,8 @@ END:VCALENDAR\r
     expect(preserved).toEqual({ source: 'manual', active: false })
   })
 
+  // Las sincronizaciones simultáneas deben terminar con un feed coherente, sin mezclar dos
+  // sustituciones.
   it('serializes simultaneous AVA replacements without merging both feeds', async () => {
     await db
       .delete(academicCalendarEvents)
@@ -271,6 +288,7 @@ END:VCALENDAR\r
     }
   })
 
+  // El panel académico debe excluir eventos pasados conservando los que siguen vigentes.
   it('returns only future or currently active AVA events', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-09-09T01:30:00.000Z'))
@@ -386,6 +404,7 @@ END:VCALENDAR\r
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
   })
 
+  // Crear un pendiente desde KUCO no debe deshacer el archivo de su materia.
   it('does not reactivate an archived AVA course through a KUCO task', async () => {
     const courseName = `AVA Histórica ${randomUUID().slice(0, 8)}`
     const [course] = await db
@@ -424,6 +443,7 @@ END:VCALENDAR\r
     expect(stillArchived?.active).toBe(false)
   })
 
+  // Editamos todos los campos del pendiente y comprobamos que siga siendo el mismo registro.
   it('supports a complete task edit while preserving its identity', async () => {
     const creation = await studentAgent.post('/api/v1/academic/tasks').send({
       courseId: manualCourseId,
@@ -466,6 +486,7 @@ END:VCALENDAR\r
     })
   })
 
+  // Archivar una materia no debe borrar el trabajo ya registrado en sus tareas.
   it('preserves task history when its manual course is deactivated', async () => {
     const courseCreation = await studentAgent
       .post('/api/v1/academic/courses')

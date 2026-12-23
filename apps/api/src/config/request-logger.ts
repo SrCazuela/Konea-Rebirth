@@ -1,6 +1,9 @@
+// Los registros ayudan a investigar errores, pero no deben convertirse en una copia de cookies
+// o credenciales.
+
 import type { Options } from 'pino-http'
 
-// Keep authentication credentials out of both request and response logs.
+// Dejamos las credenciales fuera de los registros, tanto de entrada como de respuesta.
 export const requestLoggerOptions: Options = {
   redact: [
     'req.headers.authorization',

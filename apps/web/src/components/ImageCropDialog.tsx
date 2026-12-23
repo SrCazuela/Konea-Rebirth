@@ -1,3 +1,5 @@
+// La vista previa permite mover y ampliar la imagen antes de producir el archivo recortado.
+
 import { useEffect, useRef, useState } from 'react'
 import { useModalDialog } from '../hooks/useModalDialog'
 
@@ -16,6 +18,7 @@ const outputSize = {
   cover: { width: 1600, height: 320 },
 } as const
 
+// El recorte trabaja sobre una vista previa local hasta que el usuario confirma la imagen resultante.
 export function ImageCropDialog({
   file,
   variant,
@@ -41,6 +44,7 @@ export function ImageCropDialog({
     onClose: onCancel,
   })
 
+  // La URL temporal pertenece a este archivo y se libera cuando deja de utilizarse.
   useEffect(() => {
     const image = imageRef.current
     if (!image) return
@@ -52,9 +56,11 @@ export function ImageCropDialog({
     }
   }, [file])
 
+  // El recorte se adapta al contenedor con ResizeObserver, también al cambiar de resolución.
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
+    // Medimos el área de recorte de nuevo cuando cambia el tamaño disponible.
     const update = () =>
       setViewportSize({
         width: viewport.clientWidth,
@@ -82,12 +88,14 @@ export function ImageCropDialog({
     x: Math.max(0, (displayed.width - viewportSize.width) / 2),
     y: Math.max(0, (displayed.height - viewportSize.height) / 2),
   }
+  // Limitamos el arrastre para que el recorte nunca deje ver un hueco fuera de la imagen.
   const clamp = (point: Point): Point => ({
     x: Math.max(-limit.x, Math.min(limit.x, point.x)),
     y: Math.max(-limit.y, Math.min(limit.y, point.y)),
   })
   const visibleOffset = clamp(offset)
 
+  // El recorte visible se traduce a coordenadas del original antes de exportarlo al tamaño previsto.
   const createCroppedFile = async () => {
     const image = imageRef.current
     if (!image || !naturalSize.width || !viewportSize.width) return
@@ -208,6 +216,7 @@ export function ImageCropDialog({
           />
           <span className="portal-image-crop-viewport__guide" />
         </div>
+        {/* El control de zoom permanece asociado a la vista previa. */}
         <label className="portal-image-crop-zoom">
           <span>Zoom</span>
           <input

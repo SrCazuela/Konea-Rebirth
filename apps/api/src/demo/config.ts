@@ -1,3 +1,6 @@
+// La demo temporal tiene una configuración aislada: no reutiliza por accidente la base ni los
+// archivos personales.
+
 import { isAbsolute, resolve } from 'node:path'
 import { assertPublicDemoDatabase } from './public-demo-safety.js'
 
@@ -10,7 +13,7 @@ export type DemoConfiguration = {
   uploadsDirectory: string
 }
 
-/** This entrypoint must never accidentally publish the normal development DB. */
+/** Este arranque debe rechazar cualquier configuración que publique por accidente la base de desarrollo habitual. */
 export function readDemoConfiguration(
   environment: NodeJS.ProcessEnv,
   repositoryRoot: string,

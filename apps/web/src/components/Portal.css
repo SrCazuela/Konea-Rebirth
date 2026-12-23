@@ -1,3 +1,4 @@
+/* La estructura común reparte navegación y contenido del portal. */
 .portal-shell {
   --primary: #7546c5;
   --primary-light: #a280e2;
@@ -48,12 +49,14 @@
   border-color: var(--primary);
 }
 
+/* Los iconos mantienen una escala compartida entre secciones. */
 .portal-icon {
   width: 1.25rem;
   height: 1.25rem;
   flex: 0 0 auto;
 }
 
+/* El texto auxiliar sigue disponible para los lectores de pantalla. */
 .portal-sr-only {
   position: absolute !important;
   width: 1px !important;
@@ -65,6 +68,7 @@
   border: 0 !important;
 }
 
+/* El teclado puede saltar la navegación e ir al contenido principal. */
 .portal-skip-link {
   position: fixed;
   z-index: 200;
@@ -85,6 +89,7 @@
   transform: translateY(0);
 }
 
+/* La barra lateral conserva marca, navegación y cuenta en áreas separadas. */
 .portal-sidebar {
   position: fixed;
   z-index: 20;
@@ -104,6 +109,7 @@
     linear-gradient(180deg, #30213e, #251a31);
 }
 
+/* La marca mantiene un espacio estable al cambiar el ancho de la barra. */
 .portal-sidebar .portal-brand {
   padding: 10px 15px;
   border: 1px solid rgb(255 255 255 / 20%);
@@ -120,6 +126,7 @@
   flex: 0 0 auto;
 }
 
+/* El control permite ganar espacio sin perder la navegación. */
 .portal-sidebar-toggle {
   width: 30px;
   height: 34px;
@@ -207,12 +214,14 @@
   height: 22px;
 }
 
+/* Los destinos se agrupan con foco y selección reconocibles. */
 .portal-nav {
   margin: 22px 0 20px;
   display: grid;
   gap: 5px;
 }
 
+/* Los rótulos distinguen grupos de opciones sin convertirse en enlaces. */
 .portal-nav-section-label {
   margin: 15px 13px 5px;
   color: #bca8cf;
@@ -252,6 +261,7 @@
   background: rgb(219 195 255 / 10%);
 }
 
+/* La opción elegida se diferencia de las alternativas disponibles. */
 .portal-nav button.is-active {
   border-color: rgb(206 173 249 / 30%);
   color: white;
@@ -278,6 +288,7 @@
   stroke-width: 2.2;
 }
 
+/* Los contadores acompañan a su destino sin desplazar el texto. */
 .portal-nav-badge,
 .portal-bottom-badge {
   min-width: 20px;
@@ -338,6 +349,7 @@
   line-height: 1.55;
 }
 
+/* La cuenta propia conserva foto e identidad en el acceso al perfil. */
 .portal-account-button {
   width: 100%;
   padding: 8px;
@@ -383,6 +395,7 @@
   font-size: 0.72rem;
 }
 
+/* Salir se distingue del acceso al perfil. */
 .portal-logout {
   width: 100%;
   min-height: 40px;
@@ -411,11 +424,13 @@
   opacity: 0.55;
 }
 
+/* La cabecera móvil conserva marca y acciones en un espacio reducido. */
 .portal-mobile-header,
 .portal-bottom-nav {
   display: none;
 }
 
+/* El contenido ocupa el espacio restante sin provocar desbordamientos laterales. */
 .portal-main {
   width: calc(100% - var(--portal-sidebar-width));
   min-height: 100vh;
@@ -432,6 +447,7 @@
   overflow: hidden;
 }
 
+/* La sección activa dispone de un contenedor común para sus transiciones. */
 .portal-view-stage {
   width: 100%;
   min-width: 0;
@@ -444,6 +460,7 @@
   flex-direction: column;
 }
 
+/* La conversación y su bandeja comparten el alto disponible. */
 .portal-main--immersive > .portal-view-stage > :is(.chat-shell, .kuco-layout) {
   min-height: 0;
   height: auto;
@@ -453,6 +470,7 @@
   flex: 1 1 auto;
 }
 
+/* Título y acciones de página comparten la cabecera del contenido. */
 .portal-page-header {
   width: min(100%, 1280px);
   min-height: 76px;
@@ -463,6 +481,7 @@
   gap: 24px;
 }
 
+/* El título principal conserva una jerarquía clara. */
 .portal-page-heading {
   min-width: 0;
   display: flex;
@@ -536,6 +555,7 @@
   flex: 1 1 auto;
 }
 
+/* Las acciones de la página se alinean sin competir con el título. */
 .portal-page-actions,
 .portal-mobile-actions {
   display: flex;
@@ -543,6 +563,7 @@
   gap: 10px;
 }
 
+/* La campana mantiene foco y área de pulsación propios. */
 .portal-notification-button {
   position: relative;
   width: 44px;
@@ -578,6 +599,7 @@
   height: 19px;
 }
 
+/* El total no leído se superpone a la campana sin taparla. */
 .portal-notification-badge {
   position: absolute;
   top: -5px;
@@ -596,6 +618,7 @@
   line-height: 1;
 }
 
+/* El saludo y la cuenta se conservan en la cabecera de escritorio. */
 .portal-header-account {
   min-height: 44px;
   padding: 5px 6px 5px 13px;
@@ -617,6 +640,7 @@
   background: white;
 }
 
+/* Las tarjetas comparten fondo, borde y separación visual. */
 .portal-card {
   border: 1px solid var(--border);
   border-radius: 22px;
@@ -624,6 +648,7 @@
   box-shadow: var(--portal-shadow);
 }
 
+/* El rótulo introduce el contenido de una tarjeta. */
 .portal-card-kicker {
   color: var(--primary);
   font-size: 0.65rem;
@@ -632,6 +657,7 @@
   text-transform: uppercase;
 }
 
+/* Foto e iniciales comparten el mismo encuadre y tamaños. */
 .portal-avatar {
   display: grid;
   place-items: center;
@@ -666,6 +692,7 @@
   box-shadow: 0 12px 30px rgb(72 38 139 / 22%);
 }
 
+/* El feed reserva espacio para publicaciones y contenido complementario. */
 .portal-feed-layout {
   width: min(100%, 1280px);
   margin: 0 auto;
@@ -675,6 +702,7 @@
   gap: 25px;
 }
 
+/* La columna de publicaciones mantiene el orden entre composición y resultados. */
 .portal-feed-column,
 .portal-post-list,
 .portal-review-list {
@@ -683,6 +711,7 @@
   gap: 18px;
 }
 
+/* El borrador agrupa texto, categoría, alcance y envío. */
 .portal-composer {
   padding: 22px 22px 17px;
   border-top: 3px solid #b295df;
@@ -730,6 +759,7 @@
   color: #a39baa;
 }
 
+/* El límite de texto se indica cerca del campo de escritura. */
 .portal-character-count {
   position: absolute;
   right: 10px;
@@ -748,6 +778,7 @@
   border-top: 1px solid var(--border);
 }
 
+/* La etiqueta permanece asociada al selector correspondiente. */
 .portal-select-label {
   min-height: 36px;
   padding: 0 8px;
@@ -778,6 +809,7 @@
   outline: 0;
 }
 
+/* La confirmación principal destaca sobre las acciones secundarias. */
 .portal-primary-button,
 .portal-secondary-button {
   min-height: 40px;
@@ -808,6 +840,7 @@
   box-shadow: 0 12px 24px rgb(103 58 183 / 25%);
 }
 
+/* Las acciones de apoyo conservan foco sin competir con confirmar. */
 .portal-secondary-button {
   border: 1px solid var(--border);
   color: var(--ink);
@@ -825,6 +858,7 @@
   opacity: 0.5;
 }
 
+/* La publicación reúne autor, contenido y acciones dentro de una tarjeta. */
 .portal-post {
   overflow: hidden;
   padding: 20px;
@@ -882,6 +916,7 @@
   font-size: 0.69rem;
 }
 
+/* El alcance se lee como una etiqueta de la publicación. */
 .portal-visibility {
   padding: 6px 9px;
   display: inline-flex;
@@ -900,6 +935,7 @@
   height: 13px;
 }
 
+/* La revisión pendiente o rechazada conserva su explicación visible. */
 .portal-moderation-note {
   margin-top: 15px;
   padding: 10px 12px;
@@ -968,6 +1004,7 @@
   border-top: 1px solid var(--border);
 }
 
+/* Las acciones sociales comparten alineación y estados de interacción. */
 .portal-action {
   min-height: 36px;
   padding: 0 10px;
@@ -1015,6 +1052,7 @@
   opacity: 0.5;
 }
 
+/* El error queda próximo a la acción que necesita atención. */
 .portal-inline-error,
 .portal-mobile-error {
   margin: 12px 0 0;
@@ -1023,10 +1061,12 @@
   line-height: 1.45;
 }
 
+/* Los avisos siguen siendo legibles en la distribución móvil. */
 .portal-mobile-error {
   display: none;
 }
 
+/* El hilo mantiene su separación respecto a la publicación. */
 .portal-comments {
   margin: 13px -20px -20px;
   padding: 17px 20px 18px;
@@ -1041,11 +1081,13 @@
   font-weight: 760;
 }
 
+/* Los comentarios conservan un orden vertical de lectura. */
 .portal-comment-list {
   display: grid;
   gap: 14px;
 }
 
+/* Cada comentario agrupa autor, texto y acciones propias. */
 .portal-comment {
   display: flex;
   align-items: flex-start;
@@ -1117,6 +1159,7 @@
   font-weight: 720;
 }
 
+/* La respuesta dispone de espacio para escribir y confirmar. */
 .portal-comment-form {
   margin-top: 16px;
   display: flex;
@@ -1153,6 +1196,7 @@
   opacity: 0.45;
 }
 
+/* La información complementaria mantiene una columna de apoyo. */
 .portal-rail {
   position: sticky;
   top: 24px;
@@ -1160,6 +1204,7 @@
   gap: 16px;
 }
 
+/* La tarjeta de comunidad añade contexto al feed. */
 .portal-community-card {
   min-height: 166px;
   padding: 21px;
@@ -1186,6 +1231,7 @@
   line-height: 1.55;
 }
 
+/* La información auxiliar se separa de las publicaciones. */
 .portal-info-card {
   padding: 18px;
   display: flex;
@@ -1222,6 +1268,7 @@
   line-height: 1.5;
 }
 
+/* La carga conserva una indicación dentro del área de contenido. */
 .portal-loading {
   min-height: 180px;
   display: flex;
@@ -1237,6 +1284,7 @@
   justify-content: flex-start;
 }
 
+/* El indicador de espera comparte el estilo del portal. */
 .portal-spinner {
   width: 19px;
   height: 19px;
@@ -1246,12 +1294,14 @@
   animation: portal-spin 700ms linear infinite;
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes portal-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* El estado vacío explica qué falta y deja espacio para continuar. */
 .portal-empty {
   min-height: 250px;
   padding: 38px 25px;
@@ -1289,6 +1339,7 @@
   line-height: 1.6;
 }
 
+/* Las pestañas separan perfil y configuración de cuenta. */
 .portal-account-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1328,6 +1379,7 @@
   height: 18px;
 }
 
+/* La identidad y el contenido del perfil mantienen una distribución común. */
 .portal-profile-layout {
   width: min(100%, 1160px);
   margin: 0 auto;
@@ -1335,10 +1387,12 @@
   gap: 22px;
 }
 
+/* La presentación resume quién es la persona antes de su trayectoria. */
 .portal-profile-summary {
   overflow: hidden;
 }
 
+/* La portada conserva su proporción y sus bordes dentro de la tarjeta. */
 .portal-profile-cover {
   width: 100%;
   aspect-ratio: 5.5 / 1;
@@ -1398,6 +1452,7 @@
   height: 16px;
 }
 
+/* La biografía mantiene una anchura legible junto al resto del perfil. */
 .portal-profile-bio {
   max-width: 650px;
   margin: 19px 0 24px;
@@ -1411,6 +1466,7 @@
   font-style: italic;
 }
 
+/* El sitio personal se reconoce como enlace externo del perfil. */
 .portal-profile-website {
   width: fit-content;
   margin: -10px 0 20px;
@@ -1432,6 +1488,7 @@
   height: 16px;
 }
 
+/* Institución, sede y carrera se agrupan como contexto académico. */
 .portal-profile-facts {
   margin: 0;
   padding: 17px 18px;
@@ -1466,10 +1523,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Los detalles mantienen etiqueta y valor relacionados. */
 .portal-profile-details {
   padding: 25px 28px 28px;
 }
 
+/* Los títulos distinguen las áreas del perfil y del portafolio. */
 .portal-section-title {
   display: flex;
   align-items: flex-start;
@@ -1483,6 +1542,7 @@
   letter-spacing: -0.025em;
 }
 
+/* El rol acompaña la identidad sin desplazar el nombre. */
 .portal-role,
 .portal-status-chip {
   padding: 7px 10px;
@@ -1504,6 +1564,7 @@
   background: #e4f7f1;
 }
 
+/* Las opciones de cuenta mantienen un recorrido claro. */
 .portal-account-list {
   margin: 26px 0 0;
   display: grid;
@@ -1511,6 +1572,7 @@
   gap: 24px;
 }
 
+/* La actividad conserva un indicador junto a su descripción. */
 .portal-active-status {
   display: inline-flex;
   align-items: center;
@@ -1526,12 +1588,14 @@
   content: '';
 }
 
+/* La edición mantiene sus campos separados de la presentación pública. */
 .portal-profile-form {
   margin-top: 26px;
   display: grid;
   gap: 18px;
 }
 
+/* Los campos relacionados comparten columnas cuando hay espacio suficiente. */
 .portal-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1571,6 +1635,7 @@
   resize: vertical;
 }
 
+/* La búsqueda despliega opciones del catálogo cerca del campo que las filtra. */
 .portal-search-select {
   position: relative;
   min-width: 0;
@@ -1663,6 +1728,7 @@
   font-weight: 500;
 }
 
+/* El prefijo del usuario se muestra sin formar parte del texto editable. */
 .portal-input-prefix {
   min-height: 42px;
   display: flex;
@@ -1694,6 +1760,7 @@
   outline: 0;
 }
 
+/* Guardar y cancelar permanecen al final de la edición. */
 .portal-form-actions {
   padding-top: 4px;
   display: flex;
@@ -1701,6 +1768,7 @@
   gap: 10px;
 }
 
+/* La confirmación del guardado se reconoce dentro del perfil. */
 .portal-success-message {
   margin: 18px 0 0;
   padding: 10px 12px;
@@ -1719,11 +1787,13 @@
   height: 16px;
 }
 
+/* La administración conserva su resumen y sus colas en áreas distintas. */
 .portal-moderation-layout {
   width: min(100%, 870px);
   margin: 0 auto;
 }
 
+/* Los contadores sitúan el volumen de trabajo antes de las tarjetas. */
 .portal-moderation-overview {
   padding: 24px;
   display: flex;
@@ -1773,6 +1843,7 @@
   line-height: 1.55;
 }
 
+/* Los filtros dejan visible el estado que se está revisando. */
 .portal-filter-bar {
   margin: 22px 0 18px;
   display: flex;
@@ -1810,10 +1881,12 @@
   background: var(--portal-purple-soft);
 }
 
+/* La publicación pendiente conserva contexto y controles de decisión. */
 .portal-review-card {
   padding: 21px;
 }
 
+/* Los estados se presentan como etiquetas fáciles de comparar. */
 .portal-status-chip--pending {
   color: var(--portal-warning);
   background: var(--portal-warning-soft);
@@ -1829,6 +1902,7 @@
   background: var(--portal-danger-soft);
 }
 
+/* Autor y fechas acompañan la revisión sin competir con el contenido. */
 .portal-review-meta {
   padding: 11px 0;
   display: flex;
@@ -1850,6 +1924,7 @@
   height: 14px;
 }
 
+/* El motivo anterior permanece disponible durante la revisión. */
 .portal-previous-reason {
   margin: 14px 0 0;
   padding: 10px 12px;
@@ -1860,10 +1935,12 @@
   line-height: 1.5;
 }
 
+/* Las decisiones se separan del contenido que está siendo evaluado. */
 .portal-review-controls {
   margin-top: 15px;
 }
 
+/* Las acciones de revisión conservan una distribución consistente. */
 .portal-review-actions {
   display: flex;
   justify-content: flex-end;
@@ -1875,6 +1952,7 @@
   margin-top: 12px;
 }
 
+/* Aprobar y rechazar tienen señales visuales distintas. */
 .portal-decision-button {
   min-height: 39px;
   padding: 0 14px;
@@ -1913,6 +1991,7 @@
   opacity: 0.55;
 }
 
+/* Las pestañas diferencian comunidad y avisos del mismo feed. */
 .portal-feed-tabs,
 .portal-profile-tabs,
 .portal-moderation-section-tabs {
@@ -1972,6 +2051,7 @@
   height: 17px;
 }
 
+/* La categoría se conserva como contexto de la publicación. */
 .portal-content-type {
   padding: 6px 9px;
   display: inline-flex;
@@ -1989,6 +2069,7 @@
   height: 13px;
 }
 
+/* Imagen y opciones de publicación comparten la zona de herramientas. */
 .portal-composer-tools {
   display: flex;
   align-items: center;
@@ -1996,6 +2077,7 @@
   gap: 8px;
 }
 
+/* Añadir una imagen mantiene una acción reconocible dentro del borrador. */
 .portal-image-picker {
   min-height: 36px;
   padding: 0 10px;
@@ -2029,6 +2111,7 @@
   clip: rect(0, 0, 0, 0);
 }
 
+/* La vista previa permite revisar la imagen antes de publicar. */
 .portal-composer-image {
   position: relative;
   margin: 14px 0 0 59px;
@@ -2061,6 +2144,7 @@
   backdrop-filter: blur(8px);
 }
 
+/* El progreso explica por qué una imagen todavía se está preparando. */
 .portal-upload-progress {
   position: relative;
   height: 25px;
@@ -2087,6 +2171,7 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }
 
+/* El aviso institucional se distingue del contenido de comunidad. */
 .portal-announcement-notice {
   padding: 17px 19px;
   display: flex;
@@ -2134,12 +2219,14 @@
   flex-wrap: wrap;
 }
 
+/* El resultado de una acción se muestra junto a sus controles. */
 .portal-inline-status {
   margin: 12px 0 0;
   color: var(--portal-success);
   font-size: 0.7rem;
 }
 
+/* Cada rama conserva su relación con el comentario al que responde. */
 .portal-comment-branch {
   min-width: 0;
 }
@@ -2148,6 +2235,7 @@
   margin-left: 42px;
 }
 
+/* El sangrado de respuestas mantiene legible la profundidad del hilo. */
 .portal-comment-replies {
   margin-top: 10px;
   display: grid;
@@ -2216,6 +2304,7 @@
   height: 12px;
 }
 
+/* La edición ocupa el lugar del comentario que se está modificando. */
 .portal-comment-edit textarea {
   width: 100%;
   min-height: 62px;
@@ -2248,6 +2337,7 @@
   font-weight: 700;
 }
 
+/* La respuesta y su contexto permanecen agrupados. */
 .portal-comment-form-wrap {
   margin-top: 16px;
 }
@@ -2256,6 +2346,7 @@
   margin-top: 0;
 }
 
+/* La persona o comentario respondido se conserva junto al borrador. */
 .portal-reply-context {
   margin: 0 0 8px 42px;
   padding: 7px 9px;
@@ -2285,6 +2376,7 @@
   height: 14px;
 }
 
+/* El fondo separa los diálogos del resto del portal. */
 .portal-modal-backdrop {
   position: fixed;
   z-index: 300;
@@ -2297,6 +2389,7 @@
   backdrop-filter: blur(7px);
 }
 
+/* La imagen ampliada conserva un área propia de lectura y cierre. */
 .portal-image-dialog {
   position: relative;
   width: min(100%, 1100px);
@@ -2328,6 +2421,7 @@
   object-fit: contain;
 }
 
+/* Reportar dispone de una ventana distinta del hilo público. */
 .portal-report-dialog {
   width: min(100%, 520px);
   padding: 24px;
@@ -2396,6 +2490,7 @@
   font-size: 0.6rem;
 }
 
+/* Las cifras de actividad se relacionan con el resumen del perfil. */
 .portal-profile-social-stats {
   width: min(100%, 420px);
   margin: 0 0 24px;
@@ -2422,12 +2517,14 @@
   font-size: 0.6rem;
 }
 
+/* Foto y portada se editan en áreas diferenciadas. */
 .portal-profile-upload-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
   gap: 14px;
 }
 
+/* Cada imagen conserva su vista previa y controles de reemplazo. */
 .portal-profile-upload {
   padding: 14px;
   display: grid;
@@ -2491,6 +2588,7 @@
   font-size: 0.65rem;
 }
 
+/* La imagen de un logro o proyecto permanece junto a su entrada. */
 .portal-portfolio-image-upload {
   padding: 12px;
   display: grid;
@@ -2549,6 +2647,7 @@
   font-size: 0.62rem;
 }
 
+/* El recorte se separa visualmente de la edición del perfil. */
 .portal-image-crop-backdrop {
   position: fixed;
   z-index: 500;
@@ -2561,6 +2660,7 @@
   backdrop-filter: blur(8px);
 }
 
+/* La revisión agrupa imagen, instrucciones y confirmación. */
 .portal-image-crop-dialog {
   width: min(100%, 620px);
   padding: 24px;
@@ -2605,6 +2705,7 @@
   line-height: 1.55;
 }
 
+/* El encuadre visible marca la zona que se exportará. */
 .portal-image-crop-viewport {
   position: relative;
   width: min(100%, 540px);
@@ -2648,6 +2749,7 @@
   pointer-events: none;
 }
 
+/* El control de zoom permanece asociado a la vista previa. */
 .portal-image-crop-zoom {
   display: grid;
   grid-template-columns: auto 1fr 48px;
@@ -2669,6 +2771,7 @@
   text-align: right;
 }
 
+/* Los enlaces del perfil se editan como campos relacionados. */
 .portal-profile-url-fields {
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -2676,6 +2779,7 @@
   background: var(--portal-surface-muted);
 }
 
+/* La trayectoria mantiene sus entradas editables dentro del formulario. */
 .portal-portfolio-editor {
   display: grid;
   gap: 1rem;
@@ -2696,6 +2800,7 @@
   color: var(--ink);
 }
 
+/* Cada entrada conserva sus propios campos y acción de eliminación. */
 .portal-portfolio-entry {
   display: grid;
   gap: 1rem;
@@ -2712,6 +2817,7 @@
   font-weight: 800;
 }
 
+/* La casilla y su explicación mantienen una superficie de pulsación común. */
 .portal-checkbox-row {
   display: flex !important;
   flex-direction: row !important;
@@ -2724,6 +2830,7 @@
   height: 18px;
 }
 
+/* La eliminación se diferencia de los enlaces habituales del formulario. */
 .portal-text-danger {
   width: fit-content;
   border: 0;
@@ -2736,6 +2843,7 @@
   cursor: pointer;
 }
 
+/* El portafolio guardado conserva una presentación distinta de su editor. */
 .portal-own-portfolio {
   grid-column: 1 / -1;
   padding: 25px 28px 28px;
@@ -2887,15 +2995,18 @@
   gap: 13px;
 }
 
+/* La actividad reúne publicaciones y reacciones del perfil. */
 .portal-profile-activity {
   display: grid;
   gap: 18px;
 }
 
+/* Las pestañas filtran la actividad sin mover el resumen personal. */
 .portal-profile-tabs {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Las colas administrativas comparten pestañas y contadores. */
 .portal-moderation-section-tabs {
   width: min(100%, 660px);
   margin-inline: auto;
@@ -2911,11 +3022,13 @@
   flex-shrink: 0;
 }
 
+/* Los reportes se presentan como una lista de revisiones independientes. */
 .portal-report-review-list {
   display: grid;
   gap: 16px;
 }
 
+/* Cada reporte reúne recurso, motivo y seguimiento. */
 .portal-report-review-card {
   padding: 19px;
 }
@@ -2942,6 +3055,7 @@
   font-size: 0.65rem;
 }
 
+/* El estado del reporte se distingue de la moderación de publicaciones. */
 .portal-report-status {
   padding: 6px 9px;
   border-radius: 999px;
@@ -3002,6 +3116,7 @@
   white-space: pre-wrap;
 }
 
+/* La revisión conserva una muestra del recurso al que se refiere. */
 .portal-report-resource-preview {
   margin-top: 13px;
   padding: 12px;
@@ -3069,6 +3184,7 @@
   text-underline-offset: 3px;
 }
 
+/* La falta de un recurso eliminado se explica dentro de la revisión. */
 .portal-report-resource-note {
   margin: 12px 0 0;
   padding: 9px 11px;
@@ -3079,11 +3195,13 @@
   line-height: 1.5;
 }
 
+/* La asignación sitúa a la persona encargada del seguimiento. */
 .portal-report-assignee {
   color: var(--soft-ink);
   font-size: 0.64rem;
 }
 
+/* Las acciones se mantienen próximas al estado del reporte. */
 .portal-report-review-actions {
   margin-top: 16px;
   padding-top: 13px;
@@ -3106,21 +3224,25 @@
   font-weight: 720;
 }
 
+/* Resolver conserva una señal de cierre favorable del seguimiento. */
 .portal-report-review-actions .is-resolve {
   border-color: #b9e0ce;
   color: var(--portal-success);
   background: var(--portal-success-soft);
 }
 
+/* Descartar se distingue de resolver el problema reportado. */
 .portal-report-review-actions .is-dismiss {
   color: var(--portal-danger);
 }
 
+/* Las solicitudes institucionales mantienen su propia cola. */
 .portal-support-review-list {
   display: grid;
   gap: 16px;
 }
 
+/* La tarjeta agrupa la situación del alumno y su seguimiento. */
 .portal-support-review-card {
   padding: 19px;
 }
@@ -3147,6 +3269,7 @@
   font-size: 0.65rem;
 }
 
+/* El estado permite distinguir solicitudes pendientes y respondidas. */
 .portal-support-status,
 .portal-support-urgency {
   padding: 6px 9px;
@@ -3197,6 +3320,7 @@
   font-size: 0.92rem;
 }
 
+/* La urgencia acompaña al contexto sin sustituir la explicación. */
 .portal-support-urgency--low {
   color: var(--portal-success);
   background: var(--portal-success-soft);
@@ -3248,6 +3372,7 @@
   font-size: 0.62rem;
 }
 
+/* Los eventos conservan el orden del seguimiento de la solicitud. */
 .portal-support-timeline {
   margin-top: 16px;
   padding: 14px;
@@ -3333,6 +3458,7 @@
   white-space: pre-wrap;
 }
 
+/* La respuesta se escribe junto a las acciones de gestión. */
 .portal-support-response-field {
   position: relative;
   margin-top: 15px;
@@ -3373,6 +3499,7 @@
   font-size: 0.58rem;
 }
 
+/* Enviar una respuesta y cambiar el estado conservan controles diferenciados. */
 .portal-support-review-actions {
   margin-top: 16px;
   padding-top: 13px;
@@ -3406,6 +3533,7 @@
   background: var(--portal-success-soft);
 }
 
+/* El rechazo de una solicitud mantiene una señal visual de precaución. */
 .portal-support-review-actions .is-reject {
   color: var(--portal-danger);
 }
@@ -3482,6 +3610,7 @@
   height: 20px;
 }
 
+/* Con más espacio disponible ajustamos la distribución manteniendo la jerarquía del contenido. */
 @media (min-width: 781px) and (max-height: 820px) {
   .portal-sidebar__intro,
   .portal-sidebar__tip {
@@ -3493,6 +3622,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 1120px) {
   .portal-feed-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -3512,6 +3642,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 780px) {
   .portal-shell {
     padding-bottom: calc(
@@ -3735,6 +3866,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 560px) {
   .portal-main {
     padding-right: 12px;
@@ -3995,6 +4127,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 780px) {
   .portal-own-portfolio__grid {
     grid-template-columns: 1fr;
@@ -4014,6 +4147,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 479px) {
   .portal-moderation-section-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4030,6 +4164,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .portal-spinner {
     animation-duration: 1.5s;

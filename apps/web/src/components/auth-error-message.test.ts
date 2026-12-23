@@ -1,8 +1,12 @@
+// Las pruebas de auth-error-message comprueban el contrato del cliente sin necesitar cuentas ni servicios reales.
+
 import { describe, expect, it } from 'vitest'
 import { ApiClientError } from '../api/base'
 import { authErrorMessage } from './auth-error-message'
 
+// El mensaje de ingreso debe explicar la causa que realmente conocemos.
 describe('authentication error feedback', () => {
+  // Una indisponibilidad del servicio no debe atribuirse a una contraseña incorrecta.
   it('explains an unavailable service instead of suggesting wrong credentials', () => {
     const message = authErrorMessage(
       new ApiClientError(
@@ -28,6 +32,7 @@ describe('authentication error feedback', () => {
     ).toContain(expected)
   })
 
+  // La respuesta de credenciales inválidas conserva su explicación específica.
   it('retains the existing invalid credential feedback', () => {
     expect(
       authErrorMessage(
@@ -36,6 +41,7 @@ describe('authentication error feedback', () => {
     ).toBe('El correo, usuario o contraseña no son correctos.')
   })
 
+  // Los errores desconocidos y los fallos de red mantienen sus mensajes de respaldo.
   it('keeps an unknown application error generic and handles network failures separately', () => {
     expect(
       authErrorMessage(

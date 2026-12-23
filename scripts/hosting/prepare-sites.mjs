@@ -1,8 +1,11 @@
+// Prepara un checkout independiente de Sites con el build web y su puente a la API.
+// La publicación se realiza después; este script solo deja los archivos preparados.
 import { spawn } from 'node:child_process'
 import { cp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, relative, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// El destino es un checkout registrado aparte; esta preparación no se ejecuta sobre el propio monorepo.
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const destinationArgument = process.argv.indexOf('--directory')
 if (destinationArgument < 0 || !process.argv[destinationArgument + 1]) {
@@ -11,6 +14,7 @@ if (destinationArgument < 0 || !process.argv[destinationArgument + 1]) {
   )
 }
 const destination = resolve(process.argv[destinationArgument + 1])
+// Si se incluye un instalador, su enlace debe corresponder a la descarga oficial prevista.
 const downloadArgument = process.argv.indexOf('--focusbuddy-download-url')
 const downloadUrl =
   downloadArgument < 0 ? '' : process.argv[downloadArgument + 1]
@@ -53,6 +57,7 @@ if (!hosting.project_id || hosting.static) {
   )
 }
 
+// Forzamos la compilación de producción y pasamos al cliente únicamente las variables públicas previstas.
 async function run(args, cwd) {
   await new Promise((resolveRun, reject) => {
     const child = spawn(process.execPath, ['--no-maglev', ...args], {
@@ -61,8 +66,8 @@ async function run(args, cwd) {
       windowsHide: true,
       env: {
         ...process.env,
-        // The development .env may set NODE_ENV=development. Force the
-        // production transform before Vite loads it for the hosted build.
+        // El .env local puede indicar desarrollo. Fijamos producción antes de que
+        // Vite cargue la configuración del build que se va a alojar.
         NODE_ENV: 'production',
         VITE_API_URL: '/api/v1',
         VITE_FOCUSBUDDY_DOWNLOAD_URL: downloadUrl,
@@ -77,6 +82,7 @@ async function run(args, cwd) {
   })
 }
 
+// Compilamos TypeScript y el cliente antes de copiar los bundles al checkout de alojamiento.
 await run(
   [resolve(repository, 'node_modules/typescript/bin/tsc'), '-b'],
   resolve(repository, 'apps/web'),
@@ -104,8 +110,8 @@ const resolvedAssets = await realpath(generatedAssets).catch((error) => {
   if (error.code === 'ENOENT') return generatedAssets
   throw error
 })
-// Only replace generated bundles inside this checkout. Resolve existing links
-// before deleting recursively so a redirected public/assets cannot escape it.
+// Solo sustituimos los bundles de este checkout. Resolvemos las rutas reales
+// para que un enlace en public/assets no redirija el borrado a otra carpeta.
 if (
   relative(resolvedCheckout, resolvedPublic) !== 'public' ||
   relative(resolvedCheckout, resolvedAssets) !== join('public', 'assets')
@@ -118,8 +124,8 @@ await rm(generatedAssets, { recursive: true, force: true })
 await cp(resolve(repository, 'apps/web/dist'), publicDirectory, {
   recursive: true,
 })
-// The root HTML is served by a route handler; the original React application
-// mounts normally without a second React/Vinext hydration tree around it.
+// Una ruta sirve el HTML compilado y React monta la aplicación original.
+// Así evitamos envolverla en un segundo árbol de hidratación de Vinext.
 await rm(resolve(destination, 'public/index.html'), { force: true })
 await writeFile(
   resolve(destination, 'lib/konea-index.ts'),
@@ -147,6 +153,7 @@ export function HEAD() { const response = GET(); return new Response(null, { hea
 `,
 )
 await rm(resolve(destination, 'app/page.tsx'), { force: true })
+// La ruta de API generada pasa por el proxy del servidor, que conserva allí su secreto de acceso.
 await writeFile(
   resolve(destination, 'app/api/v1/[[...path]]/route.ts'),
   `import { env } from 'cloudflare:workers';

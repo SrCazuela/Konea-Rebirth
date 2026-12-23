@@ -1,10 +1,14 @@
+// Recorridos funcionales sobre Edge y la API de pruebas.
+// Las resoluciones móviles y el análisis automático no sustituyen las pruebas con dispositivos y lectores reales.
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 const { spawn } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 
+// El ejecutor recibe un origen de pruebas y genera sus evidencias sin utilizar la cuenta del alumno.
 module.exports = async function run({ root, output, origin }) {
+  // Localizamos las herramientas de navegador y Edge a partir del entorno de validación.
   const toolsFolder = path.resolve(
     process.env.KONEA_BROWSER_TOOLS || path.join(root, '.local/browser-tools'),
   )
@@ -84,6 +88,7 @@ module.exports = async function run({ root, output, origin }) {
   let browser, child
   let currentCase
   const errors = []
+  // Registramos el inicio y el resultado de cada caso junto con sus capturas.
   async function step(id, name, body) {
     const item = {
       id,
@@ -110,6 +115,7 @@ module.exports = async function run({ root, output, origin }) {
       save()
     }
   }
+  // Las capturas quedan asociadas al caso activo; en móvil añadimos también la vista del dispositivo.
   async function shot(page, name) {
     const file = `${name}.png`
     await page.screenshot({ path: path.join(folder, file), fullPage: true })
@@ -123,6 +129,7 @@ module.exports = async function run({ root, output, origin }) {
       currentCase?.screenshots.push(viewportFile)
     }
   }
+  // Los errores del navegador se registran junto con el escenario donde aparecieron.
   function observe(page) {
     page.setDefaultTimeout(20000)
     page.on('pageerror', (error) => {
@@ -130,6 +137,7 @@ module.exports = async function run({ root, output, origin }) {
       report.pageErrors.push({ case: currentCase?.id, message: error.message })
     })
   }
+  // Guardamos infracciones y comprobaciones incompletas; el análisis automático no equivale a una lectura humana.
   async function axe(page, name) {
     await page.addScriptTag({
       path: path.join(toolsFolder, 'node_modules/axe-core/axe.min.js'),
@@ -164,6 +172,7 @@ module.exports = async function run({ root, output, origin }) {
     report.axes.push({ name, ...result })
     save()
   }
+  // La cuenta de este recorrido tiene datos sintéticos y un identificador distinto en cada ejecución.
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   const original = {
     email: `validation-${suffix}@konea.test`,
@@ -204,6 +213,7 @@ module.exports = async function run({ root, output, origin }) {
       reducedMotion: 'reduce',
       serviceWorkers: 'block',
     })
+    // Bloqueamos peticiones externas para mantener los escenarios dentro del servidor de pruebas.
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url())
       if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {
@@ -232,6 +242,7 @@ module.exports = async function run({ root, output, origin }) {
         .filter({ has: page.getByLabel('Nueva contraseña', { exact: true }) })
     const response = async (resource) =>
       context.request.get(`${origin}/api/v1${resource}`)
+    // Abrimos la configuración por su ruta y esperamos a que el formulario esté disponible.
     async function openSettings() {
       await page.goto(`${origin}/#profile-settings`)
       await page.reload()
@@ -242,6 +253,7 @@ module.exports = async function run({ root, output, origin }) {
         })
         .waitFor()
     }
+    // El acceso se hace mediante el formulario real para comprobar también su navegación.
     async function login(identifier, password) {
       await page.goto(origin)
       await loginButton().click()
@@ -255,6 +267,7 @@ module.exports = async function run({ root, output, origin }) {
         .click()
       await page.locator('.portal-shell').waitFor()
     }
+    // Recorremos varios anchos móviles para detectar contenido o formularios que se salgan de la pantalla.
     await step(
       'T07',
       'Mobile welcome and authentication layout 320 360 390 412 CSS px',
@@ -285,6 +298,7 @@ module.exports = async function run({ root, output, origin }) {
         return { emulatedWidths: widths }
       },
     )
+    // La navegación por teclado debe mantener el foco en el diálogo y devolverlo al cerrar.
     await step(
       'T08',
       'Keyboard dialog focus loop Escape return and password visibility',
@@ -332,6 +346,7 @@ module.exports = async function run({ root, output, origin }) {
         )
       },
     )
+    // El registro utiliza la API local real y comprueba que la sesión llegue mediante cookie protegida.
     await step(
       'T09',
       'Real local registration and cookie session',
@@ -349,6 +364,7 @@ module.exports = async function run({ root, output, origin }) {
         await axe(page, 'Account settings desktop')
       },
     )
+    // Las credenciales incorrectas deben impedir el cambio; los datos válidos deben persistir al recargar.
     await step(
       'T10',
       'Wrong current password rejected and account edits persist',
@@ -412,6 +428,7 @@ module.exports = async function run({ root, output, origin }) {
         await shot(page, 'T10-account-persisted')
       },
     )
+    // Tras cambiar la contraseña, la anterior y las otras sesiones dejan de dar acceso.
     await step(
       'T11',
       'Password confirmation change old password rejection and other session revocation',
@@ -492,6 +509,7 @@ module.exports = async function run({ root, output, origin }) {
         }
       },
     )
+    // Comprobamos los formularios de cuenta en resoluciones móviles emuladas.
     await step(
       'T12',
       'Mobile account controls and save at 320 360 390 412 CSS px',
@@ -544,6 +562,7 @@ module.exports = async function run({ root, output, origin }) {
         return { emulatedWidths: sizes }
       },
     )
+    // El zoom se aplica al navegador para comprobar la redistribución real del contenido al 200 %.
     await step(
       'T13',
       'Actual browser zoom 200 percent and account save with reflow',
@@ -665,6 +684,7 @@ module.exports = async function run({ root, output, origin }) {
         }
       },
     )
+    // El teclado debe llevar el foco al destino y la preferencia de movimiento reducido debe evitar el desplazamiento suave.
     await step(
       'T14',
       'Keyboard navigation announces destination and reduced motion disables smooth scroll',
@@ -715,6 +735,7 @@ module.exports = async function run({ root, output, origin }) {
         return detail
       },
     )
+    // Simulamos un fallo de salida antes del cierre correcto para comprobar que no se pierda la sesión prematuramente.
     await step(
       'T15',
       'Logout failure keeps session then successful logout revokes access',
@@ -749,6 +770,7 @@ module.exports = async function run({ root, output, origin }) {
         await shot(page, 'T15-logout-complete')
       },
     )
+    // Revisamos los resultados semánticos automáticos manteniendo aparte las pruebas humanas con lectores de pantalla.
     await step(
       'T16',
       'Accessible semantics automated checks on tested screens',

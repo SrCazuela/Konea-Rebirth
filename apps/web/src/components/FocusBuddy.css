@@ -1,3 +1,4 @@
+/* El espacio de estudio distribuye preparación, sesión y progreso. */
 .focus-buddy {
   --focus-purple: var(--primary, #7350c7);
   --focus-purple-dark: #4d287d;
@@ -33,6 +34,7 @@
   outline-offset: 2px;
 }
 
+/* La ayuda accesible permanece disponible sin ocupar espacio visual. */
 .focus-buddy .sr-only {
   position: absolute;
   width: 1px;
@@ -72,6 +74,7 @@
   line-height: 1.55;
 }
 
+/* Los rótulos distinguen las áreas de estudio y progreso. */
 .focus-eyebrow {
   color: var(--focus-purple);
   font-size: 0.63rem;
@@ -118,6 +121,7 @@
   box-shadow: 0 0 0 3px rgb(200 79 101 / 13%);
 }
 
+/* El resultado de una acción se explica sin retirar la sesión visible. */
 .focus-feedback {
   margin: 0;
   padding: 11px 14px;
@@ -164,11 +168,13 @@
   box-shadow: 0 16px 42px rgb(55 35 76 / 8%);
 }
 
+/* La sesión reúne controles y personaje dentro del mismo bloque. */
 .focus-session-card {
   min-width: 0;
   padding: clamp(20px, 3vw, 34px);
 }
 
+/* La preparación guía desde el método hasta el inicio del bloque. */
 .focus-session-setup,
 .focus-session-active {
   height: 100%;
@@ -190,6 +196,7 @@
   font-size: 1.2rem;
 }
 
+/* Los métodos se reparten según el ancho disponible. */
 .focus-methods {
   margin: 21px 0 0;
   padding: 0;
@@ -200,6 +207,7 @@
   border: 0;
 }
 
+/* La opción elegida conserva su ritmo y descripción visibles. */
 .focus-method {
   position: relative;
   min-width: 0;
@@ -271,6 +279,7 @@
   line-height: 1.35;
 }
 
+/* Los tiempos personalizados se agrupan junto a su método. */
 .focus-custom-times,
 .focus-session-fields {
   display: grid;
@@ -285,6 +294,7 @@
   background: #faf7fd;
 }
 
+/* Materia y pendiente se eligen como vínculos opcionales de la sesión. */
 .focus-session-fields {
   margin-top: 18px;
 }
@@ -318,6 +328,7 @@
   font-size: 0.72rem;
 }
 
+/* El resumen anticipa el bloque antes de comenzar. */
 .focus-session-preview {
   margin-top: 22px;
   padding-top: 21px;
@@ -360,6 +371,7 @@
   font-size: 0.58rem;
 }
 
+/* Las acciones del temporizador mantienen una jerarquía consistente. */
 .focus-button {
   min-height: 46px;
   padding: 10px 15px;
@@ -411,6 +423,7 @@
   background: transparent;
 }
 
+/* La sesión en curso sitúa primero su estado y su reloj. */
 .focus-session-active__heading {
   display: flex;
   align-items: flex-start;
@@ -418,6 +431,7 @@
   gap: 18px;
 }
 
+/* El estado diferencia concentración, pausa y cierre del bloque. */
 .focus-status {
   padding: 7px 10px;
   border-radius: 999px;
@@ -435,6 +449,7 @@
   background: #fff6df;
 }
 
+/* El reloj usa cifras estables para no mover el contenido cada segundo. */
 .focus-timer {
   margin: auto 0;
   min-height: 235px;
@@ -467,6 +482,7 @@
   color: #27865f;
 }
 
+/* Materia y tarea acompañan la sesión sin competir con el tiempo. */
 .focus-session-meta {
   display: flex;
   flex-wrap: wrap;
@@ -483,6 +499,7 @@
   font-weight: 700;
 }
 
+/* La indicación de cierre explica qué falta para guardar el bloque. */
 .focus-session-complete-hint {
   max-width: 540px;
   margin: 17px auto 0;
@@ -495,6 +512,7 @@
   text-align: center;
 }
 
+/* Pausa, continuación y cierre permanecen agrupados bajo el reloj. */
 .focus-session-controls {
   margin-top: 24px;
   display: flex;
@@ -520,6 +538,7 @@
     linear-gradient(155deg, #f8f3fd 0%, #e8d9f4 100%);
 }
 
+/* El personaje y su mensaje conservan un área de presentación propia. */
 .focus-avatar {
   position: relative;
   z-index: 1;
@@ -591,6 +610,7 @@
   line-height: 1.4;
 }
 
+/* El progreso agrupa métricas, gráficos e historial. */
 .focus-dashboard {
   display: grid;
   gap: 15px;
@@ -646,6 +666,7 @@
   line-height: 1.55;
 }
 
+/* Las cifras principales se muestran antes de su desglose. */
 .focus-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -703,6 +724,7 @@
   gap: 14px;
 }
 
+/* Cada gráfico conserva su título y espacio de lectura. */
 .focus-chart-card,
 .focus-recent-card {
   min-width: 0;
@@ -739,6 +761,7 @@
   font-size: 0.72rem;
 }
 
+/* Las barras permiten comparar los días de estudio de la semana. */
 .focus-week-chart {
   height: 185px;
   padding-top: 24px;
@@ -779,6 +802,7 @@
   text-transform: capitalize;
 }
 
+/* El progreso por materia mantiene nombre y tiempo relacionados. */
 .focus-course-chart {
   margin-top: 20px;
   display: grid;
@@ -827,6 +851,7 @@
   background: linear-gradient(90deg, #7750ad, #ae7ce2);
 }
 
+/* Las sesiones recientes conservan fecha, método y duración. */
 .focus-recent-list {
   margin-top: 15px;
   display: grid;
@@ -893,6 +918,7 @@
   font-weight: 750;
 }
 
+/* Sin sesiones todavía, el panel explica cómo empezar. */
 .focus-empty-state {
   min-height: 150px;
   margin: 15px 0 0;
@@ -916,6 +942,7 @@
   font-size: 0.72rem;
 }
 
+/* El indicador de carga acompaña la espera del panel de estudio. */
 .focus-loading-orbit {
   width: 44px;
   height: 44px;
@@ -925,12 +952,14 @@
   animation: focus-spin 800ms linear infinite;
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes focus-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes focus-avatar-spark {
   0% {
     transform: translateY(8px) scale(0.4) rotate(0);
@@ -945,6 +974,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 1120px) {
   .focus-buddy__workspace {
     grid-template-columns: minmax(0, 1.45fr) minmax(205px, 0.55fr);
@@ -959,6 +989,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 840px) {
   .focus-buddy__workspace {
     grid-template-columns: 1fr;
@@ -987,6 +1018,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 660px) {
   .focus-buddy__hero {
     align-items: flex-start;
@@ -1052,6 +1084,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 460px) {
   .focus-methods,
   .focus-metrics {
@@ -1102,6 +1135,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .focus-buddy *,
   .focus-buddy *::before,

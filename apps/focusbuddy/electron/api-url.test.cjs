@@ -10,6 +10,7 @@ const {
 } = require('./api-url.cjs')
 
 describe('FocusBuddy API URL', () => {
+  // La API admite HTTPS remoto y HTTP solo para los nombres exactos de loopback.
   it('accepts HTTPS and exact loopback HTTP endpoints', () => {
     assert.equal(
       normalizeApiBaseUrl('https://api.konea.example/api/v1/'),
@@ -29,6 +30,7 @@ describe('FocusBuddy API URL', () => {
     )
   })
 
+  // Credenciales, protocolos ajenos y sufijos ambiguos deben rechazarse antes de hacer peticiones.
   it('rejects credentials, ambiguous suffixes and unsafe protocols', () => {
     assert.throws(() =>
       normalizeApiBaseUrl('https://user:secret@api.konea.example/api/v1'),
@@ -45,6 +47,7 @@ describe('FocusBuddy API URL', () => {
     assert.throws(() => normalizeApiBaseUrl('file:///C:/konea/api/v1'))
   })
 
+  // Derivar la API desde la web conserva el origen y elimina el resto de la navegación.
   it('derives the same-origin API root from a trusted web URL', () => {
     assert.equal(
       apiBaseUrlFromAppUrl(
@@ -58,6 +61,7 @@ describe('FocusBuddy API URL', () => {
     )
   })
 
+  // Una ruta relativa no debe escapar del prefijo ni del origen configurado.
   it('only builds resource URLs contained by the configured API base', () => {
     assert.equal(
       buildApiUrl(
@@ -77,6 +81,7 @@ describe('FocusBuddy API URL', () => {
     )
   })
 
+  // El paquete publicado no puede depender de un override del entorno para elegir su destino.
   it('locks packaged selection to its channel and fails closed without valid configuration', () => {
     assert.equal(
       selectApiBaseUrl({
@@ -112,6 +117,7 @@ describe('FocusBuddy API URL', () => {
     )
   })
 
+  // El canal local queda en este equipo y el oficial exige una API pública HTTPS.
   it('keeps local endpoints on loopback and official endpoints on public HTTPS', () => {
     assert.equal(
       normalizeChannelApiUrl('http://localhost:3010/api/v1', 'local'),

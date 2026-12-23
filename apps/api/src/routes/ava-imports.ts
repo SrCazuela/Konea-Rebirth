@@ -1,3 +1,6 @@
+// La captura de la extensión pasa por una vista previa y una confirmación explícita antes de
+// modificar materias o pendientes.
+
 import { createHash } from 'node:crypto'
 import { and, eq, inArray, lte, sql } from 'drizzle-orm'
 import { Router } from 'express'
@@ -24,6 +27,7 @@ const CAMPUS_HOST = 'campusvirtual.duoc.cl'
 const DRAFT_LIFETIME_MS = 24 * 60 * 60 * 1_000
 const EXTERNAL_SOURCE = 'ava_extension' as const
 
+// Normalizamos el enlace del campus sin admitir otros hosts ni credenciales incrustadas.
 function normalizeCampusUrl(value: string) {
   const parsed = new URL(value)
   parsed.username = ''
@@ -59,6 +63,7 @@ const clientIdSchema = z
   .max(128)
   .regex(/^[a-zA-Z0-9_-]+$/u)
 
+// Las materias capturadas llevan un identificador del cliente y metadatos acotados de AVA.
 const courseSchema = z.strictObject({
   clientId: clientIdSchema,
   name: z.string().trim().min(2).max(300),
@@ -67,6 +72,7 @@ const courseSchema = z.strictObject({
   term: nullableText(100),
 })
 
+// Las actividades importables deben describir un pendiente con una fecha válida.
 const activitySchema = z.strictObject({
   clientId: clientIdSchema,
   title: z.string().trim().min(2).max(160),
@@ -76,6 +82,8 @@ const activitySchema = z.strictObject({
   sourceUrl: campusUrlSchema.nullable(),
 })
 
+// Los identificadores de la captura deben ser únicos para que la selección corresponda a filas
+// concretas.
 function uniqueClientIds(
   values: Array<{ clientId: string }>,
   context: z.RefinementCtx,
@@ -93,6 +101,8 @@ function uniqueClientIds(
   }
 }
 
+// La captura completa se limita por origen, versión y cantidad antes de preparar su vista
+// previa.
 export const avaDomPayloadSchema = z
   .strictObject({
     version: z.literal(1),
@@ -115,11 +125,13 @@ export const avaDomPayloadSchema = z
     }
   })
 
+// La confirmación enumera qué materias y actividades eligió realmente el usuario.
 const selectionSchema = z.strictObject({
   courseClientIds: z.array(clientIdSchema).max(100),
   activityClientIds: z.array(clientIdSchema).max(250),
 })
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const importLimiter = rateLimit({
   windowMs: 15 * 60 * 1_000,
   limit: 15,
@@ -135,16 +147,22 @@ const importLimiter = rateLimit({
   },
 })
 
+// La huella permite reconocer una captura repetida sin usar el nombre del archivo como
+// identidad.
 function digestPayload(payload: AvaDomImportPayload) {
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }
 
+// Construimos una referencia estable de la actividad para no duplicarla en la siguiente
+// importación.
 function activityExternalId(payload: AvaDomImportPayload, clientId: string) {
   return createHash('sha256')
     .update(`${payload.source.pageUrl}\0${clientId}`)
     .digest('hex')
 }
 
+// Al descartar una captura conservamos solo lo necesario para su estado, retirando el contenido
+// académico.
 function discardedPayload(now: Date): AvaDomImportPayload {
   return {
     version: 1,
@@ -160,6 +178,8 @@ function discardedPayload(now: Date): AvaDomImportPayload {
 
 const metadataFields = ['code', 'section', 'term'] as const
 
+// Solo proponemos diferencias útiles; un dato ausente en AVA no debe borrar información
+// existente.
 function courseMetadataChanges(
   course: AvaDomImportPayload['courses'][number],
   stored: { code: string | null; section: string | null; term: string | null },
@@ -172,6 +192,7 @@ function courseMetadataChanges(
   })
 }
 
+// Retiramos el contenido de vistas previas vencidas antes de seguir acumulando nuevas capturas.
 async function minimizeExpiredDrafts(userId: string, now: Date) {
   await db
     .update(avaDomImports)
@@ -189,6 +210,8 @@ async function minimizeExpiredDrafts(userId: string, now: Date) {
     )
 }
 
+// Comparamos la captura con lo guardado y explicamos qué elementos se crearían, actualizarían o
+// reactivarían.
 async function buildPreview(userId: string, payload: AvaDomImportPayload) {
   const courseNames = payload.courses.map((course) =>
     normalizeCourseName(course.name),
@@ -248,9 +271,9 @@ async function buildPreview(userId: string, payload: AvaDomImportPayload) {
       const updatable = Boolean(storedCourse?.active && changes.length > 0)
       return {
         ...course,
-        // `existing` means that there is nothing the importer can do. Keeping
-        // it false for a reactivatable course also makes older clients select
-        // it instead of silently skipping it.
+        // existing indica que no queda nada que importar. Si la materia puede
+        // reactivarse, lo dejamos en falso para que también los clientes
+        // anteriores la ofrezcan en la selección.
         existing: Boolean(storedCourse) && !reactivatable && !updatable,
         reactivatable,
         updatable,
@@ -273,6 +296,7 @@ async function buildPreview(userId: string, payload: AvaDomImportPayload) {
   }
 }
 
+// La confirmación solo puede seleccionar elementos que pertenecen a esta vista previa.
 function assertSelection(
   payload: AvaDomImportPayload,
   selection: z.infer<typeof selectionSchema>,
@@ -302,6 +326,8 @@ function assertSelection(
 export const avaImportsRouter = Router()
 avaImportsRouter.use(requireAuthentication)
 
+// La captura se valida y compara antes de ofrecer una selección; esta petición todavía no
+// importa sus materias.
 avaImportsRouter.post('/previews', importLimiter, async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const payload = parseBody(avaDomPayloadSchema, request.body)
@@ -387,9 +413,9 @@ avaImportsRouter.post('/previews', importLimiter, async (request, response) => {
     preview.courses.some((course) => !course.existing) ||
     preview.activities.some((activity) => !activity.existing)
 
-  // A confirmed capture is normally idempotent. If its persisted data was
-  // later archived or removed, however, the same file must become actionable
-  // again instead of returning a stale "already confirmed" result.
+  // Repetir una captura confirmada normalmente no agrega nada. Si sus datos
+  // se archivaron o eliminaron después, el mismo archivo debe volver a
+  // ofrecer esos cambios, en lugar de responder con un estado antiguo.
   if (avaImport.status === 'confirmed' && canImportAnything) {
     const refreshedImports = await db
       .update(avaDomImports)
@@ -426,6 +452,8 @@ avaImportsRouter.post('/previews', importLimiter, async (request, response) => {
   })
 })
 
+// La confirmación aplica solo lo seleccionado en una vista previa propia, vigente y bloqueada
+// frente a reintentos simultáneos.
 avaImportsRouter.post(
   '/previews/:importId/confirm',
   importLimiter,
@@ -438,6 +466,8 @@ avaImportsRouter.post(
     const selection = parseBody(selectionSchema, request.body)
 
     const result = await db.transaction(async (transaction) => {
+      // Bloqueamos la vista previa y aplicamos la selección en la misma transacción para que un
+      // reintento no duplique la importación.
       await transaction.execute(
         sql`select pg_advisory_xact_lock(hashtext(${`ava-dom-import:${currentUser.id}`}))`,
       )
@@ -710,6 +740,7 @@ avaImportsRouter.post(
   },
 )
 
+// Descartar la vista previa retira su contenido capturado y conserva el estado de seguimiento.
 avaImportsRouter.delete('/previews/:importId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const importId = parseId(

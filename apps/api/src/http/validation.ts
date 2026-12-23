@@ -1,8 +1,12 @@
+// La validación devuelve errores de campo útiles para el formulario y evita que entren
+// identificadores mal formados en las consultas.
+
 import { z } from 'zod'
 import { ApiError } from '../errors/api-error.js'
 
 export const uuidSchema = z.string().uuid()
 
+// Zod valida el cuerpo y devuelve los errores por campo que necesita el formulario.
 export function parseBody<TSchema extends z.ZodType>(
   schema: TSchema,
   body: unknown,

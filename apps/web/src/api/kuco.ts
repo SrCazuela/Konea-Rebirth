@@ -1,3 +1,5 @@
+// El asistente devuelve mensajes y borradores estructurados; confirmar es una operación aparte.
+
 import { apiRequest } from './base'
 
 export type KucoMessageRole = 'user' | 'assistant'
@@ -118,6 +120,7 @@ export type KucoReply = {
   aiProvider: KucoAiProvider
 }
 
+// El historial devuelve también el proveedor activo y el número de pendientes.
 export async function getKucoMessages(signal?: AbortSignal) {
   return apiRequest<{
     messages: KucoMessage[]
@@ -126,6 +129,7 @@ export async function getKucoMessages(signal?: AbortSignal) {
   }>('/kuco/messages', { signal })
 }
 
+// El mensaje puede devolver texto y una acción estructurada para revisar un borrador.
 export async function sendKucoMessage(content: string) {
   return apiRequest<KucoReply>('/kuco/messages', {
     method: 'POST',
@@ -133,12 +137,14 @@ export async function sendKucoMessage(content: string) {
   })
 }
 
+// Borrar la conversación es una escritura explícita; no se reintenta automáticamente.
 export async function clearKucoMessages() {
   return apiRequest<{ deletedCount: number }>('/kuco/messages', {
     method: 'DELETE',
   })
 }
 
+// La solicitud se envía después de revisar el formulario, vinculada al mensaje que la preparó.
 export async function createKucoSupportRequest(
   sourceMessageId: string,
   draft: KucoRequestDraft,
@@ -153,6 +159,7 @@ export async function createKucoSupportRequest(
   return response.request
 }
 
+// Cada alumno consulta las solicitudes visibles desde su propia sesión.
 export async function getKucoSupportRequests(signal?: AbortSignal) {
   const response = await apiRequest<{ requests: KucoSupportRequest[] }>(
     '/kuco/requests',
@@ -161,6 +168,7 @@ export async function getKucoSupportRequests(signal?: AbortSignal) {
   return response.requests
 }
 
+// Los borradores se recuperan del servidor para conservarlos al recargar la página.
 export async function getKucoDrafts(signal?: AbortSignal) {
   const response = await apiRequest<{ drafts: KucoDraft[] }>('/kuco/drafts', {
     signal,
@@ -168,6 +176,7 @@ export async function getKucoDrafts(signal?: AbortSignal) {
   return response.drafts
 }
 
+// Descartar el borrador impide que un botón antiguo siga utilizándolo.
 export async function cancelKucoDraft(draftId: string) {
   const response = await apiRequest<{ draft?: KucoDraft } | undefined>(
     `/kuco/drafts/${encodeURIComponent(draftId)}`,
@@ -176,6 +185,7 @@ export async function cancelKucoDraft(draftId: string) {
   return response?.draft
 }
 
+// La confirmación envía el borrador revisado y su referencia; el texto del chat por sí solo no crea tareas.
 export async function createKucoTask(
   reference: {
     draftId?: string | null

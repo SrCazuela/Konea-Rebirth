@@ -1,3 +1,6 @@
+// KUCO prepara respuestas y borradores. Crear una tarea o enviar una solicitud exige una
+// confirmación válida del usuario.
+
 import {
   and,
   asc,
@@ -66,6 +69,8 @@ const MAX_CONCURRENT_KUCO_REQUESTS = 4
 let activeKucoRequests = 0
 const usersWithActiveKucoRequest = new Set<string>()
 
+// Tomamos el usuario autenticado como clave del límite, evitando compartir su cupo con otras
+// cuentas de la misma IP.
 function authenticatedUserKey(request: Request) {
   const userId: unknown = request.res?.locals.currentUser?.id
   return typeof userId === 'string'
@@ -73,6 +78,7 @@ function authenticatedUserKey(request: Request) {
     : `ip:${ipKeyGenerator(request.ip ?? 'unknown')}`
 }
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const kucoIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1_000,
   limit: 120,
@@ -86,6 +92,8 @@ const kucoIpLimiter = rateLimit({
   },
 })
 
+// El cupo se calcula por cuenta autenticada para limitar esta operación sin mezclar usuarios de
+// la misma conexión.
 const kucoUserLimiter = rateLimit({
   windowMs: 15 * 60 * 1_000,
   limit: 30,
@@ -100,6 +108,8 @@ const kucoUserLimiter = rateLimit({
   },
 })
 
+// Reservamos el turno de generación para acotar la concurrencia global y evitar dos respuestas
+// simultáneas para la misma cuenta.
 function acquireKucoRequest(userId: string) {
   if (
     usersWithActiveKucoRequest.has(userId) ||
@@ -124,6 +134,8 @@ function acquireKucoRequest(userId: string) {
   }
 }
 
+// El texto del usuario entra acotado; una conversación no puede enviar una acción arbitraria
+// para ejecutarla.
 const sendMessageSchema = z
   .union([
     z.strictObject({ content: z.string().trim().min(1).max(2_000) }),
@@ -131,6 +143,8 @@ const sendMessageSchema = z
   ])
   .transform((input) => ('content' in input ? input.content : input.message))
 
+// La confirmación de una solicitud valida el borrador y los datos que la persona revisó en el
+// formulario.
 const createSupportRequestSchema = z.strictObject({
   sourceMessageId: z.string().uuid(),
   category: z.enum(requestCategories),
@@ -139,6 +153,7 @@ const createSupportRequestSchema = z.strictObject({
   desiredOutcome: z.string().trim().max(1_000),
   urgency: z.enum(requestUrgencies),
 })
+// Crear el pendiente exige una referencia al borrador y campos editables válidos.
 const createAcademicTaskSchema = z
   .strictObject({
     draftId: z.string().uuid().optional(),
@@ -166,6 +181,8 @@ const createAcademicTaskSchema = z
     message: 'Se requiere un borrador de KUCO.',
     path: ['draftId'],
   })
+// La respuesta administrativa permite únicamente los cambios de seguimiento definidos para una
+// solicitud.
 const updateSupportRequestSchema = z
   .strictObject({
     status: z.enum(requestStatuses).optional(),
@@ -177,6 +194,7 @@ const updateSupportRequestSchema = z
 
 type SupportRequestStatus = (typeof requestStatuses)[number]
 
+// Las solicitudes siguen transiciones conocidas para conservar sentido en su historial.
 const validSupportRequestTransitions: Record<
   SupportRequestStatus,
   readonly SupportRequestStatus[]
@@ -187,6 +205,7 @@ const validSupportRequestTransitions: Record<
   rejected: ['reviewing'],
 }
 
+// El aviso usa un resumen acotado en lugar de copiar toda la descripción de una solicitud.
 function safeNotificationSummary(note: string) {
   const normalized = note.replaceAll(/\s+/g, ' ').trim()
   const characters = Array.from(normalized)
@@ -195,6 +214,7 @@ function safeNotificationSummary(note: string) {
     : `${characters.slice(0, 137).join('')}...`
 }
 
+// Adjuntamos el historial de cambios a cada solicitud manteniendo su orden de seguimiento.
 async function addSupportRequestTimelines<T extends { id: string }>(
   requests: T[],
 ) {
@@ -265,6 +285,7 @@ async function addSupportRequestTimelines<T extends { id: string }>(
 
 type PendingTask = Awaited<ReturnType<typeof loadPendingTasks>>[number]
 
+// Reducimos una tarea a los datos que KUCO necesita mencionar sin volcar el registro completo.
 function taskLine(task: PendingTask, index: number) {
   const priority = { high: 'alta', low: 'baja', medium: 'media' }[task.priority]
   const dueDate = task.dueDate
@@ -283,6 +304,7 @@ function taskLine(task: PendingTask, index: number) {
   return `${index + 1}. ${task.title}${source} · prioridad ${priority}${dueDate}`
 }
 
+// Preparamos una lista breve de pendientes para que la respuesta siga siendo legible.
 function taskSummary(pendingTasks: PendingTask[]) {
   if (pendingTasks.length === 0)
     return 'No tienes tareas pendientes asignadas en Konea.'
@@ -295,6 +317,8 @@ function taskSummary(pendingTasks: PendingTask[]) {
   ].join('\n')
 }
 
+// Las respuestas básicas de organización pueden resolverse con los pendientes disponibles sin
+// llamar a un modelo.
 function createLocalReply(
   prompt: string,
   pendingTasks: PendingTask[],
@@ -350,6 +374,7 @@ function createLocalReply(
   ].join('\n')
 }
 
+// Buscamos los pendientes de esta persona que pueden aportar contexto a la conversación.
 async function loadPendingTasks(userId: string) {
   const now = new Date()
   const currentAllDayDate = calendarDateFloorInTimeZone(now)
@@ -454,6 +479,8 @@ async function loadPendingTasks(userId: string) {
   )
 }
 
+// Limitamos el historial que entra al contexto y separamos el flujo vigente de una gestión
+// anterior.
 async function loadRecentConversation(userId: string) {
   const messages = await db
     .select({
@@ -478,6 +505,7 @@ async function loadRecentConversation(userId: string) {
     .map(({ role, content }) => ({ role, content }))
 }
 
+// Recuperamos el borrador de tarea vigente de esta cuenta para continuar su revisión.
 async function loadActiveTaskDraft(userId: string) {
   const [draft] = await db
     .select({
@@ -510,6 +538,8 @@ async function loadActiveTaskDraft(userId: string) {
   }
 }
 
+// El historial se devuelve con las acciones y solicitudes que siguen correspondiendo al
+// usuario.
 async function loadMessages(userId: string) {
   const recentMessages = await db
     .select({
@@ -552,6 +582,7 @@ async function loadMessages(userId: string) {
 export const kucoRouter = Router()
 kucoRouter.use(requireAuthentication)
 
+// El historial y el estado de las gestiones se cargan únicamente para la cuenta autenticada.
 kucoRouter.get('/messages', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const [messages, pendingTasks] = await Promise.all([
@@ -565,6 +596,8 @@ kucoRouter.get('/messages', async (_request, response) => {
   })
 })
 
+// Acotamos la generación y guardamos mensaje, respuesta y borrador antes de ofrecer acciones al
+// usuario.
 kucoRouter.post(
   '/messages',
   kucoIpLimiter,
@@ -595,6 +628,8 @@ kucoRouter.post(
       const answeredAt = new Date(askedAt.getTime() + 1)
 
       const result = await db.transaction(async (transaction) => {
+        // Guardamos la conversación y el borrador antes de ofrecer su botón. Aquí todavía no se
+        // confirma una tarea ni se envía una solicitud.
         const [userMessage] = await transaction
           .insert(assistantMessages)
           .values({
@@ -630,12 +665,16 @@ kucoRouter.post(
           throw new Error('Database did not return the KUCO messages')
 
         let assistantMessage = insertedAssistantMessage
+        // La sugerencia necesita un borrador persistido al que pueda apuntar el formulario;
+        // todavía no es una tarea creada.
         if (aiReply.action?.type === 'create_task') {
           const shouldUpdateActiveDraft =
             activeTaskDraft !== null &&
             aiReply.action.draftId === activeTaskDraft.id
           let draftId: string
 
+          // Solo al actualizar un borrador vigente tomamos su bloqueo y comprobamos que no haya
+          // cambiado mientras respondía el modelo.
           if (shouldUpdateActiveDraft) {
             await transaction.execute(
               sql`select pg_advisory_xact_lock(hashtext(${activeTaskDraft.id}))`,
@@ -686,6 +725,8 @@ kucoRouter.post(
             draftId = createdDraft.id
           }
 
+          // El botón usa la identidad del borrador que acabamos de guardar, no una promesa
+          // escrita por el modelo.
           const persistedAction: AssistantMessageAction = {
             ...aiReply.action,
             draftId,
@@ -725,6 +766,7 @@ kucoRouter.post(
   },
 )
 
+// Borrar el historial no equivale a confirmar o enviar un borrador pendiente.
 kucoRouter.delete('/messages', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const deleted = await db
@@ -734,6 +776,7 @@ kucoRouter.delete('/messages', async (_request, response) => {
   response.json({ deletedCount: deleted.length })
 })
 
+// La revisión muestra borradores propios y vigentes, no los de otras conversaciones.
 kucoRouter.get('/drafts', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const drafts = await db
@@ -763,6 +806,7 @@ kucoRouter.get('/drafts', async (_request, response) => {
   response.json({ drafts })
 })
 
+// Solo el dueño puede descartar el borrador indicado.
 kucoRouter.delete('/drafts/:draftId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const draftId = parseId(
@@ -771,6 +815,8 @@ kucoRouter.delete('/drafts/:draftId', async (request, response) => {
   )
 
   const result = await db.transaction(async (transaction) => {
+    // Coordinamos el descarte con la acción asociada al mensaje para que el historial no siga
+    // ofreciendo un borrador retirado.
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${draftId}))`,
     )
@@ -846,11 +892,15 @@ kucoRouter.delete('/drafts/:draftId', async (request, response) => {
   response.json({ draft: result })
 })
 
+// La confirmación bloquea el borrador y comprueba vigencia, propiedad y estado antes de crear
+// una única tarea.
 kucoRouter.post('/tasks', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(createAcademicTaskSchema, request.body)
 
   const result = await db.transaction(async (transaction) => {
+    // El bloqueo del borrador permite crear la tarea una sola vez y dejar su confirmación
+    // registrada en el historial.
     let draftId = input.draftId
     let sourceMessage:
       { id: string; action: AssistantMessageAction | null } | undefined
@@ -1127,6 +1177,7 @@ kucoRouter.post('/tasks', async (request, response) => {
   response.status(201).json(result)
 })
 
+// El estudiante consulta sus solicitudes con el seguimiento y las respuestas disponibles.
 kucoRouter.get('/requests', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const requests = await db
@@ -1137,6 +1188,8 @@ kucoRouter.get('/requests', async (_request, response) => {
   response.json({ requests: await addSupportRequestTimelines(requests) })
 })
 
+// Enviar la solicitud exige una confirmación explícita sobre un borrador válido, separada de la
+// conversación.
 kucoRouter.post('/requests', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(createSupportRequestSchema, request.body)
@@ -1144,6 +1197,8 @@ kucoRouter.post('/requests', async (request, response) => {
   let createdRequest: typeof supportRequests.$inferSelect
   try {
     createdRequest = await db.transaction(async (transaction) => {
+      // Comprobamos el origen bajo bloqueo y guardamos la solicitud junto a su primer evento de
+      // seguimiento.
       await transaction.execute(
         sql`select 1 from ${assistantMessages} where ${assistantMessages.id} = ${input.sourceMessageId} for update`,
       )
@@ -1238,6 +1293,7 @@ kucoRouter.post('/requests', async (request, response) => {
   response.status(201).json({ request: requestWithTimeline })
 })
 
+// La bandeja completa corresponde a administración y moderación, no al usuario común.
 kucoRouter.get(
   '/requests/all',
   requireModerator,
@@ -1282,6 +1338,8 @@ kucoRouter.get(
   },
 )
 
+// La revisión valida la transición y registra un evento para conservar quién respondió o cambió
+// el estado.
 kucoRouter.patch(
   '/requests/:requestId',
   requireModerator,
@@ -1293,6 +1351,8 @@ kucoRouter.patch(
     )
     const input = parseBody(updateSupportRequestSchema, request.body)
     const updatedRequest = await db.transaction(async (transaction) => {
+      // El estado nuevo y su evento se guardan juntos para que la línea de tiempo explique la
+      // respuesta administrativa.
       const [currentRequest] = await transaction
         .select()
         .from(supportRequests)

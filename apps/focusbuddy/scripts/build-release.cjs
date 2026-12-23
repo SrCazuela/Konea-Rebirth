@@ -6,6 +6,7 @@ const { releaseIdentity } = require('../electron/release-channel.cjs')
 const { prepareReleaseConfig } = require('./prepare-release-config.cjs')
 const { environmentForBuilder } = require('./run-electron-builder.cjs')
 
+// La compilación elige un canal y un tipo de salida entre las opciones previstas.
 function parseBuildArguments(argumentsFromCommandLine) {
   const values = { channel: 'local', target: 'nsis' }
   const seen = new Set()
@@ -22,6 +23,7 @@ function parseBuildArguments(argumentsFromCommandLine) {
   return values
 }
 
+// El instalador recibe identidad, protocolo y recursos específicos del canal elegido.
 function builderConfigForChannel(channel, prepared) {
   const identity = releaseIdentity(channel)
   return {
@@ -47,6 +49,7 @@ function builderConfigForChannel(channel, prepared) {
   }
 }
 
+// Preparamos una configuración verificable antes de empaquetar y revisar el instalador.
 async function buildRelease(argumentsFromCommandLine = process.argv.slice(2)) {
   const options = parseBuildArguments(argumentsFromCommandLine)
   const prepared = prepareReleaseConfig(options.channel, options)
@@ -95,6 +98,7 @@ async function buildRelease(argumentsFromCommandLine = process.argv.slice(2)) {
   })
 }
 
+// Los errores de empaquetado salen con código de fallo para que el launcher o CI no anuncien éxito.
 if (require.main === module) {
   buildRelease().catch((error) => {
     console.error(error.message)

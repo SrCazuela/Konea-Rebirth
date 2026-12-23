@@ -1,3 +1,6 @@
+// Estos casos recorren la entrada de Express sin necesitar datos de negocio: salud, rutas
+// desconocidas y cuerpos inválidos.
+
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
@@ -5,6 +8,7 @@ import { createApp } from './app.js'
 describe('Konea API', () => {
   const app = createApp()
 
+  // La sonda debe responder aunque no se consulte información de negocio.
   it('reports that the service is healthy', async () => {
     const response = await request(app).get('/api/v1/health')
 
@@ -15,6 +19,7 @@ describe('Konea API', () => {
     })
   })
 
+  // Una ruta desconocida debe conservar el formato JSON que entiende el cliente.
   it('returns a structured response for unknown routes', async () => {
     const response = await request(app).get('/api/v1/unknown')
 
@@ -27,6 +32,8 @@ describe('Konea API', () => {
     })
   })
 
+  // Un cuerpo JSON roto debe dar un error de entrada, sin convertirse en un fallo interno del
+  // servidor.
   it('reports malformed JSON as a client error', async () => {
     const response = await request(app)
       .post('/api/v1/auth/login')
@@ -37,6 +44,8 @@ describe('Konea API', () => {
     expect(response.body.error.code).toBe('INVALID_JSON')
   })
 
+  // Enviamos un cuerpo demasiado grande y comprobamos el límite antes de cualquier
+  // procesamiento.
   it('rejects JSON bodies over the configured limit', async () => {
     const response = await request(app)
       .post('/api/v1/auth/login')

@@ -1,9 +1,12 @@
+# Prepara el entorno local y reutiliza los servicios de Konea que ya estén sanos.
+# Los modos PrepareOnly y FocusBuddy cambian qué procesos se abren al terminar.
 [CmdletBinding()]
 param(
   [switch]$PrepareOnly,
   [switch]$FocusBuddy
 )
 
+# Los fallos de preparación deben llegar al bloque de cierre, en lugar de dejar el arranque a medias.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -11,6 +14,7 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $EnvFile = Join-Path $ProjectRoot '.env'
 $EnvExampleFile = Join-Path $ProjectRoot '.env.example'
 
+# Mostramos el progreso con la misma numeración en todos los modos del iniciador.
 function Write-Step {
   param(
     [int]$Number,
@@ -22,6 +26,7 @@ function Write-Step {
   Write-Host ("[{0}/{1}] {2}" -f $Number, $Total, $Message) -ForegroundColor Cyan
 }
 
+# Un comando ausente se informa junto con la indicación necesaria para instalarlo.
 function Get-RequiredCommandPath {
   param(
     [string]$Name,
@@ -36,6 +41,7 @@ function Get-RequiredCommandPath {
   return $Command.Source
 }
 
+# Un código de salida distinto de cero detiene el paso con un mensaje comprensible.
 function Invoke-NativeCommand {
   param(
     [string]$FilePath,
@@ -49,6 +55,35 @@ function Invoke-NativeCommand {
   }
 }
 
+# Un fallo al cargar contenido ficticio se informa sin impedir usar la base existente.
+function Invoke-OptionalDemoSeed {
+  param(
+    [string]$NpmPath,
+    [string]$ScriptName
+  )
+
+  $PreviousErrorActionPreference = $ErrorActionPreference
+  $SeedExitCode = 1
+  try {
+    $ErrorActionPreference = 'Continue'
+    & $NpmPath run $ScriptName --workspace '@konea/api' | Out-Host
+    $SeedExitCode = $LASTEXITCODE
+  }
+  catch {
+    Write-Warning ("No se pudo ejecutar {0}: {1}" -f $ScriptName, $_.Exception.Message)
+  }
+  finally {
+    $ErrorActionPreference = $PreviousErrorActionPreference
+  }
+
+  if ($SeedExitCode -ne 0) {
+    Write-Warning ("Contenido demo incompleto: '{0}' termino con codigo {1}. Konea continuara con los datos existentes. Para reintentar: npm run {0} --workspace @konea/api" -f $ScriptName, $SeedExitCode)
+    return $false
+  }
+  return $true
+}
+
+# Aquí solo necesitamos saber si el ejecutable responde; no tratamos sus diagnósticos como un fallo del iniciador.
 function Test-NativeCommand {
   param(
     [string]$FilePath,
@@ -72,6 +107,7 @@ function Test-NativeCommand {
   }
 }
 
+# Leemos la variable pedida y quitamos sus comillas exteriores sin ejecutar el contenido del archivo.
 function Get-DotEnvValue {
   param([string]$Name)
 
@@ -94,6 +130,7 @@ function Get-DotEnvValue {
   return $null
 }
 
+# Además del PATH, revisamos las ubicaciones habituales donde Docker Desktop instala su CLI.
 function Get-DockerPath {
   $Command = Get-Command 'docker.exe' -ErrorAction SilentlyContinue |
     Select-Object -First 1
@@ -117,6 +154,7 @@ function Get-DockerPath {
   throw 'No se encontro Docker CLI. Instala Docker Desktop.'
 }
 
+# Buscamos Ollama en el PATH y en las carpetas de instalación conocidas del equipo.
 function Get-OllamaPath {
   $Command = Get-Command 'ollama.exe' -ErrorAction SilentlyContinue |
     Select-Object -First 1
@@ -138,6 +176,7 @@ function Get-OllamaPath {
   throw 'No se encontro Ollama. Instala Ollama o agrega ollama.exe al PATH.'
 }
 
+# Si el motor todavía no responde, intentamos iniciar Docker Desktop y esperamos con un límite.
 function Wait-ForDocker {
   param([string]$DockerPath)
 
@@ -179,6 +218,7 @@ function Wait-ForDocker {
   throw 'Docker Desktop no respondio dentro de 120 segundos.'
 }
 
+# Consultamos el catálogo local para comprobar los modelos sin iniciar una generación de texto.
 function Get-OllamaTags {
   param([string]$BaseUrl = 'http://127.0.0.1:11434')
 
@@ -193,12 +233,14 @@ function Get-OllamaTags {
   }
 }
 
+# Una respuesta del catálogo indica que el servicio local de Ollama está disponible.
 function Test-OllamaAvailable {
   param([string]$BaseUrl = 'http://127.0.0.1:11434')
 
   return $null -ne (Get-OllamaTags -BaseUrl $BaseUrl)
 }
 
+# Comparamos el nombre y la etiqueta del modelo con lo que Ollama tiene instalado.
 function Test-OllamaModelAvailable {
   param(
     [string]$Model,
@@ -222,6 +264,7 @@ function Test-OllamaModelAvailable {
   return $Model -notmatch ':' -and $InstalledModels -contains ("{0}:latest" -f $Model)
 }
 
+# La espera termina cuando el servicio responde o se agota el plazo de arranque.
 function Wait-ForOllama {
   param(
     [string]$OllamaPath,
@@ -250,6 +293,7 @@ function Wait-ForOllama {
   throw 'Ollama no respondio dentro de 45 segundos.'
 }
 
+# No basta con tener un puerto abierto: esperamos la identificación de la API de Konea.
 function Test-KoneaHealthEndpoint {
   param(
     [string]$Uri,
@@ -268,6 +312,7 @@ function Test-KoneaHealthEndpoint {
   }
 }
 
+# Comprobamos el acceso al modelo por su catálogo, sin pedir una respuesta generada.
 function Assert-OpenAiConfiguration {
   param(
     [string]$ApiKey,
@@ -316,6 +361,7 @@ function Assert-OpenAiConfiguration {
   Write-Host "IA remota lista: OpenAI / $Model" -ForegroundColor Green
 }
 
+# Antes de abrir otro servidor, informamos qué proceso está ocupando su puerto.
 function Assert-PortAvailable {
   param(
     [int]$Port,
@@ -344,6 +390,7 @@ function Assert-PortAvailable {
   throw "El puerto $Port de $ServiceName ya esta ocupado por $($ProcessDescriptions -join ', '). Deten ese proceso y vuelve a ejecutar iniciar.bat."
 }
 
+# La limpieza recibe el proceso que creó este iniciador y termina también sus hijos.
 function Stop-ProcessTree {
   param($Process)
 
@@ -367,6 +414,7 @@ function Stop-ProcessTree {
   }
 }
 
+# El escritorio se conecta a la API local y utiliza su propia carpeta de preferencias y sesión.
 function Start-FocusBuddyDesktop {
   param(
     [int]$ApiPort = 3000,
@@ -441,6 +489,7 @@ try {
   Write-Host "Node: v$NodeVersionText"
   Write-Host "npm:  $NpmVersionText"
 
+# Comprobamos tanto los ejecutables esperados como la coherencia de las dependencias instaladas.
   $DependencyMarkers = @(
     (Join-Path $ProjectRoot 'node_modules\.bin\concurrently.cmd'),
     (Join-Path $ProjectRoot 'node_modules\.bin\drizzle-kit.cmd'),
@@ -461,6 +510,7 @@ try {
   Write-Step -Number 2 -Total 8 -Message 'Comprobando Docker Desktop'
   Wait-ForDocker -DockerPath $DockerPath
 
+# PostgreSQL debe pasar su healthcheck antes de aplicar las migraciones.
   Write-Step -Number 3 -Total 8 -Message 'Levantando PostgreSQL y esperando su healthcheck'
   Invoke-NativeCommand `
     -FilePath $NpmPath `
@@ -473,6 +523,7 @@ try {
     -Arguments @('run', 'db:migrate') `
     -FailureMessage 'Las migraciones no pudieron aplicarse'
 
+# Los datos de demostración se preparan en desarrollo; sus scripts comprueban además el destino permitido.
   Write-Step -Number 5 -Total 8 -Message 'Preparando cuenta administrativa local'
   $NodeEnvironment = Get-DotEnvValue -Name 'NODE_ENV'
   if ([string]::IsNullOrWhiteSpace($NodeEnvironment) -or $NodeEnvironment -eq 'development') {
@@ -494,10 +545,7 @@ try {
 
     switch ($SeedSocialDemo.ToLowerInvariant()) {
       'true' {
-        Invoke-NativeCommand `
-          -FilePath $NpmPath `
-          -Arguments @('run', 'db:seed:social') `
-          -FailureMessage 'No se pudo preparar el contenido social de demostracion'
+        [void](Invoke-OptionalDemoSeed -NpmPath $NpmPath -ScriptName 'db:seed:social')
       }
       'false' {
         Write-Host 'Contenido social de demostracion omitido por configuracion.'
@@ -518,10 +566,9 @@ try {
           Write-Host 'Escenario Capstone omitido porque SEED_SOCIAL_DEMO=false.'
         }
         else {
-          Invoke-NativeCommand `
-            -FilePath $NpmPath `
-            -Arguments @('run', 'db:seed:demo') `
-            -FailureMessage 'No se pudo preparar el escenario Capstone de demostracion'
+          foreach ($SeedScript in @('db:seed:demo:chats', 'db:seed:demo:requests', 'db:seed:demo:academic')) {
+            [void](Invoke-OptionalDemoSeed -NpmPath $NpmPath -ScriptName $SeedScript)
+          }
         }
       }
       'false' {
@@ -536,6 +583,7 @@ try {
     Write-Host "Contenido de demostracion omitido en NODE_ENV=$NodeEnvironment."
   }
 
+# El proveedor elegido se verifica antes de arrancar; si no está disponible, KUCO puede usar sus reglas locales.
   Write-Step -Number 7 -Total 8 -Message 'Preparando el proveedor de IA de KUCO'
   $Provider = Get-DotEnvValue -Name 'KUCO_AI_PROVIDER'
   if ($null -eq $Provider) {
@@ -629,6 +677,7 @@ try {
     throw "API_PORT='$ApiPortText' no es un puerto valido."
   }
 
+# Este modo termina con la preparación lista y deja al usuario decidir cuándo abrir los servidores.
   if ($PrepareOnly) {
     Write-Host ''
     Write-Host 'Preparacion completada. Los servidores se omitieron por -PrepareOnly.' -ForegroundColor Green
@@ -639,6 +688,7 @@ try {
   $WebUrl = 'http://localhost:5173/'
   $WebHealthUrl = "${WebUrl}api/v1/health"
   $NeedsWeb = -not $FocusBuddy
+# Detectamos API y web por separado para reutilizar lo que ya funciona sin duplicar procesos.
   $ApiIsRunning = Test-KoneaHealthEndpoint -Uri $ApiHealthUrl
   $WebIsRunning = if ($NeedsWeb) {
     Test-KoneaHealthEndpoint -Uri $WebHealthUrl
@@ -700,7 +750,7 @@ try {
     if (-not $ApiIsRunning) {
       $ApiProcess = Start-Process `
         -FilePath $NodePath `
-        -ArgumentList @('--no-maglev', "`"$ApiEntryPoint`"", 'watch', 'src/server.ts') `
+        -ArgumentList @('--no-maglev', "`"$ApiEntryPoint`"", 'watch', '--no-maglev', 'src/server.ts') `
         -WorkingDirectory $ApiDirectory `
         -NoNewWindow `
         -PassThru

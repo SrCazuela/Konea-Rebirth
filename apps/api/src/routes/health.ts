@@ -1,9 +1,14 @@
+// La comprobación pública confirma que Express responde; el diagnóstico de PostgreSQL queda
+// protegido por sesión.
+
 import { Router } from 'express'
 import { checkDatabaseConnection } from '../db/client.js'
 import { requireAuthentication } from '../middleware/authentication.js'
 
 export const healthRouter = Router()
 
+// La sonda pública confirma que el proceso responde sin consultar ni mostrar información
+// privada.
 healthRouter.get('/', (_request, response) => {
   response.json({
     status: 'ok',

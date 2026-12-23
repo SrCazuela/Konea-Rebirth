@@ -1,3 +1,5 @@
+// La captura de AVA conserva una revisión explícita antes de importar los datos seleccionados.
+
 import { apiRequest } from './base'
 
 export type AvaDomImportPayload = {
@@ -58,6 +60,7 @@ export type AvaImportPreview = {
   >
 }
 
+// La captura se prepara como borrador para que el alumno revise qué quiere importar.
 export function createAvaImportPreview(payload: AvaDomImportPayload) {
   return apiRequest<AvaImportPreview>('/ava-imports/previews', {
     method: 'POST',
@@ -65,6 +68,7 @@ export function createAvaImportPreview(payload: AvaDomImportPayload) {
   })
 }
 
+// Sólo se confirman las materias y actividades seleccionadas en la vista previa.
 export function confirmAvaImport(
   importId: string,
   selection: {
@@ -81,6 +85,7 @@ export function confirmAvaImport(
   )
 }
 
+// Descartar elimina la preparación sin convertirla en materias o pendientes.
 export function discardAvaImport(importId: string) {
   return apiRequest<void>(
     `/ava-imports/previews/${encodeURIComponent(importId)}`,

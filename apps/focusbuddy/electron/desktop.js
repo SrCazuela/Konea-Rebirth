@@ -1,8 +1,10 @@
 'use strict'
 
+// La interfaz usa capacidades del preload; las cookies y la red quedan en el proceso principal.
 const bridge = window.focusBuddyDesktop
 const api = bridge && typeof bridge === 'object' ? bridge.api : null
 
+// Los métodos ofrecen un ritmo inicial; el bloque real se crea después de validar el formulario.
 const METHODS = {
   pomodoro: {
     name: 'Pomodoro',
@@ -31,6 +33,7 @@ const METHODS = {
   },
 }
 
+// El estado de la API conserva un nombre legible en temporizador e historial.
 const STATUS_LABELS = {
   active: 'En curso',
   paused: 'En pausa',
@@ -38,6 +41,7 @@ const STATUS_LABELS = {
   cancelled: 'Cancelada',
 }
 
+// Estos valores permiten mostrar la interfaz mientras se leen los ajustes del proceso principal.
 const DEFAULT_PREFERENCES = {
   companionEnabled: true,
   companionAlwaysOnTop: true,
@@ -57,6 +61,7 @@ const KUCO_SPRITE_SHEET = './owl-shimeji-provisional.png'
 const avatarLibrary = window.FocusBuddyAvatars
 const avatarMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 let avatarAnimations = null
+let avatarEntrances = null
 const preloadDesktopScene = avatarLibrary.createScenePreloader(Image)
 
 const PAGE_TITLES = {
@@ -71,6 +76,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('es-CL', {
   timeStyle: 'short',
 })
 
+// Este estado refleja lo último confirmado y las acciones locales todavía en curso.
 const state = {
   user: null,
   overview: null,
@@ -107,10 +113,12 @@ const state = {
   unsubscribePreferences: null,
 }
 
+// Centralizamos las referencias del HTML para no repetir búsquedas durante cada actualización.
 function byId(id) {
   return document.getElementById(id)
 }
 
+// Concentramos las referencias del HTML para que las funciones de dibujo compartan los mismos controles.
 const elements = {
   pageTitle: byId('page-title'),
   connectionPill: byId('connection-pill'),
@@ -212,35 +220,42 @@ const elements = {
   avatarPreviewScene: byId('avatar-preview-scene'),
 }
 
+// Los datos de cuenta y de la API se escriben como texto, sin interpretarlos como HTML.
 function text(element, value) {
   if (!element) return
   element.textContent =
     value === null || value === undefined ? '' : String(value)
 }
 
+// Las cifras que faltan o no son válidas se muestran con un valor seguro.
 function finiteNumber(value, fallback = 0) {
   const number = Number(value)
   return Number.isFinite(number) ? number : fallback
 }
 
+// Un bloque de datos ausente no debe romper el dibujo de listas o estadísticas.
 function asArray(value) {
   return Array.isArray(value) ? value : []
 }
 
+// Aceptamos el contenido directo o el sobre con nombre que usa la API para este recurso.
 function unwrap(value, key) {
   if (value && typeof value === 'object' && key in value) return value[key]
   return value
 }
 
+// Extraemos el estado HTTP sin asumir que el error tenga todas sus propiedades.
 function errorStatus(error) {
   const candidate = Number(error && (error.status ?? error.statusCode))
   return Number.isFinite(candidate) ? candidate : null
 }
 
+// El código permite distinguir conflictos de sesión de una caída de conexión.
 function errorCode(error) {
   return typeof error?.code === 'string' ? error.code.toUpperCase() : ''
 }
 
+// Una sesión revocada debe limpiar la cuenta local aunque el puente haya reconstruido el error.
 function isUnauthorized(error) {
   const code = errorCode(error)
   return (
@@ -253,6 +268,7 @@ function isUnauthorized(error) {
   )
 }
 
+// Los fallos de transporte se muestran distintos de los errores de formulario o permisos.
 function isConnectionError(error) {
   const status = errorStatus(error)
   const code = errorCode(error)
@@ -270,6 +286,7 @@ function isConnectionError(error) {
   return status === null
 }
 
+// Perder la respuesta no demuestra que el servidor rechazara el inicio de estudio.
 function isAmbiguousStartError(error) {
   const status = errorStatus(error)
   if (errorCode(error) === 'INVALID_DESKTOP_API_INPUT') return false
@@ -283,10 +300,12 @@ function isAmbiguousStartError(error) {
   )
 }
 
+// Usamos el mensaje recibido si es utilizable; en otro caso mostramos una explicación breve.
 function readableError(error, fallback = 'No pudimos completar la acción.') {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+// El reloj se presenta en minutos y segundos sin alterar el tiempo guardado en Konea.
 function formatTimer(totalSeconds) {
   const safeSeconds = Math.max(0, Math.floor(finiteNumber(totalSeconds)))
   const hours = Math.floor(safeSeconds / 3600)
@@ -298,6 +317,7 @@ function formatTimer(totalSeconds) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+// Las estadísticas usan una duración legible en lugar del contador de segundos.
 function formatDuration(totalSeconds) {
   const minutes = Math.max(0, Math.round(finiteNumber(totalSeconds) / 60))
   if (minutes < 60) return `${minutes} min`
@@ -306,12 +326,14 @@ function formatDuration(totalSeconds) {
   return remainder ? `${hours} h ${remainder} min` : `${hours} h`
 }
 
+// El historial se muestra con la fecha local del equipo y el formato del alumno.
 function formatSessionDate(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return 'Fecha no disponible'
   return dateTimeFormatter.format(date)
 }
 
+// Las iniciales cubren las cuentas que aún no tienen foto de perfil.
 function initials(user) {
   const source = String(user?.displayName || user?.username || '?').trim()
   const parts = source.split(/\s+/).filter(Boolean)
@@ -323,6 +345,7 @@ function initials(user) {
   )
 }
 
+// Este identificador permite reintentar un inicio sin crear dos sesiones.
 function createClientRequestId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
   const bytes = new Uint8Array(16)
@@ -335,6 +358,7 @@ function createClientRequestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+// Solo consideramos actual una sesión activa o pausada del resumen recibido.
 function currentSession() {
   const candidate = state.overview?.activeSession
   if (!candidate || !['active', 'paused'].includes(candidate.status))
@@ -342,6 +366,7 @@ function currentSession() {
   return candidate
 }
 
+// Estimamos el reloj entre respuestas; el tiempo definitivo sigue siendo el de la API.
 function elapsedSeconds(session) {
   if (!session) return 0
   const atSnapshot = Math.max(
@@ -359,6 +384,7 @@ function elapsedSeconds(session) {
   )
 }
 
+// Flowtime cuenta hacia arriba; los bloques con duración muestran cuánto falta.
 function timerDetails(session) {
   if (!session) {
     return { value: 0, finished: false, flowtime: false }
@@ -376,10 +402,12 @@ function timerDetails(session) {
   }
 }
 
+// Cada método conserva su nombre y ritmo predefinido para la vista de estudio.
 function methodDefinition() {
   return METHODS[state.selectedMethod] || METHODS.pomodoro
 }
 
+// Tomamos los tiempos del método o del formulario personalizado, según la elección actual.
 function selectedDurations() {
   const definition = methodDefinition()
   if (state.selectedMethod === 'custom') {
@@ -394,6 +422,7 @@ function selectedDurations() {
   }
 }
 
+// El renderer llama capacidades con nombre y reconstruye los errores del puente en su propio contexto.
 async function callApi(name, ...args) {
   if (!api || typeof api[name] !== 'function') {
     const error = new Error(
@@ -425,6 +454,7 @@ async function callApi(name, ...args) {
   throw error
 }
 
+// El indicador distingue comprobación, conexión disponible y desconexión sin ocultar el estado actual.
 function setConnection(connectionState, label) {
   state.connectionState = connectionState
   state.connectionLabel = label
@@ -443,6 +473,7 @@ function setConnection(connectionState, label) {
   )
 }
 
+// Un aviso nuevo reemplaza al anterior y cancela su espera si era temporal.
 function showFeedback(message, tone = 'info', options = {}) {
   if (state.feedbackTimer) {
     window.clearTimeout(state.feedbackTimer)
@@ -459,6 +490,7 @@ function showFeedback(message, tone = 'info', options = {}) {
   }
 }
 
+// El compañero flotante recibe un resumen de presentación, sin formularios ni datos sensibles.
 function desktopSnapshot(kind) {
   if (kind === 'offline') {
     return {
@@ -497,6 +529,7 @@ function desktopSnapshot(kind) {
   }
 }
 
+// Solo notificamos cambios del resumen y aislamos un fallo del puente de la vista principal.
 function sendDesktopSnapshot(kind, force = false) {
   if (!bridge || typeof bridge.updateSessionState !== 'function') return
   const snapshot = desktopSnapshot(kind)
@@ -507,10 +540,11 @@ function sendDesktopSnapshot(kind, force = false) {
     const result = bridge.updateSessionState(snapshot)
     if (result && typeof result.catch === 'function') result.catch(() => {})
   } catch {
-    // A renderer without the expected preload remains usable in its own window.
+    // Si falta el preload esperado, el fallo del compañero no debe inutilizar esta ventana.
   }
 }
 
+// Conservamos el bloque conocido y avisamos que la conexión no permite confirmar cambios.
 function markOffline(message) {
   state.overviewReady = false
   setConnection('offline', 'Konea sin conexión')
@@ -519,6 +553,7 @@ function markOffline(message) {
   renderSession()
 }
 
+// Limpiamos cuenta, tareas y datos de estudio al perder o cerrar la sesión.
 function clearSensitiveSession(options = {}) {
   clearHeartbeatRetry()
   state.user = null
@@ -552,6 +587,7 @@ function clearSensitiveSession(options = {}) {
     selectTab('account', { allowUnauthenticated: true })
 }
 
+// Una sesión inválida devuelve a la cuenta y evita seguir mostrando datos del usuario anterior.
 function expireSession() {
   clearSensitiveSession()
   setConnection('online', 'Sesión expirada')
@@ -561,6 +597,7 @@ function expireSession() {
   )
 }
 
+// La respuesta decide si hay que pedir ingreso, marcar desconexión o mostrar un aviso recuperable.
 function handleApiFailure(error, scope) {
   if (isUnauthorized(error)) {
     expireSession()
@@ -581,6 +618,7 @@ function handleApiFailure(error, scope) {
   showFeedback(readableError(error), 'error')
 }
 
+// Las pestañas cambian el panel visible y sus estados accesibles, respetando si hace falta una cuenta.
 function selectTab(tabName, options = {}) {
   const requested = PAGE_TITLES[tabName] ? tabName : 'study'
   const requiresAccount = requested === 'study' || requested === 'progress'
@@ -613,6 +651,7 @@ function selectTab(tabName, options = {}) {
   syncAvatarAnimations()
 }
 
+// Alternamos el ingreso y los datos de la cuenta según la sesión que Konea confirmó.
 function renderAccount() {
   const user = state.user
   elements.loginCard.hidden = Boolean(user)
@@ -652,16 +691,19 @@ function renderAccount() {
   elements.logoutButton.disabled = state.accountBusy || state.actionBusy
 }
 
+// Convertimos los roles internos a las etiquetas que entiende el usuario.
 function roleLabel(role) {
   if (role === 'admin') return 'Administración'
   if (role === 'moderator') return 'Moderación'
   return 'Estudiante'
 }
 
+// Solo ofrecemos asignaturas activas para vincular una nueva sesión de estudio.
 function activeCourses() {
   return state.courses.filter((course) => course && course.active !== false)
 }
 
+// La selección muestra pendientes compatibles con la materia y omite los ya completados.
 function availableTasks() {
   const activeIds = new Set(activeCourses().map((course) => course.id))
   return state.tasks.filter(
@@ -673,6 +715,7 @@ function availableTasks() {
   )
 }
 
+// Creamos las opciones con texto para que los nombres recibidos no se interpreten como HTML.
 function createOption(value, label) {
   const option = document.createElement('option')
   option.value = value
@@ -680,6 +723,7 @@ function createOption(value, label) {
   return option
 }
 
+// Al actualizar materias y tareas conservamos una selección que siga siendo válida.
 function renderAcademicOptions() {
   const courseOptions = [createOption('', 'Sesión libre')]
   for (const course of activeCourses()) {
@@ -720,6 +764,7 @@ function renderAcademicOptions() {
     : 'No hay tareas pendientes'
 }
 
+// El formulario refleja el método escogido antes de iniciar un bloque real.
 function renderMethodPreview() {
   const durations = selectedDurations()
   elements.customTimes.hidden = state.selectedMethod !== 'custom'
@@ -744,6 +789,7 @@ function renderMethodPreview() {
   }
 }
 
+// El panel pasa del formulario al temporizador y habilita solo las acciones del estado actual.
 function renderSession() {
   const session = currentSession()
   renderTaskAction()
@@ -842,6 +888,7 @@ function renderSession() {
   else sendDesktopSnapshot()
 }
 
+// La pose prioriza desconexión y celebración antes de reflejar el bloque de estudio.
 function avatarMood() {
   if (state.connectionState === 'offline') return 'offline'
   if (Date.now() < state.justCompletedUntil) return 'completed'
@@ -851,10 +898,12 @@ function avatarMood() {
   return 'idle'
 }
 
+// La elección guardada permite usar el chibi o conservar a Kuco como alternativa.
 function selectedCharacter() {
   return state.preferences.companionCharacter === 'kuco' ? 'kuco' : 'chibi'
 }
 
+// El tiempo y el método eligen la escena sin cambiar el avance de la sesión.
 function currentAvatarScene() {
   const mood = avatarMood()
   if (mood === 'completed' && Date.now() > state.justCompletedUntil - 3_000)
@@ -867,6 +916,7 @@ function currentAvatarScene() {
   })
 }
 
+// Traducimos el frame del controlador a la imagen o al recorte del búho.
 function drawAnimatedAvatar(container, image, snapshot) {
   const [character, mood] = snapshot.state.split(':')
   applyCharacterFrame(container, image, {
@@ -878,8 +928,10 @@ function drawAnimatedAvatar(container, image, snapshot) {
   if (container) container.dataset.blinking = String(snapshot.blinking)
 }
 
+// Creamos un controlador por vista una sola vez, evitando reiniciar cada parpadeo.
 function ensureAvatarAnimations() {
   if (avatarAnimations) return
+  // Cada contenedor conserva su propio callback para dibujar el frame correspondiente.
   const create = (container, image) =>
     window.FocusBuddyAnimation.createAnimator({
       animations: avatarLibrary.animations,
@@ -891,17 +943,40 @@ function ensureAvatarAnimations() {
     account: create(elements.accountCharacter, elements.accountChibi),
     preview: create(elements.avatarPreview, elements.avatarPreviewImage),
   }
+  avatarEntrances = Object.fromEntries(
+    [
+      ['study', elements.buddyImage, 'buddy'],
+      ['account', elements.accountCharacter, 'account'],
+      ['preview', elements.avatarPreview, 'preview'],
+    ].map(([key, container, prefix]) => [
+      key,
+      window.FocusBuddyEntrance.createEntrance({
+        element: byId(`${prefix}-entrance`),
+        image: byId(`${prefix}-entrance-image`),
+        frames: avatarLibrary.entranceFrames,
+        onPhaseChange(snapshot) {
+          container.dataset.entrance = snapshot.phase
+          avatarAnimations[key].update({ enabled: !snapshot.playing })
+        },
+      }),
+    ]),
+  )
 }
 
+// Un cambio de preferencias reutiliza los controladores que ya están activos.
 function syncAvatarAnimations() {
   renderAvatar()
 }
 
+// Las entradas y los parpadeos liberan sus temporizadores al cerrar la página.
 function disposeAvatarAnimations() {
+  for (const entrance of Object.values(avatarEntrances ?? {}))
+    entrance.dispose()
   for (const animation of Object.values(avatarAnimations ?? {}))
     animation.dispose()
 }
 
+// Solo cambia la imagen cuando cambia el dibujo, manteniendo el nombre accesible del personaje.
 function applyCharacterFrame(
   container,
   chibiImage,
@@ -922,6 +997,7 @@ function applyCharacterFrame(
   }
 }
 
+// Coordinamos escena, precarga y entrada con la pestaña visible y las preferencias de movimiento.
 function renderAvatar() {
   ensureAvatarAnimations()
   const mood = avatarMood()
@@ -932,6 +1008,7 @@ function renderAvatar() {
   const character = selectedCharacter()
   const scene = currentAvatarScene()
   const visible = document.visibilityState !== 'hidden'
+  const entranceVisible = visible && elements.startupOverlay.hidden
   const previewScene = elements.avatarPreviewScene.value
   let preloadScene = null
   if (visible) {
@@ -978,11 +1055,26 @@ function renderAvatar() {
     visible: visible && state.currentTab === 'settings',
     reducedMotion: reduced,
   })
+  avatarEntrances.study.update({
+    visible: entranceVisible && state.currentTab === 'study',
+    enabled: character === 'chibi',
+    reducedMotion: reduced,
+  })
+  avatarEntrances.account.update({
+    visible: entranceVisible && state.currentTab === 'account',
+    enabled: character === 'chibi',
+    reducedMotion: reduced,
+  })
+  avatarEntrances.preview.update({
+    visible: entranceVisible && state.currentTab === 'settings',
+    reducedMotion: reduced,
+  })
 
   text(elements.buddyName, characterName)
   text(elements.buddyCopy, presentation[0])
 }
 
+// Las tarjetas pequeñas usan el último resumen confirmado y muestran espera si aún falta.
 function renderQuickMetrics() {
   const stats = state.overview?.stats
   if (!stats) {
@@ -1005,6 +1097,7 @@ function renderQuickMetrics() {
   )
 }
 
+// Un historial o gráfico vacío explica su estado sin fabricar estadísticas.
 function emptyState(message) {
   const element = document.createElement('p')
   element.className = 'empty-state'
@@ -1012,6 +1105,7 @@ function emptyState(message) {
   return element
 }
 
+// Las barras comparan los días del resumen y conservan un texto con su duración.
 function renderWeekChart(days) {
   elements.weekChart.replaceChildren()
   if (!days.length) {
@@ -1057,6 +1151,7 @@ function renderWeekChart(days) {
   elements.weekChart.replaceChildren(...rows)
 }
 
+// Mostramos qué asignaturas acumulan tiempo según el resumen de sesiones completadas.
 function renderCourseChart(courses) {
   elements.courseChart.replaceChildren()
   if (!courses.length) {
@@ -1097,6 +1192,7 @@ function renderCourseChart(courses) {
   elements.courseChart.replaceChildren(...rows)
 }
 
+// Reconstruimos el historial con fechas, método y duración recibidos de Konea.
 function renderHistory(sessions) {
   elements.historyList.replaceChildren()
   if (!sessions.length) {
@@ -1136,6 +1232,7 @@ function renderHistory(sessions) {
   elements.historyList.replaceChildren(...rows)
 }
 
+// Agrupamos tarjetas, gráficos e historial para que todos usen el mismo resumen.
 function renderProgress() {
   const overview = state.overview
   const stats = overview?.stats
@@ -1175,6 +1272,7 @@ function renderProgress() {
   renderHistory(asArray(overview.recentSessions))
 }
 
+// Las preferencias locales se acotan antes de reflejarlas en controles o animaciones.
 function normalizePreferences(value) {
   const source = value && typeof value === 'object' ? value : {}
   const normalized = { ...DEFAULT_PREFERENCES }
@@ -1207,6 +1305,7 @@ function normalizePreferences(value) {
   return normalized
 }
 
+// Mostramos ajustes del dispositivo y aplicamos la política de movimiento elegida.
 function renderPreferences() {
   for (const control of document.querySelectorAll('[data-preference]')) {
     const key = control.dataset.preference
@@ -1255,6 +1354,7 @@ function renderPreferences() {
   )
 }
 
+// Después de una actualización completa, cada panel se dibuja desde el mismo estado local.
 function renderAll() {
   renderAccount()
   renderAcademicOptions()
@@ -1264,6 +1364,7 @@ function renderAll() {
   renderPreferences()
 }
 
+// Una sesión actualizada reemplaza su entrada del historial en vez de duplicarla.
 function upsertRecent(session) {
   if (!state.overview || !session) return
   state.overview.recentSessions = [
@@ -1274,6 +1375,7 @@ function upsertRecent(session) {
   ].slice(0, 8)
 }
 
+// Guardamos la respuesta del bloque como referencia para el reloj y el compañero.
 function applySessionUpdate(session) {
   if (!state.overview || !session) return
   state.overview.activeSession = ['active', 'paused'].includes(session.status)
@@ -1285,6 +1387,7 @@ function applySessionUpdate(session) {
   state.overviewReady = true
 }
 
+// Leemos los ajustes del dispositivo sin exigir que ya exista una cuenta conectada.
 async function loadPreferences() {
   if (!bridge || typeof bridge.getPreferences !== 'function') return
   try {
@@ -1297,6 +1400,7 @@ async function loadPreferences() {
   }
 }
 
+// La pantalla identifica a qué entorno pertenece este cliente, sin exponer secretos.
 async function loadConnectionInfo() {
   if (!bridge || typeof bridge.getConnectionInfo !== 'function') return
   try {
@@ -1307,6 +1411,7 @@ async function loadConnectionInfo() {
   }
 }
 
+// Reconciliamos sesiones, tareas y cuenta sin dejar que una respuesta antigua pise una acción reciente.
 async function loadAuthenticatedData(options = {}) {
   if (!state.user || (state.syncInFlight > 0 && !options.force)) return
   const requestVersion = ++state.loadVersion
@@ -1319,6 +1424,7 @@ async function loadAuthenticatedData(options = {}) {
   try {
     const timeZone =
       Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santiago'
+    // Un fallo de materias no obliga a perder un resumen de estudio que sí se pudo recuperar.
     const [overviewResult, academicResult, accountResult] =
       await Promise.allSettled([
         callApi('getOverview', timeZone),
@@ -1327,6 +1433,7 @@ async function loadAuthenticatedData(options = {}) {
           ? callApi('getCurrentUser')
           : Promise.resolve({ user: state.user }),
       ])
+    // Una respuesta anterior al cambio de cuenta o a una escritura ya no puede reemplazar el estado nuevo.
     if (
       requestVersion !== state.loadVersion ||
       mutationVersion !== state.sessionMutationVersion ||
@@ -1389,6 +1496,7 @@ async function loadAuthenticatedData(options = {}) {
   }
 }
 
+// Las actualizaciones de fondo esperan si hay una escritura o una comprobación de sesión en curso.
 async function refreshEverything(options = {}) {
   if (!state.user) {
     selectTab('account', { allowUnauthenticated: true })
@@ -1413,6 +1521,7 @@ async function refreshEverything(options = {}) {
   }
 }
 
+// La ventana visible se refresca con más frecuencia; oculta solo mantiene al compañero al día.
 function refreshIfDue() {
   if (!state.user) return
   const visible = document.visibilityState === 'visible'
@@ -1423,6 +1532,7 @@ function refreshIfDue() {
     return refreshEverything({ silent: true })
 }
 
+// La misma combinación de método, materia, tarea y tiempos conserva su identificador de reintento.
 function startFingerprint(input) {
   return JSON.stringify({
     method: input.method,
@@ -1433,6 +1543,7 @@ function startFingerprint(input) {
   })
 }
 
+// Comprobamos los tiempos del formulario antes de pedir una sesión; Flowtime no fija un final.
 function validateStartInput() {
   const durations = selectedDurations()
   if (
@@ -1466,6 +1577,7 @@ function validateStartInput() {
   }
 }
 
+// El inicio mantiene su identificador mientras el resultado sea incierto para evitar bloques duplicados.
 async function startSession(event) {
   event.preventDefault()
   if (state.actionBusy || state.accountBusy || currentSession()) return
@@ -1485,6 +1597,7 @@ async function startSession(event) {
     return
   }
 
+  // Si el resultado de un inicio se perdió, reusamos su identificador mientras no cambie el formulario.
   const fingerprint = startFingerprint(draft)
   if (!state.pendingStart || state.pendingStart.fingerprint !== fingerprint) {
     state.pendingStart = {
@@ -1533,6 +1646,7 @@ async function startSession(event) {
         showFeedback(readableError(error), 'error')
       }
     } else if (isAmbiguousStartError(error)) {
+      // No damos por rechazado un inicio cuya respuesta se perdió: el reintento conserva su idempotencia.
       if (isConnectionError(error))
         markOffline('Se perdió la respuesta de Konea.')
       showFeedback(
@@ -1549,9 +1663,11 @@ async function startSession(event) {
   }
 }
 
+// Pausar, reanudar, completar o cancelar siempre necesita la confirmación de la API.
 async function transitionSession(action) {
   const session = currentSession()
   if (!session || state.actionBusy || state.accountBusy) return
+  // Cancelar descarta el bloque para las estadísticas y necesita una decisión explícita.
   if (
     action === 'cancel' &&
     !window.confirm(
@@ -1573,6 +1689,7 @@ async function transitionSession(action) {
     }
     applySessionUpdate(updated)
     setConnection('online', 'Progreso sincronizado')
+    // Al terminar o cancelar reconciliamos el resumen completo, además de actualizar la tarjeta local.
     if (action === 'complete' || action === 'cancel') {
       state.overview.activeSession = null
       if (action === 'complete') state.justCompletedUntil = Date.now() + 6000
@@ -1617,6 +1734,7 @@ async function transitionSession(action) {
   }
 }
 
+// No dejamos un reintento pendiente cuando el bloque ya no lo necesita.
 function clearHeartbeatRetry() {
   if (state.heartbeatRetryTimer !== null) {
     window.clearTimeout(state.heartbeatRetryTimer)
@@ -1624,6 +1742,7 @@ function clearHeartbeatRetry() {
   }
 }
 
+// Si hay una sincronización lenta, dejamos un solo reintento del aviso de actividad.
 function queueHeartbeatRetry() {
   if (state.heartbeatRetryTimer !== null) return
   state.heartbeatRetryTimer = window.setTimeout(() => {
@@ -1632,6 +1751,7 @@ function queueHeartbeatRetry() {
   }, 1000)
 }
 
+// La sesión activa envía actividad sin solapar escrituras ni recuperar un bloque que ya cambió.
 async function heartbeat() {
   const session = currentSession()
   if (
@@ -1644,8 +1764,8 @@ async function heartbeat() {
     return
   }
   if (state.actionBusy || state.accountBusy || state.syncInFlight > 0) {
-    // A slow summary must defer the heartbeat, not discard every 30 s tick.
-    // Recheck the canonical session when the single queued retry fires.
+    // Una lectura lenta aplaza el heartbeat; no debe perder todos sus avisos.
+    // El único reintento pendiente volverá a comprobar la sesión actual.
     queueHeartbeatRetry()
     return
   }
@@ -1655,6 +1775,7 @@ async function heartbeat() {
   state.heartbeatBusy = true
   try {
     const result = await callApi('transitionSession', sessionId, 'heartbeat')
+    // Un heartbeat tardío no debe recuperar una sesión que el alumno ya terminó desde otra vista.
     if (
       version !== state.sessionMutationVersion ||
       currentSession()?.id !== sessionId
@@ -1688,6 +1809,7 @@ async function heartbeat() {
   }
 }
 
+// Solo mostramos la cuenta como conectada cuando la API confirma el ingreso.
 async function login(event) {
   event.preventDefault()
   const identifier = elements.loginIdentifier.value.trim()
@@ -1730,6 +1852,7 @@ async function login(event) {
   }
 }
 
+// La vista local se protege de inmediato y el aviso distingue si el servidor confirmó la salida.
 async function logout() {
   if (state.actionBusy || state.accountBusy) return
   state.actionBusy = true
@@ -1757,6 +1880,7 @@ async function logout() {
   }
 }
 
+// Los conflictos de correo, usuario y contraseña se muestran junto al formulario correcto.
 function accountErrorMessage(error) {
   const detail =
     error?.fields && typeof error.fields === 'object'
@@ -1767,6 +1891,7 @@ function accountErrorMessage(error) {
   return detail || readableError(error)
 }
 
+// Actualizar datos de cuenta requiere la contraseña actual y bloquea envíos simultáneos.
 async function saveAccount(event) {
   event.preventDefault()
   if (!state.user || state.accountBusy || state.actionBusy) return
@@ -1804,6 +1929,7 @@ async function saveAccount(event) {
   }
 }
 
+// La contraseña nueva se confirma antes del envío y se limpian los campos al terminar correctamente.
 async function savePassword(event) {
   event.preventDefault()
   if (!state.user || state.accountBusy || state.actionBusy) return
@@ -1842,6 +1968,7 @@ async function savePassword(event) {
   }
 }
 
+// El botón de pendiente usa la tarea seleccionada y comprueba si todavía puede completarse.
 function taskForCompletion() {
   const session = currentSession()
   const taskId = session?.task?.id || session?.taskId || state.taskId
@@ -1852,6 +1979,7 @@ function taskForCompletion() {
   )
 }
 
+// La acción de completar una tarea se mantiene separada de finalizar la sesión de estudio.
 function renderTaskAction() {
   const task = taskForCompletion()
   elements.taskAction.hidden = !state.user || !task
@@ -1864,6 +1992,7 @@ function renderTaskAction() {
   )
 }
 
+// El alumno confirma el pendiente; estudiar un bloque no lo marca como entregado automáticamente.
 async function completeSelectedTask() {
   const task = taskForCompletion()
   if (!state.user || !task || state.actionBusy || state.accountBusy) return
@@ -1901,6 +2030,7 @@ async function completeSelectedTask() {
   }
 }
 
+// Los ajustes cambian en el proceso principal y la vista adopta la versión normalizada que devuelve.
 async function updatePreference(control) {
   if (
     !bridge ||
@@ -1939,6 +2069,7 @@ async function updatePreference(control) {
   }
 }
 
+// Los cambios hechos desde la bandeja también actualizan los controles de esta ventana.
 function installPreferenceSubscription() {
   if (!bridge || typeof bridge.onPreferences !== 'function') return
   try {
@@ -1950,16 +2081,20 @@ function installPreferenceSubscription() {
     if (typeof unsubscribe === 'function')
       state.unsubscribePreferences = unsubscribe
   } catch {
-    // Preferences remain available through explicit reads and writes.
+    // Si falla la suscripción, los ajustes aún se pueden leer y guardar explícitamente.
   }
 }
 
+// Conectamos formularios, navegación y botones con sus acciones una sola vez.
 function installEvents() {
+  // La vista previa cambia de pose sin crear una sesión ni un animador nuevo.
   elements.avatarPreviewScene.addEventListener('change', syncAvatarAnimations)
+  // Un cambio de accesibilidad del sistema se refleja sin reiniciar la aplicación.
   avatarMotionQuery.addEventListener('change', () => {
     renderPreferences()
     syncAvatarAnimations()
   })
+  // Flechas y clic recorren las mismas pestañas, con foco y panel sincronizados.
   for (const tab of document.querySelectorAll('[data-tab]')) {
     tab.addEventListener('click', () => selectTab(tab.dataset.tab))
     tab.addEventListener('keydown', (event) => {
@@ -1974,6 +2109,7 @@ function installEvents() {
     })
   }
 
+  // Elegir otro método solo prepara los tiempos de la próxima sesión.
   for (const radio of document.querySelectorAll('input[name="study-method"]')) {
     radio.addEventListener('change', () => {
       if (!radio.checked || !METHODS[radio.value]) return
@@ -1982,6 +2118,7 @@ function installEvents() {
     })
   }
 
+  // El resumen previo refleja los cambios de duración mientras se escribe.
   elements.customFocus.addEventListener('input', () => {
     state.customFocusMinutes = elements.customFocus.valueAsNumber
     renderMethodPreview()
@@ -1990,6 +2127,7 @@ function installEvents() {
     state.customBreakMinutes = elements.customBreak.valueAsNumber
     renderMethodPreview()
   })
+  // Si la materia cambia, retiramos una tarea que haya quedado ligada a otra.
   elements.courseSelect.addEventListener('change', () => {
     state.courseId = elements.courseSelect.value
     const selectedTask = state.tasks.find((task) => task.id === state.taskId)
@@ -1997,6 +2135,7 @@ function installEvents() {
       state.taskId = ''
     renderAcademicOptions()
   })
+  // Elegir una tarea puede completar su materia para mantener ambas referencias coherentes.
   elements.taskSelect.addEventListener('change', () => {
     state.taskId = elements.taskSelect.value
     const selectedTask = state.tasks.find((task) => task.id === state.taskId)
@@ -2004,7 +2143,9 @@ function installEvents() {
     renderAcademicOptions()
   })
 
+  // El envío inicia el bloque; los botones siguientes solicitan sus transiciones.
   elements.sessionForm.addEventListener('submit', startSession)
+  // Completar el pendiente conserva su propia confirmación, aparte del estudio.
   elements.taskCompleteButton.addEventListener(
     'click',
     () => void completeSelectedTask(),
@@ -2025,6 +2166,7 @@ function installEvents() {
     'click',
     () => void transitionSession('cancel'),
   )
+  // Ingreso, salida y cambios de cuenta conservan sus formularios y validaciones separados.
   elements.loginForm.addEventListener('submit', login)
   elements.accountForm.addEventListener(
     'submit',
@@ -2034,6 +2176,7 @@ function installEvents() {
     'submit',
     (event) => void savePassword(event),
   )
+  // Una lectura de fondo no debe pisar un formulario que el alumno está editando.
   elements.accountForm.addEventListener('input', () => {
     state.accountFormDirty = true
   })
@@ -2047,10 +2190,12 @@ function installEvents() {
     () => void refreshEverything(),
   )
 
+  // Todos los ajustes locales pasan por la misma validación del proceso principal.
   for (const control of document.querySelectorAll('[data-preference]')) {
     control.addEventListener('change', () => void updatePreference(control))
   }
 
+  // Al volver a la ventana reconciliamos cambios hechos desde la web u otro cliente.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && state.user)
       void refreshEverything({ silent: true })
@@ -2059,6 +2204,7 @@ function installEvents() {
   window.addEventListener('focus', () => {
     if (state.user) void refreshEverything({ silent: true })
   })
+  // La página que se cierra deja de enviar actividad y limpia sus suscripciones.
   window.addEventListener('pagehide', () => {
     clearHeartbeatRetry()
     disposeAvatarAnimations()
@@ -2067,18 +2213,22 @@ function installEvents() {
   })
 }
 
+// Adelantamos la hoja de Kuco para que no aparezca vacía al elegir el búho.
 function preloadAvatarAssets() {
   const image = new Image()
   image.src = KUCO_SPRITE_SHEET
 }
 
+// La bienvenida se retira cuando ya podemos mostrar el ingreso o la cuenta.
 function hideStartupOverlay() {
   elements.startupOverlay.classList.add('is-leaving')
   window.setTimeout(() => {
     elements.startupOverlay.hidden = true
+    syncAvatarAnimations()
   }, 240)
 }
 
+// Arrancamos con los ajustes locales y comprobamos si la API conserva una sesión válida.
 async function initialize() {
   installEvents()
   preloadAvatarAssets()
@@ -2129,18 +2279,22 @@ async function initialize() {
   }
 }
 
+// El reloj visible avanza cada segundo entre las respuestas del servidor.
 window.setInterval(() => {
   state.now = Date.now()
   renderSession()
   renderAvatar()
 }, 1000)
 
+// La API recibe actividad cada treinta segundos mientras el bloque sigue activo.
 window.setInterval(() => {
   void heartbeat()
 }, 30000)
 
+// El resumen se revisa periódicamente; refreshIfDue decide si corresponde consultar.
 window.setInterval(() => {
   void refreshIfDue()
 }, 10000)
 
+// Abrimos la interfaz con los ajustes y la cuenta comprobados por el inicio.
 void initialize()

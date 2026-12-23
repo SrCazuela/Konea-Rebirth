@@ -1,3 +1,6 @@
+// El feed ICS aporta eventos y nombres de materias; no equivale a una matrícula oficial ni
+// requiere guardar credenciales de AVA.
+
 import { and, asc, count, eq, gt, gte, or, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -19,10 +22,13 @@ import {
   fetchAvaCalendar,
 } from '../services/ics-calendar-service.js'
 
+// La sincronización recibe la URL del feed para leerla, sin convertirla en un dato público del
+// perfil.
 const syncCalendarSchema = z.strictObject({
   calendarUrl: z.string().trim().min(1).max(2_000),
 })
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const syncLimiter = rateLimit({
   windowMs: 10 * 60 * 1_000, // 10 minutos
   limit: 5,
@@ -37,6 +43,7 @@ const syncLimiter = rateLimit({
   },
 })
 
+// Leemos únicamente los eventos y el estado de sincronización del usuario autenticado.
 async function loadCalendar(userId: string) {
   const now = new Date()
   const currentAllDayDate = calendarDateFloorInTimeZone(now)
@@ -100,11 +107,14 @@ async function loadCalendar(userId: string) {
 export const avaCalendarRouter = Router()
 avaCalendarRouter.use(requireAuthentication)
 
+// Devolvemos el calendario ya guardado; leer el panel no necesita volver a descargar el feed.
 avaCalendarRouter.get('/', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   response.json(await loadCalendar(currentUser.id))
 })
 
+// La sincronización sustituye los eventos de esta cuenta de forma controlada y conserva las
+// materias archivadas.
 avaCalendarRouter.post('/sync', syncLimiter, async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(syncCalendarSchema, request.body)
@@ -122,6 +132,8 @@ avaCalendarRouter.post('/sync', syncLimiter, async (request, response) => {
   ]
 
   await db.transaction(async (transaction) => {
+    // La sustitución del feed se serializa por cuenta para no mezclar dos sincronizaciones
+    // concurrentes.
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`ava-calendar:${currentUser.id}`}))`,
     )

@@ -1,3 +1,6 @@
+// Disco y S3 ofrecen el mismo contrato; las rutas de la API conservan la decisión sobre quién
+// puede leer cada archivo.
+
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +23,7 @@ export interface UploadStorage {
   remove(name: string): Promise<void>
 }
 
+// El almacenamiento solo recibe nombres generados con UUID y una extensión admitida.
 function assertStoredName(name: string) {
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(gif|jpe?g|pdf|png|webp)$/.test(
@@ -34,9 +38,10 @@ function assertStoredName(name: string) {
   }
 }
 
+// Devolvemos un error estable sin adjuntar credenciales ni direcciones internas del proveedor.
 function storageFailure() {
-  // Provider errors may include signed requests, URLs or credential identifiers.
-  // Do not attach those errors as causes or expose them in response/log output.
+  // El proveedor puede incluir URLs firmadas o credenciales en sus errores.
+  // No los adjuntamos al error público ni los copiamos a la respuesta o al registro.
   return new ApiError(
     503,
     'UPLOAD_STORAGE_UNAVAILABLE',
@@ -44,19 +49,23 @@ function storageFailure() {
   )
 }
 
+// Un objeto ausente se presenta como archivo no encontrado, igual en disco y en S3.
 function fileNotFound() {
   return new ApiError(404, 'UPLOAD_NOT_FOUND', 'El archivo no existe.')
 }
 
+// El adaptador de disco conserva nombres únicos y no sobrescribe archivos existentes.
 export function createFilesystemUploadStorage(
   directory: string,
 ): UploadStorage {
   return {
+    // La creación exclusiva impide que una carga reemplace un archivo ya existente.
     async put(name, bytes) {
       assertStoredName(name)
       await mkdir(directory, { recursive: true })
       await writeFile(join(directory, name), bytes, { flag: 'wx', mode: 0o600 })
     },
+    // Una ausencia en disco se devuelve igual que un objeto no encontrado en S3.
     async get(name) {
       assertStoredName(name)
       try {
@@ -67,6 +76,7 @@ export function createFilesystemUploadStorage(
         throw storageFailure()
       }
     },
+    // La limpieza también puede repetirse si el archivo ya no existe.
     async remove(name) {
       assertStoredName(name)
       await rm(join(directory, name), { force: true })
@@ -74,11 +84,13 @@ export function createFilesystemUploadStorage(
   }
 }
 
+// El bucket mantiene los objetos privados; la API sigue siendo el punto de lectura autorizado.
 export function createS3UploadStorage(
   bucket: string,
   client: Pick<S3Client, 'send'>,
 ): UploadStorage {
   return {
+    // Subimos los bytes con su clave controlada; no abrimos el bucket al navegador.
     async put(name, bytes, mimeType) {
       assertStoredName(name)
       try {
@@ -89,13 +101,15 @@ export function createS3UploadStorage(
             Body: bytes,
             ContentType: mimeType,
             CacheControl: 'private, no-store',
-            // Private bucket is configured on the provider. No public ACL or URL.
+            // El bucket se configura como privado en el proveedor; aquí no pedimos una ACL
+            // pública.
           }),
         )
       } catch {
         throw storageFailure()
       }
     },
+    // Leemos el objeto privado y consumimos su cuerpo antes de devolver los bytes a la ruta.
     async get(name) {
       assertStoredName(name)
       try {
@@ -119,6 +133,7 @@ export function createS3UploadStorage(
         throw storageFailure()
       }
     },
+    // El proveedor ejecuta la limpieza; cualquier fallo se traduce al error público estable.
     async remove(name) {
       assertStoredName(name)
       try {
@@ -132,8 +147,9 @@ export function createS3UploadStorage(
   }
 }
 
-// Construct on first use, after authentication/authorization in the route.
+// Reutilizamos el adaptador una vez configurado, en lugar de crear un cliente S3 por petición.
 let storage: UploadStorage | undefined
+// Creamos el adaptador al primer uso, después de que la ruta haya comprobado sesión y acceso.
 export function getUploadStorage(): UploadStorage {
   storage ??=
     env.UPLOAD_STORAGE === 's3'

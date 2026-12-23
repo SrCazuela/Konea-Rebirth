@@ -1,3 +1,5 @@
+// Entrada de consola para configurar, ejecutar y vigilar la sincronización de Capstone.
+// La carpeta de Drive debe estar montada por su cliente de escritorio.
 import { randomUUID } from 'node:crypto'
 import {
   existsSync,
@@ -21,12 +23,14 @@ import {
 import { fileURLToPath } from 'node:url'
 import { synchronize } from './sync-engine.mjs'
 
+// Las rutas predeterminadas se calculan desde este script, no desde la carpeta de la terminal.
 const scriptPath = fileURLToPath(import.meta.url)
 const repositoryRoot = resolve(dirname(scriptPath), '../..')
 const defaultConfig = join(repositoryRoot, '.local/capstone-sync/config.json')
 const sleep = (milliseconds) =>
   new Promise((done) => setTimeout(done, milliseconds))
 
+// Separamos las opciones de consola y rechazamos combinaciones que no tienen un significado seguro.
 function parseArguments(args) {
   const options = { resolutions: Object.create(null) }
   for (let index = 0; index < args.length; index++) {
@@ -85,11 +89,13 @@ function parseArguments(args) {
   return options
 }
 
+// La ausencia del archivo usa el valor previsto; un JSON dañado sigue siendo un error.
 function readJson(file, fallback = null) {
   if (!existsSync(file)) return fallback
   return JSON.parse(readFileSync(file, 'utf8'))
 }
 
+// El estado nuevo se escribe en un temporal antes de sustituir el anterior.
 function writeJson(file, value) {
   mkdirSync(dirname(file), { recursive: true })
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`
@@ -100,6 +106,7 @@ function writeJson(file, value) {
   renameSync(temporary, file)
 }
 
+// El PID solo sirve para comprobar actividad; nunca detenemos un proceso por coincidir con ese número.
 function processIsAlive(pid) {
   if (!Number.isSafeInteger(pid) || pid < 1) return false
   try {
@@ -110,6 +117,7 @@ function processIsAlive(pid) {
   }
 }
 
+// Las raíces, el estado y los respaldos deben ser carpetas independientes con rutas absolutas.
 function validateConfiguration(config) {
   if (config.version !== 1)
     throw new Error('La versión de configuración no es compatible.')
@@ -165,6 +173,7 @@ function validateConfiguration(config) {
   return config
 }
 
+// La configuración se valida cada vez que se carga, también fuera del asistente inicial.
 function loadConfiguration(file) {
   const config = readJson(file)
   if (!config)
@@ -174,6 +183,7 @@ function loadConfiguration(file) {
   return validateConfiguration(config)
 }
 
+// Consideramos activo al vigilante solo si coinciden su script, su proceso y una señal de vida reciente.
 function watcherStatus(config) {
   const watcher = readJson(join(config.stateDirectory, 'watch.json'))
   const watching = Boolean(
@@ -191,6 +201,7 @@ function watcherStatus(config) {
   }
 }
 
+// El resumen cuenta copias y asuntos pendientes sin ocultar los conflictos del informe completo.
 function summarize(report) {
   const actions = report.actions ?? []
   return {
@@ -202,6 +213,7 @@ function summarize(report) {
   }
 }
 
+// Una ejecución puntual espera brevemente un bloqueo ocupado y conserva el resultado de su revisión.
 async function runOnce(config, options, forceHash = true) {
   let report
   const deadline = Date.now() + 20_000
@@ -253,6 +265,7 @@ async function runOnce(config, options, forceHash = true) {
   return summary
 }
 
+// El vigilante mantiene su propia identidad y vuelve a intentar una ronda fallida sin borrar documentos.
 async function watch(config, options) {
   mkdirSync(config.stateDirectory, { recursive: true })
   const watcherFile = join(config.stateDirectory, 'watch.json')
@@ -277,6 +290,7 @@ async function watch(config, options) {
       join(config.stateDirectory, `watch.previous.${randomUUID()}.json`),
     )
   if (existsSync(stopFile)) unlinkSync(stopFile)
+  // El token distingue esta vigilancia de cualquier otro proceso que reutilice el mismo PID.
   const owner = {
     pid: process.pid,
     script: scriptPath,
@@ -294,6 +308,7 @@ async function watch(config, options) {
   }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)
+  // Una señal de vida reciente permite detectar vigilantes que dejaron de responder.
   const heartbeat = setInterval(() => {
     try {
       if (readJson(watcherFile)?.token !== owner.token) {
@@ -350,6 +365,7 @@ async function watch(config, options) {
   }
 }
 
+// Elegimos una operación de consola y dejamos las decisiones de copia al motor de sincronización.
 export async function main(args = process.argv.slice(2)) {
   const options = parseArguments(args)
   const configFile = resolve(options.config ?? defaultConfig)
@@ -359,6 +375,7 @@ export async function main(args = process.argv.slice(2)) {
     )
     return
   }
+  // La preparación inicial crea una configuración nueva y evita pisar una que ya exista.
   if (options.setup) {
     if (!options.drive) throw new Error('--setup necesita --drive "ruta".')
     if (existsSync(configFile))
@@ -404,6 +421,7 @@ export async function main(args = process.argv.slice(2)) {
     console.log(JSON.stringify(watcherStatus(config)))
     return
   }
+  // Solicitamos una parada cooperativa para que la copia en curso pueda finalizar.
   if (options.stop) {
     if (!watcherStatus(config).watching) {
       console.log('No hay una vigilancia activa.')

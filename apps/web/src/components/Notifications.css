@@ -1,9 +1,11 @@
+/* La bandeja separa controles y listado de notificaciones. */
 .notifications-layout {
   width: min(100%, 960px);
   min-width: 0;
   margin: 0 auto;
 }
 
+/* Las etiquetas auxiliares permanecen disponibles para lectura asistida. */
 .notifications-sr-only {
   position: absolute !important;
   width: 1px !important;
@@ -15,6 +17,7 @@
   border: 0 !important;
 }
 
+/* Filtros y lectura masiva comparten la cabecera de la bandeja. */
 .notifications-toolbar {
   min-height: 64px;
   padding: 9px 13px;
@@ -28,6 +31,7 @@
   box-shadow: 0 12px 34px rgb(47 29 73 / 5%);
 }
 
+/* Las pestañas distinguen todas las notificaciones de las no leídas. */
 .notifications-tabs {
   display: flex;
   align-items: center;
@@ -50,6 +54,7 @@
   font-weight: 710;
 }
 
+/* La opción elegida se diferencia de las alternativas disponibles. */
 .notifications-tabs button.is-active {
   color: white;
   background: var(--primary);
@@ -66,6 +71,7 @@
   text-align: center;
 }
 
+/* Marcar todas conserva una acción independiente del filtro. */
 .notifications-read-all {
   color: var(--primary);
 }
@@ -79,12 +85,14 @@
   opacity: 0.45;
 }
 
+/* Las tarjetas se apilan con separación suficiente para revisar sus detalles. */
 .notifications-list {
   margin-top: 16px;
   display: grid;
   gap: 12px;
 }
 
+/* El estado de lectura se reconoce junto al tipo y el texto de la notificación. */
 .notification-card {
   min-width: 0;
   overflow: hidden;
@@ -210,6 +218,7 @@
   font-size: 1.3rem;
 }
 
+/* Los fallos de actualización permanecen cerca del listado. */
 .notifications-alert {
   margin: 13px 0 0;
   padding: 10px 12px;
@@ -220,6 +229,7 @@
   font-size: 0.69rem;
 }
 
+/* La carga inicial conserva una explicación dentro de la bandeja. */
 .notifications-loading {
   min-height: 310px;
   display: flex;
@@ -230,6 +240,7 @@
   font-size: 0.74rem;
 }
 
+/* El indicador acompaña la espera sin desplazar los controles. */
 .notifications-spinner {
   width: 20px;
   height: 20px;
@@ -239,12 +250,14 @@
   animation: notifications-spin 700ms linear infinite;
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes notifications-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* El estado vacío distingue falta de novedades y filtro sin resultados. */
 .notifications-empty {
   min-height: 310px;
   margin-top: 16px;
@@ -300,6 +313,7 @@
   font-weight: 730;
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 560px) {
   .notifications-toolbar {
     align-items: stretch;
@@ -336,6 +350,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .notifications-spinner {
     animation-duration: 1.5s;

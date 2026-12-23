@@ -1,21 +1,25 @@
+/* La búsqueda y las conexiones comparten una sección de navegación. */
 .network-directory {
   width: min(100%, 1240px);
   min-width: 0;
   margin: 0 auto;
 }
 
+/* El perfil abierto tiene una distribución propia frente a la lista. */
 .network-public-profile {
   width: min(100%, 1240px);
   min-width: 0;
   margin: 0 auto;
 }
 
+/* Los controles de conexiones comparten escala de iconos. */
 .network-icon {
   width: 20px;
   height: 20px;
   flex: 0 0 auto;
 }
 
+/* Las etiquetas de apoyo siguen disponibles para lectores de pantalla. */
 .network-sr-only {
   position: absolute !important;
   width: 1px !important;
@@ -27,6 +31,7 @@
   border: 0 !important;
 }
 
+/* La introducción explica el alcance privado de las conexiones. */
 .network-intro {
   min-height: 164px;
   padding: 25px 28px;
@@ -103,6 +108,7 @@
   white-space: nowrap;
 }
 
+/* La búsqueda conserva espacio para escribir y reconocer su función. */
 .network-search {
   min-height: 54px;
   margin-top: 20px;
@@ -148,6 +154,7 @@
   font-weight: 720;
 }
 
+/* El total acompaña a los resultados que se están mostrando. */
 .network-results-count {
   margin: 20px 2px 12px;
   color: var(--soft-ink);
@@ -155,12 +162,14 @@
   font-weight: 670;
 }
 
+/* Las tarjetas se reparten sin exigir una anchura fija de pantalla. */
 .network-person-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
+/* Cada persona mantiene identidad y acciones en la misma tarjeta. */
 .network-person-card {
   min-width: 0;
   min-height: 302px;
@@ -204,6 +213,7 @@
   gap: 12px;
 }
 
+/* La foto y las iniciales comparten un encuadre consistente. */
 .network-avatar {
   display: grid;
   place-items: center;
@@ -237,6 +247,7 @@
   font-size: 1.35rem;
 }
 
+/* El rol acompaña al nombre con menor énfasis visual. */
 .network-role {
   padding: 6px 8px;
   border-radius: 999px;
@@ -333,6 +344,7 @@
   gap: 8px;
 }
 
+/* El perfil se abre desde una acción reconocible de la tarjeta. */
 .network-person-card__actions:has(.network-profile-button:only-child) {
   grid-template-columns: 1fr;
 }
@@ -367,6 +379,7 @@
   color: var(--primary);
 }
 
+/* El estado de relación conserva sus variantes visuales. */
 .network-follow-button {
   border: 1px solid var(--primary);
   color: white;
@@ -384,6 +397,7 @@
   opacity: 0.55;
 }
 
+/* La acción de conexión distingue disponibilidad y espera. */
 .network-connection-button--requested {
   border-color: #c9b9ef;
   color: #6941b8;
@@ -396,6 +410,7 @@
   background: #fff7f7;
 }
 
+/* El resultado confirmado se explica junto a la relación afectada. */
 .network-success,
 .network-private-request-note {
   border: 1px solid #c9e7d3;
@@ -405,22 +420,26 @@
   padding: 0.8rem 1rem;
 }
 
+/* La aclaración de privacidad acompaña las solicitudes de conexión. */
 .network-private-request-note {
   margin: 1rem 0 0;
   font-size: 0.9rem;
 }
 
+/* La trayectoria forma un área distinta de las publicaciones del perfil. */
 .network-portfolio {
   display: grid;
   gap: 1.1rem;
 }
 
+/* Las áreas del portafolio se distribuyen según el espacio disponible. */
 .network-portfolio-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
 }
 
+/* Cada bloque de trayectoria conserva su título y sus entradas. */
 .network-portfolio-block,
 .network-project-card {
   min-width: 0;
@@ -452,6 +471,7 @@
   border-left: 3px solid var(--primary);
 }
 
+/* La formación mantiene un recorrido visual entre fechas y detalles. */
 .network-timeline,
 .network-achievement-list {
   display: grid;
@@ -482,6 +502,7 @@
   box-shadow: 0 0 0 5px #f0e7ff;
 }
 
+/* Los logros se agrupan sin perder sus imágenes de apoyo. */
 .network-achievement-list article > span {
   display: grid;
   width: 34px;
@@ -509,6 +530,7 @@
   text-decoration: none;
 }
 
+/* El proyecto relaciona descripción, tecnologías y enlaces. */
 .network-project-card > img {
   display: block;
   width: 100%;
@@ -526,6 +548,7 @@
   overflow-wrap: anywhere;
 }
 
+/* Las tecnologías se presentan como etiquetas de lectura rápida. */
 .network-project-tags,
 .network-project-links {
   display: flex;
@@ -542,10 +565,12 @@
   font-weight: 700;
 }
 
+/* Los enlaces externos permanecen asociados al proyecto correcto. */
 .network-project-links {
   margin-top: 1rem;
 }
 
+/* Escribir un mensaje se distingue de cambiar la conexión. */
 .network-message-button {
   border: 1px solid #d8cbed;
   color: var(--primary);
@@ -557,6 +582,7 @@
   background: white;
 }
 
+/* La lectura del perfil conserva una indicación visible. */
 .network-loading {
   min-height: 280px;
   display: flex;
@@ -567,6 +593,7 @@
   font-size: 0.74rem;
 }
 
+/* La carga utiliza un indicador discreto dentro de la sección. */
 .network-spinner {
   width: 20px;
   height: 20px;
@@ -576,12 +603,14 @@
   animation: network-spin 700ms linear infinite;
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes network-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* El listado vacío explica por qué todavía no hay resultados. */
 .network-empty {
   min-height: 270px;
   padding: 35px 24px;
@@ -618,6 +647,7 @@
   gap: 8px;
 }
 
+/* Los fallos de conexión se muestran sin reemplazar datos válidos. */
 .network-alert {
   margin: 13px 0;
   padding: 10px 12px;
@@ -628,6 +658,7 @@
   font-size: 0.69rem;
 }
 
+/* El regreso mantiene el contexto de la lista de conexiones. */
 .network-back-button {
   min-height: 40px;
   margin: 0 0 14px;
@@ -649,6 +680,7 @@
   background: #f1ebfb;
 }
 
+/* La presentación del perfil combina portada, identidad y contexto. */
 .network-profile-card {
   position: relative;
   overflow: hidden;
@@ -658,6 +690,7 @@
   box-shadow: 0 16px 46px rgb(47 29 73 / 7%);
 }
 
+/* La portada conserva su encuadre dentro de la tarjeta. */
 .network-profile-cover {
   position: relative;
   width: 100%;
@@ -823,6 +856,7 @@
   color: var(--primary);
 }
 
+/* Las cifras de actividad se agrupan junto a la descripción del perfil. */
 .network-profile-stats {
   margin: 0;
   padding: 14px 10px;
@@ -856,10 +890,12 @@
   font-size: 0.64rem;
 }
 
+/* La actividad pública sigue después de la trayectoria. */
 .network-posts-section {
   margin-top: 25px;
 }
 
+/* Los títulos distinguen actividad y portafolio. */
 .network-section-heading {
   margin-bottom: 14px;
 }
@@ -874,11 +910,13 @@
   letter-spacing: -0.025em;
 }
 
+/* Las publicaciones mantienen separación entre tarjetas. */
 .network-public-post-list {
   display: grid;
   gap: 13px;
 }
 
+/* Cada publicación conserva fecha, categoría y contenido. */
 .network-public-post {
   padding: 20px;
   overflow: hidden;
@@ -927,6 +965,7 @@
   border-top: 1px solid var(--border);
 }
 
+/* El estado de la publicación se muestra sin confundirlo con el rol del autor. */
 .network-post-status {
   padding: 5px 8px;
   border-radius: 999px;
@@ -941,12 +980,14 @@
   background: #fff0f2;
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 1120px) {
   .network-person-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 780px) {
   .network-intro {
     min-height: 155px;
@@ -972,6 +1013,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 560px) {
   .network-portfolio-grid {
     grid-template-columns: 1fr;
@@ -1094,6 +1136,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .network-person-card {
     transition: none;

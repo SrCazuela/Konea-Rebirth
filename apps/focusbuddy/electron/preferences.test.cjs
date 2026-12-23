@@ -11,6 +11,7 @@ const {
 } = require('./preferences.cjs')
 
 describe('FocusBuddy desktop preferences', () => {
+  // Un archivo vacío o inválido recupera los valores iniciales previstos.
   it('uses conservative defaults for missing or malformed data', () => {
     assert.deepEqual(normalizePreferences(null), DEFAULT_PREFERENCES)
     assert.deepEqual(
@@ -24,6 +25,7 @@ describe('FocusBuddy desktop preferences', () => {
     )
   })
 
+  // La posición y el tamaño se normalizan solo si pertenecen al formato admitido.
   it('normalizes a valid companion position and supported scale', () => {
     const preferences = normalizePreferences({
       companionEnabled: false,
@@ -40,6 +42,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(preferences.notificationsEnabled, true)
   })
 
+  // Los campos desconocidos de un parche no se convierten en preferencias persistidas.
   it('ignores unknown fields when applying a partial update', () => {
     const preferences = mergePreferences(DEFAULT_PREFERENCES, {
       compactMode: true,
@@ -50,6 +53,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(Object.hasOwn(preferences, 'arbitrarySecret'), false)
   })
 
+  // Un archivo antiguo sin elección de personaje comienza con el chibi oficial.
   it('uses the official chibi for existing preference files without a character choice', () => {
     const preferences = normalizePreferences({
       companionEnabled: true,
@@ -60,6 +64,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(preferences.companionScale, 'small')
   })
 
+  // La migración corrige el búho heredado sin perder otros ajustes del alumno.
   it('migrates the unversioned Kuco default while preserving other settings', () => {
     const preferences = normalizePreferences({
       companionCharacter: 'kuco',
@@ -81,6 +86,7 @@ describe('FocusBuddy desktop preferences', () => {
     )
   })
 
+  // Una elección explícita de Kuco debe sobrevivir a reinicios y cambios ajenos al personaje.
   it('preserves an explicit Kuco selection through restart and unrelated updates', () => {
     const selected = mergePreferences(
       { companionCharacter: 'kuco', companionScale: 'small' },
@@ -101,6 +107,7 @@ describe('FocusBuddy desktop preferences', () => {
     )
   })
 
+  // La interfaz no puede alterar la versión que controla las migraciones de ajustes.
   it('keeps migration metadata controlled by the application', () => {
     const selected = mergePreferences(DEFAULT_PREFERENCES, {
       companionCharacter: 'kuco',
@@ -115,6 +122,7 @@ describe('FocusBuddy desktop preferences', () => {
     )
   })
 
+  // Los ajustes antiguos de accesibilidad se conservan al incorporar el modo de movimiento.
   it('migrates legacy motion choices without discarding reduced motion', () => {
     for (const [legacy, expected] of [
       [true, 'reduced'],
@@ -132,6 +140,7 @@ describe('FocusBuddy desktop preferences', () => {
     }
   })
 
+  // Cada modo se comprueba frente a las dos posibles preferencias del sistema.
   it('resolves each motion mode against both system preferences', () => {
     for (const [mode, systemReduced, expected] of [
       ['system', false, false],
@@ -152,6 +161,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(resolveMotionPolicy(null, 'false'), false)
   })
 
+  // La política compartida funciona en el navegador sin necesitar Node.
   it('shares the same policy with browser renderers without requiring Node', () => {
     const context = vm.createContext({ window: {} })
     vm.runInContext(
@@ -181,6 +191,7 @@ describe('FocusBuddy desktop preferences', () => {
     )
   })
 
+  // Un modo explícito tiene prioridad sobre un booleano antiguo que haya quedado desfasado.
   it('keeps an explicit motion mode authoritative over a stale legacy flag', () => {
     const full = normalizePreferences({
       motionPreference: 'full',
@@ -197,6 +208,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(resolveMotionPolicy(reduced, false), true)
   })
 
+  // Un cliente antiguo todavía puede cambiar su opción de accesibilidad compatible.
   it('updates the mode when a legacy client changes the compatibility flag', () => {
     const full = normalizePreferences({ motionPreference: 'full' })
     const reduced = mergePreferences(full, { reducedMotion: true })
@@ -208,6 +220,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(resolveMotionPolicy(system, true), true)
   })
 
+  // Si llegan modo y booleano juntos, la elección explícita del modo decide.
   it('prioritizes an explicit mode when a patch also contains the legacy flag', () => {
     const full = mergePreferences(DEFAULT_PREFERENCES, {
       motionPreference: 'full',
@@ -223,6 +236,7 @@ describe('FocusBuddy desktop preferences', () => {
     assert.equal(reduced.reducedMotion, true)
   })
 
+  // Cambios parciales ajenos o mal formados no deben reiniciar la preferencia de movimiento.
   it('preserves a mode through unrelated or malformed partial updates', () => {
     const full = normalizePreferences({ motionPreference: 'full' })
     for (const patch of [

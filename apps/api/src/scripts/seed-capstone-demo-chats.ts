@@ -1,3 +1,6 @@
+// Preparamos conversaciones y colaboración de ejemplo sin reemplazar los mensajes que el
+// usuario ya haya modificado.
+
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { env } from '../config/env.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
@@ -73,6 +76,7 @@ type DemoMessage = typeof messages.$inferInsert & {
 
 type ReceiptState = 'sent' | 'delivered' | 'read'
 
+// Este seed se detiene si el entorno o el host no corresponden al desarrollo local.
 function assertLocalDevelopmentDatabase() {
   if (env.NODE_ENV !== 'development') {
     throw new Error(
@@ -101,10 +105,12 @@ function assertLocalDevelopmentDatabase() {
   }
 }
 
+// Creamos fechas relativas para que la conversación de ejemplo tenga una cronología legible.
 function dateAtOffset(reference: Date, offsetMinutes: number) {
   return new Date(reference.getTime() + offsetMinutes * 60 * 1_000)
 }
 
+// Ubicamos los mensajes del escenario en su horario de Santiago.
 function dateInSantiago(reference: Date, offsetDays = 0) {
   const target = new Date(
     reference.getTime() + offsetDays * 24 * 60 * 60 * 1_000,
@@ -119,6 +125,7 @@ function dateInSantiago(reference: Date, offsetDays = 0) {
   return `${value.year}-${value.month}-${value.day}`
 }
 
+// Ordenamos la pareja de cuentas para usar la misma clave desde cualquiera de sus extremos.
 function canonicalConnection(firstUserId: string, secondUserId: string) {
   const [userOneId, userTwoId] = [firstUserId, secondUserId].sort()
   if (!userOneId || !userTwoId || userOneId === userTwoId) {
@@ -127,6 +134,8 @@ function canonicalConnection(firstUserId: string, secondUserId: string) {
   return { userOneId, userTwoId }
 }
 
+// Recuperamos la cuenta y el perfil que necesita el escenario para identificar a su
+// participante.
 async function loadPerson(userId: string) {
   const [person] = await db
     .select({
@@ -142,6 +151,8 @@ async function loadPerson(userId: string) {
   return person ?? null
 }
 
+// Verificamos que los perfiles ficticios necesarios existan antes de crear conversaciones entre
+// ellos.
 async function requireSocialDemoPeople() {
   const requiredPeople = [
     ['valentina', SOCIAL_DEMO_USER_IDS.vale],
@@ -167,6 +178,8 @@ async function requireSocialDemoPeople() {
   >
 }
 
+// Un chat con identificador reservado solo puede reutilizarse si corresponde al escenario
+// esperado.
 async function assertChatIdentifierIsSafe(input: {
   id: string
   type: 'direct' | 'group'
@@ -192,6 +205,8 @@ async function assertChatIdentifierIsSafe(input: {
   }
 }
 
+// Aprovechamos el chat directo de la pareja cuando ya existe, evitando otra conversación
+// duplicada.
 async function resolveDirectChat(input: {
   id: string
   firstUserId: string
@@ -212,6 +227,8 @@ async function resolveDirectChat(input: {
   return { id: chat?.id ?? input.id, key }
 }
 
+// Los recibos de ejemplo reflejan quién recibió o leyó cada mensaje en la cronología de la
+// demo.
 function receiptFor(
   messageId: string,
   userId: string,
@@ -226,6 +243,7 @@ function receiptFor(
   }
 }
 
+// Comprobamos la pertenencia de los registros reservados antes de completar el escenario.
 async function assertReservedRowsAreSafe(
   demoMessages: DemoMessage[],
   expectedGroupChatId: string,
@@ -263,6 +281,8 @@ async function assertReservedRowsAreSafe(
   }
 }
 
+// Montamos conexiones, mensajes y colaboración de muestra sin reiniciar una presentación ya
+// preparada.
 export async function seedCapstoneDemoChats() {
   assertLocalDevelopmentDatabase()
   const primary = await findCapstoneDemoStudent()

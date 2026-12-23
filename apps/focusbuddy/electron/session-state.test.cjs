@@ -6,11 +6,13 @@ const {
 } = require('./session-state.cjs')
 
 describe('FocusBuddy desktop session snapshots', () => {
+  // Un resumen que no cumple el contrato vuelve al estado de espera.
   it('falls back to an idle state for untrusted values', () => {
     assert.deepEqual(normalizeSessionState(null), DEFAULT_SESSION_STATE)
     assert.deepEqual(normalizeSessionState([]), DEFAULT_SESSION_STATE)
   })
 
+  // Solo viajan los campos de presentación necesarios para dibujar la burbuja y el personaje.
   it('keeps only the bounded display fields required by the companion', () => {
     const state = normalizeSessionState({
       status: 'active',
@@ -30,6 +32,7 @@ describe('FocusBuddy desktop session snapshots', () => {
     assert.equal(Object.hasOwn(state, 'accessToken'), false)
   })
 
+  // Los estados y temporizadores que no reconoce el compañero se descartan.
   it('rejects malformed timers and unknown statuses', () => {
     const state = normalizeSessionState({
       status: 'root',
@@ -42,6 +45,7 @@ describe('FocusBuddy desktop session snapshots', () => {
     assert.equal(state.timerFinished, false)
   })
 
+  // Cada escena admitida conserva su nombre sin copiar propiedades ajenas del objeto.
   it('preserves every supported scene without copying unrelated fields', () => {
     const scenes = [
       'idle',
@@ -71,6 +75,7 @@ describe('FocusBuddy desktop session snapshots', () => {
     }
   })
 
+  // Cuando falta una escena válida se elige la que corresponde al estado de la sesión.
   it('uses a status-specific scene for missing or unsafe scene values', () => {
     const expected = {
       idle: 'idle',

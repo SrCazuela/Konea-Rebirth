@@ -1,3 +1,5 @@
+// El espacio académico reúne las materias y su agenda sin mezclar sus formularios de edición.
+
 import {
   useCallback,
   useEffect,
@@ -56,22 +58,26 @@ const emptyTaskDraft: TaskDraft = {
   status: 'pending',
 }
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown) {
   return error instanceof Error && error.message
     ? error.message
     : 'No pudimos completar la acción.'
 }
 
+// El campo de fecha usa la hora local del navegador, sin desplazarla por convertirla a UTC.
 function toLocalDateTimeInput(value: string | null) {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
+  // Mes, día y hora necesitan dos cifras para el control datetime-local.
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
     date.getDate(),
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+// Las actividades de día completo no se muestran como una entrega a medianoche.
 function formatAgendaDate(value: string | null, allDay: boolean) {
   if (!value) return 'Sin fecha límite'
   const date = new Date(value)
@@ -87,6 +93,7 @@ const statusLabels: Record<AcademicTask['status'], string> = {
   completed: 'Completada',
 }
 
+// Materias y pendientes comparten el panel, pero cada formulario mantiene su edición independiente.
 export function Academic() {
   const [dashboard, setDashboard] = useState<AcademicDashboard | null>(null)
   const [loading, setLoading] = useState(true)
@@ -103,6 +110,7 @@ export function Academic() {
   const requestVersion = useRef(0)
   const requestInFlight = useRef(false)
   const busyRef = useRef(false)
+  // Una mutación invalida las lecturas anteriores para que no reaparezcan datos desactualizados.
   useEffect(() => {
     busyRef.current = busyId !== null
     if (busyId !== null) {
@@ -111,6 +119,7 @@ export function Academic() {
     }
   }, [busyId])
 
+  // El sondeo silencioso no debe competir con un formulario que está guardando cambios.
   const load = useCallback(async (silent = false) => {
     if (silent && (busyRef.current || requestInFlight.current)) return
     const version = ++requestVersion.current
@@ -131,8 +140,10 @@ export function Academic() {
     }
   }, [])
 
+  // La carga inicial y el refresco al recuperar foco usan la misma lectura protegida por versión.
   useEffect(() => {
     const initial = window.setTimeout(() => void load(), 0)
+    // Al volver a la pestaña se pide una lectura silenciosa del panel.
     const refresh = () => {
       if (document.visibilityState === 'visible') void load(true)
     }
@@ -149,6 +160,7 @@ export function Academic() {
     }
   }, [load])
 
+  // Unimos tareas y calendario por materia para presentar la agenda de próximos vencimientos.
   const openAgenda = useMemo(() => {
     if (!dashboard) return []
     const courseNames = new Map(
@@ -189,6 +201,7 @@ export function Academic() {
     ].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
   }, [dashboard])
 
+  // Las tareas completadas se ordenan por su última actualización, separadas de las pendientes.
   const completedAgenda = useMemo(() => {
     if (!dashboard) return []
     const courseNames = new Map(
@@ -218,12 +231,14 @@ export function Academic() {
 
   const visibleAgenda = agendaView === 'open' ? openAgenda : completedAgenda
 
+  // Al cerrar descartamos el borrador de materia para no reutilizarlo en otra edición.
   const closeCourseForm = () => {
     setCourseFormOpen(false)
     setEditingCourseId(null)
     setCourseDraft(emptyCourseDraft)
   }
 
+  // El botón alterna un formulario nuevo sin arrastrar los datos de una materia anterior.
   const startNewCourse = () => {
     if (courseFormOpen && !editingCourseId) {
       closeCourseForm()
@@ -234,6 +249,7 @@ export function Academic() {
     setCourseFormOpen(true)
   }
 
+  // Copiamos la materia al borrador; la lista original no cambia mientras se escribe.
   const startEditingCourse = (course: AcademicCourse) => {
     setEditingCourseId(course.id)
     setCourseDraft({
@@ -245,12 +261,14 @@ export function Academic() {
     setCourseFormOpen(true)
   }
 
+  // La edición del pendiente se limpia al abandonar el formulario.
   const closeTaskForm = () => {
     setTaskFormOpen(false)
     setEditingTaskId(null)
     setTaskDraft(emptyTaskDraft)
   }
 
+  // Un pendiente nuevo parte del borrador vacío y de la materia elegida en el panel.
   const startNewTask = () => {
     if (taskFormOpen && !editingTaskId) {
       closeTaskForm()
@@ -261,6 +279,7 @@ export function Academic() {
     setTaskFormOpen(true)
   }
 
+  // La fecha del pendiente se adapta al control local antes de abrir su edición.
   const startEditingTask = (task: AcademicTask) => {
     setEditingTaskId(task.id)
     setTaskDraft({
@@ -274,6 +293,7 @@ export function Academic() {
     setTaskFormOpen(true)
   }
 
+  // El guardado bloquea acciones duplicadas y recarga el panel al confirmarse.
   const submitCourse = async (event: FormEvent) => {
     event.preventDefault()
     const operationId = editingCourseId ?? 'course'
@@ -294,6 +314,7 @@ export function Academic() {
     }
   }
 
+  // La fecha opcional se convierte sólo al guardar; el usuario puede dejar el pendiente sin vencimiento.
   const submitTask = async (event: FormEvent) => {
     event.preventDefault()
     const operationId = editingTaskId ?? 'task'
@@ -324,6 +345,7 @@ export function Academic() {
     }
   }
 
+  // La interfaz espera el estado confirmado y luego actualiza los contadores del panel.
   const changeTaskStatus = async (
     taskId: string,
     status: AcademicTask['status'],
@@ -340,6 +362,7 @@ export function Academic() {
     }
   }
 
+  // Pedimos confirmación porque desactivar cambia la carga activa, aunque conserva el historial.
   const removeCourse = async (course: AcademicCourse) => {
     if (
       !window.confirm(
@@ -360,6 +383,7 @@ export function Academic() {
     }
   }
 
+  // Eliminar un pendiente es definitivo y necesita confirmación explícita.
   const removeTask = async (taskId: string) => {
     if (!window.confirm('¿Quieres eliminar definitivamente esta tarea?')) return
     setBusyId(taskId)
@@ -402,6 +426,7 @@ export function Academic() {
           </button>
         </div>
       )}
+      {/* Los contadores resumen la carga académica antes del detalle. */}
       <div className="academic-summary">
         <div>
           <span>Materias activas</span>
@@ -420,11 +445,13 @@ export function Academic() {
           <span>Eventos próximos de AVA</span>
           <strong>{dashboard.events.length}</strong>
         </div>
+        {/* La sincronización comparte espacio con las acciones de la agenda. */}
         <div className="academic-sync">
           <AvaCalendarSync onSynchronized={() => void load()} />
         </div>
       </div>
 
+      {/* Materias y pendientes se leen como áreas relacionadas. */}
       <div className="academic-columns">
         <section className="academic-panel">
           <header>
@@ -496,6 +523,7 @@ export function Academic() {
                   }
                 />
               </label>
+              {/* Las acciones de guardar y cancelar se reconocen juntas. */}
               <div className="academic-form-actions">
                 <button
                   type="button"
@@ -514,6 +542,7 @@ export function Academic() {
               </div>
             </form>
           )}
+          {/* La lista conserva el orden visual de las materias. */}
           <div className="academic-course-list">
             {!dashboard.courses.length ? (
               <p className="academic-empty">
@@ -588,6 +617,7 @@ export function Academic() {
               {taskFormOpen && !editingTaskId ? 'Cerrar' : '+ Crear tarea'}
             </button>
           </header>
+          {/* Las pestañas distinguen próximos vencimientos e historial. */}
           <div className="academic-agenda-tabs" aria-label="Filtrar tareas">
             <button
               type="button"

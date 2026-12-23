@@ -1,3 +1,4 @@
+/* Información y conversación comparten el espacio del asistente. */
 .kuco-layout {
   width: 100%;
   height: 100%;
@@ -19,12 +20,14 @@
   flex: 1 1 auto;
 }
 
+/* Los iconos conservan escala y alineación entre acciones. */
 .kuco-icon {
   width: 1.25rem;
   height: 1.25rem;
   flex: 0 0 auto;
 }
 
+/* El apoyo para lectores de pantalla no se elimina de la página. */
 .kuco-sr-only {
   position: absolute !important;
   width: 1px !important;
@@ -36,6 +39,7 @@
   border: 0 !important;
 }
 
+/* La columna de contexto explica la función organizativa del asistente. */
 .kuco-about {
   position: relative;
   min-width: 0;
@@ -101,6 +105,7 @@
   height: 28px;
 }
 
+/* El proveedor activo tiene una señal visual breve. */
 .kuco-mode-pill {
   width: fit-content;
   min-height: 22px;
@@ -141,6 +146,7 @@
   line-height: 1.5;
 }
 
+/* La revisión y confirmación del usuario permanecen visibles como parte del flujo. */
 .kuco-privacy-card {
   position: relative;
   z-index: 1;
@@ -182,6 +188,7 @@
   line-height: 1.5;
 }
 
+/* Los accesos rápidos permiten iniciar acciones desde preguntas concretas. */
 .kuco-actions {
   position: relative;
   z-index: 1;
@@ -268,6 +275,7 @@
   line-height: 1.5;
 }
 
+/* La conversación separa cabecera, historial y compositor. */
 .kuco-chat {
   min-width: 0;
   min-height: 0;
@@ -325,6 +333,7 @@
   background: #34a26c;
 }
 
+/* Asistente y alumno mantienen identidades visuales distintas. */
 .kuco-avatar {
   width: 38px;
   height: 38px;
@@ -363,6 +372,7 @@
   gap: 9px;
 }
 
+/* Los pendientes se resumen junto a las opciones de la conversación. */
 .kuco-task-count {
   min-height: 28px;
   padding: 5px 9px;
@@ -375,6 +385,7 @@
   font-weight: 750;
 }
 
+/* Borrar historial se presenta como una acción independiente del envío. */
 .kuco-clear-button {
   min-height: 36px;
   padding: 0 10px;
@@ -410,6 +421,7 @@
   opacity: 0.42;
 }
 
+/* Conversación y solicitudes conservan la pestaña activa reconocible. */
 .kuco-view-tabs {
   margin-left: auto;
   padding: 3px;
@@ -457,6 +469,7 @@
   font-size: 0.57rem;
 }
 
+/* Actualizar las solicitudes tiene un control propio. */
 .kuco-refresh-button {
   min-height: 36px;
   padding: 0 10px;
@@ -487,6 +500,7 @@
   height: 15px;
 }
 
+/* El seguimiento se muestra como una bandeja dentro de KUCO. */
 .kuco-requests-panel {
   min-height: 0;
   padding: clamp(20px, 4vw, 38px);
@@ -545,12 +559,14 @@
   white-space: nowrap;
 }
 
+/* Las solicitudes se agrupan según su situación de seguimiento. */
 .kuco-request-groups {
   padding-top: 24px;
   display: grid;
   gap: 28px;
 }
 
+/* Cada grupo conserva su título y número de solicitudes. */
 .kuco-request-group__title {
   margin-bottom: 11px;
   display: flex;
@@ -597,11 +613,13 @@
   color: #3f906d;
 }
 
+/* Las tarjetas mantienen una separación legible entre solicitudes. */
 .kuco-request-cards {
   display: grid;
   gap: 12px;
 }
 
+/* El detalle reúne motivo, estado y respuestas recibidas. */
 .kuco-support-card {
   padding: 17px;
   border: 1px solid #e5dcec;
@@ -656,6 +674,7 @@
   margin-top: 4px;
 }
 
+/* El seguimiento conserva el orden visual de sus eventos. */
 .kuco-support-timeline {
   margin-top: 15px;
   padding-top: 14px;
@@ -751,6 +770,7 @@
   font-size: 0.6rem;
 }
 
+/* El estado se distingue mediante etiqueta y color. */
 .kuco-support-status,
 .kuco-support-urgency {
   padding: 5px 8px;
@@ -780,6 +800,7 @@
   background: #fdebed;
 }
 
+/* La urgencia acompaña al estado sin sustituirlo. */
 .kuco-support-urgency--high {
   color: #a43445;
   background: #fff0f2;
@@ -807,6 +828,7 @@
   text-align: center;
 }
 
+/* Un fallo de actualización se muestra junto a las solicitudes existentes. */
 .kuco-requests-inline-error {
   border-style: solid;
   border-color: #f0ccd2;
@@ -814,6 +836,7 @@
   background: #fff3f5;
 }
 
+/* La bandeja explica carga, vacío o error inicial. */
 .kuco-requests-state {
   min-height: 300px;
   display: flex;
@@ -860,6 +883,7 @@
   font-weight: 720;
 }
 
+/* El historial desplaza sus mensajes sin mover el compositor. */
 .kuco-messages {
   min-height: 0;
   padding: 28px clamp(18px, 4vw, 42px);
@@ -872,6 +896,7 @@
     #fbf9fd;
 }
 
+/* La burbuja conserva autor, hora y acciones relacionadas. */
 .kuco-message,
 .kuco-typing {
   width: min(100%, 690px);
@@ -987,11 +1012,13 @@
   height: 16px;
 }
 
+/* La confirmación identifica una solicitud ya enviada. */
 .kuco-request-sent {
   color: #36765a;
   background: #ebf8f1;
 }
 
+/* El borrador mantiene botones de revisión separados del texto del asistente. */
 .kuco-task-draft-card {
   width: min(100%, 560px);
   padding: 15px;
@@ -1189,6 +1216,7 @@
   background: #ece8ef;
 }
 
+/* Los borradores recuperados siguen accesibles aunque no esté su mensaje en pantalla. */
 .kuco-orphan-drafts {
   width: min(100%, 690px);
   margin: 24px auto 0;
@@ -1233,6 +1261,7 @@
   width: 100%;
 }
 
+/* La lectura de borradores tiene su propio aviso y reintento. */
 .kuco-drafts-error {
   width: min(100%, 690px);
   margin: 18px auto 0;
@@ -1303,6 +1332,7 @@
   height: 13px;
 }
 
+/* La espera de respuesta se muestra sin inventar mensajes nuevos. */
 .kuco-typing {
   margin-top: 24px;
 }
@@ -1337,6 +1367,7 @@
   animation-delay: 260ms;
 }
 
+/* La bienvenida orienta una conversación todavía vacía. */
 .kuco-welcome,
 .kuco-history-error {
   min-height: 100%;
@@ -1392,6 +1423,7 @@
   line-height: 1.65;
 }
 
+/* Las sugerencias permiten comenzar sin exigir una frase exacta. */
 .kuco-suggestions {
   max-width: 580px;
   margin-top: 22px;
@@ -1428,6 +1460,7 @@
   opacity: 0.5;
 }
 
+/* El error de historial no se confunde con un mensaje fallido del alumno. */
 .kuco-history-error > span {
   color: #a16a21;
   background: #fff4df;
@@ -1459,6 +1492,7 @@
   height: 15px;
 }
 
+/* La carga inicial conserva un indicador dentro del historial. */
 .kuco-loading-history {
   width: min(100%, 500px);
   margin-top: 8px;
@@ -1489,6 +1523,7 @@
   align-self: start;
 }
 
+/* Texto y envío permanecen juntos al pie de la conversación. */
 .kuco-composer {
   padding: 14px 20px 13px;
   border-top: 1px solid var(--border, #e9e4ef);
@@ -1600,6 +1635,7 @@
   color: #46906f;
 }
 
+/* El fondo separa la revisión del borrador del resto del chat. */
 .kuco-request-modal {
   position: fixed;
   z-index: 1000;
@@ -1612,6 +1648,7 @@
   backdrop-filter: blur(5px);
 }
 
+/* La revisión mantiene título, explicación y formulario en una sola ventana. */
 .kuco-request-dialog {
   width: min(100%, 650px);
   max-height: calc(100vh - 48px);
@@ -1678,6 +1715,7 @@
   gap: 15px;
 }
 
+/* Los campos editables se ordenan antes de la confirmación final. */
 .kuco-request-form__row {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(130px, 0.7fr);
@@ -1789,6 +1827,7 @@
   opacity: 0.55;
 }
 
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes kuco-writing {
   0%,
   60%,
@@ -1803,6 +1842,7 @@
   }
 }
 
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes kuco-pulse {
   0%,
   100% {
@@ -1814,6 +1854,7 @@
   }
 }
 
+/* La distribución se adapta al espacio del propio panel, no sólo al ancho de la pantalla. */
 @container (max-width: 680px) {
   .kuco-chat__header {
     flex-wrap: wrap;
@@ -1838,6 +1879,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 900px) {
   .kuco-layout {
     min-height: 0;
@@ -1871,6 +1913,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 680px) {
   .kuco-layout {
     min-height: 0;
@@ -2155,6 +2198,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .kuco-actions button,
   .kuco-about__toggle > .kuco-icon,

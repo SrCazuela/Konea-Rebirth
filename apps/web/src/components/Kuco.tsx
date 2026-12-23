@@ -1,3 +1,5 @@
+// La conversación conserva sus borradores y permite revisar las gestiones antes de confirmarlas.
+
 import {
   useCallback,
   useEffect,
@@ -113,6 +115,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat('es-CL', {
   timeStyle: 'short',
 })
 
+// Los botones de KUCO comparten un conjunto pequeño de iconos decorativos.
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     assistant: (
@@ -190,6 +193,7 @@ function Icon({ name }: { name: IconName }) {
   )
 }
 
+// Las iniciales sirven de reemplazo cuando el perfil todavía no tiene foto.
 function initials(name: string) {
   return name
     .trim()
@@ -199,15 +203,18 @@ function initials(name: string) {
     .join('')
 }
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+// La hora se presenta en formato local; una fecha inválida no rompe el mensaje.
 function formatTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : timeFormatter.format(date)
 }
 
+// Las solicitudes muestran fecha y hora; las fechas inválidas mantienen una explicación visible.
 function formatDateTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -215,6 +222,7 @@ function formatDateTime(value: string) {
     : dateTimeFormatter.format(date)
 }
 
+// El borrador transforma la fecha de la API al valor que espera el control local.
 function toDateTimeLocal(value: string | null) {
   if (!value) return null
   const date = new Date(value)
@@ -223,6 +231,7 @@ function toDateTimeLocal(value: string | null) {
   return localDate.toISOString().slice(0, 16)
 }
 
+// Completamos los campos opcionales del borrador sin convertir una sugerencia en una tarea creada.
 function normalizeTaskDraft(
   value: Partial<KucoTaskDraft> | null | undefined,
 ): KucoTaskDraft {
@@ -254,10 +263,12 @@ const taskPriorityLabels: Record<KucoTaskDraft['priority'], string> = {
   high: 'Prioridad alta',
 }
 
+// Cerrar una vista no debe presentarse como si hubiera fallado la conversación.
 function isAbortError(error: unknown) {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
+// La identidad del asistente se mantiene igual en todos sus mensajes.
 function AssistantAvatar() {
   return (
     <span className="kuco-avatar kuco-avatar--assistant" aria-hidden="true">
@@ -266,6 +277,7 @@ function AssistantAvatar() {
   )
 }
 
+// La foto del alumno tiene una alternativa con iniciales cuando todavía no existe.
 function UserAvatar({ user }: { user: KucoProps['currentUser'] }) {
   if (user.avatarUrl) {
     return (
@@ -288,6 +300,7 @@ function UserAvatar({ user }: { user: KucoProps['currentUser'] }) {
   )
 }
 
+// Cada solicitud reúne estado, descripción y respuestas para seguir su gestión.
 function SupportRequestCard({ request }: { request: KucoSupportRequest }) {
   return (
     <article className="kuco-support-card">
@@ -378,6 +391,7 @@ function SupportRequestCard({ request }: { request: KucoSupportRequest }) {
   )
 }
 
+// La tarjeta distingue un borrador revisable de uno confirmado, descartado o vencido.
 function TaskDraftCard({
   draft,
   status,
@@ -464,6 +478,7 @@ function TaskDraftCard({
   )
 }
 
+// Conversación, borradores y solicitudes se coordinan sin enviar una gestión hasta la confirmación del usuario.
 export function Kuco({
   currentUser,
   initialPanel = 'conversation',
@@ -516,6 +531,7 @@ export function Kuco({
   const requestsLoadedRef = useRef(false)
   const requestsRequestRef = useRef(0)
 
+  // La lista de borradores se puede recuperar sin reconstruirla a partir del texto de los mensajes.
   const loadTaskDrafts = useCallback(async (signal?: AbortSignal) => {
     setDraftsError('')
     try {
@@ -532,7 +548,9 @@ export function Kuco({
     }
   }, [])
 
+  // La navegación del navegador conserva el panel correcto al volver atrás o abrir un enlace guardado.
   useEffect(() => {
+    // Los enlaces directos conservan la pestaña de conversación o solicitudes que se pidió abrir.
     const syncPanelWithHash = () =>
       setActivePanel(
         canonicalizeAssistantHash(window.location.hash) === '#kuco-requests'
@@ -547,6 +565,7 @@ export function Kuco({
     }
   }, [])
 
+  // El reintento del historial conserva un aviso propio, independiente del envío de mensajes.
   const loadHistory = useCallback(async (signal?: AbortSignal) => {
     setHistoryLoading(true)
     setHistoryError('')
@@ -568,6 +587,7 @@ export function Kuco({
     }
   }, [])
 
+  // La primera carga cancela su lectura si el usuario abandona la conversación.
   useEffect(() => {
     const controller = new AbortController()
     getKucoMessages(controller.signal)
@@ -591,6 +611,7 @@ export function Kuco({
     return () => controller.abort()
   }, [])
 
+  // Los borradores se recuperan por separado para que sigan disponibles aunque el historial falle.
   useEffect(() => {
     const controller = new AbortController()
     const initialLoad = window.setTimeout(
@@ -603,6 +624,7 @@ export function Kuco({
     }
   }, [loadTaskDrafts])
 
+  // Cada lectura de solicitudes tiene una versión; una respuesta vieja no reemplaza una más reciente.
   const loadSupportRequests = useCallback(
     async (options: { signal?: AbortSignal; silent?: boolean } = {}) => {
       const { signal, silent = false } = options
@@ -644,6 +666,7 @@ export function Kuco({
     [],
   )
 
+  // Sólo sondeamos las solicitudes mientras su pestaña está abierta.
   useEffect(() => {
     if (activePanel !== 'requests') return
 
@@ -652,6 +675,7 @@ export function Kuco({
       () => void loadSupportRequests({ signal: controller.signal }),
       0,
     )
+    // El seguimiento de solicitudes sólo consulta mientras la página está visible.
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') {
         void loadSupportRequests({ silent: true })
@@ -670,6 +694,7 @@ export function Kuco({
     }
   }, [activePanel, loadSupportRequests])
 
+  // El desplazamiento lleva al mensaje reciente al abrir la conversación o terminar de cargarla.
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport || historyLoading || activePanel !== 'conversation') return
@@ -679,6 +704,7 @@ export function Kuco({
     })
   }, [activePanel, historyLoading, messages, sending, taskDrafts])
 
+  // El texto se limita y se muestra como envío pendiente hasta recibir la respuesta del asistente.
   const sendPrompt = async (rawContent: string) => {
     const content = rawContent.trim()
     if (!content || sending || content.length > 2_000) return
@@ -727,11 +753,13 @@ export function Kuco({
     }
   }
 
+  // El formulario y el teclado utilizan el mismo envío del mensaje.
   const submitMessage = (event?: FormEvent) => {
     event?.preventDefault()
     void sendPrompt(draft)
   }
 
+  // La pestaña elegida actualiza también el enlace para poder volver a ella.
   const selectPanel = (panel: KucoPanel) => {
     const nextHash = panel === 'requests' ? '#kuco-requests' : '#kuco'
     if (window.location.hash !== nextHash) {
@@ -740,6 +768,7 @@ export function Kuco({
     setActivePanel(panel)
   }
 
+  // Enter envía y Shift+Enter conserva el salto de línea, respetando la composición del teclado.
   const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key === 'Enter' &&
@@ -751,6 +780,7 @@ export function Kuco({
     }
   }
 
+  // Un mensaje fallido se retira antes de reenviarlo para no dejar dos copias visibles.
   const retryMessage = (message: VisibleMessage) => {
     setMessages((current) =>
       current.filter((currentMessage) => currentMessage.id !== message.id),
@@ -758,12 +788,14 @@ export function Kuco({
     void sendPrompt(message.content)
   }
 
+  // Descartar un fallo sólo limpia esa tarjeta de la conversación local.
   const dismissFailedMessage = (messageId: string) => {
     setMessages((current) =>
       current.filter((message) => message.id !== messageId),
     )
   }
 
+  // El formulario se abre únicamente cuando el mensaje trae una acción de solicitud válida.
   const openRequestForm = (message: VisibleMessage) => {
     if (message.action?.type !== 'manage_request' || message.request) return
     setRequestError('')
@@ -773,6 +805,7 @@ export function Kuco({
     })
   }
 
+  // Los cambios del usuario se mantienen en el borrador editable antes de enviarlo.
   const updateRequestDraft = <Field extends keyof KucoRequestDraft>(
     field: Field,
     value: KucoRequestDraft[Field],
@@ -784,6 +817,7 @@ export function Kuco({
     )
   }
 
+  // Abrimos una copia editable del pendiente sugerido y conservamos su referencia de confirmación.
   const openTaskForm = ({
     draftId,
     sourceMessageId,
@@ -800,6 +834,7 @@ export function Kuco({
     })
   }
 
+  // Descartar requiere confirmación y espera a que el servidor invalide el borrador.
   const discardTaskDraft = async (draftItem: KucoDraft) => {
     if (discardingDraftId) return
     const confirmed = window.confirm(
@@ -851,6 +886,7 @@ export function Kuco({
     }
   }
 
+  // La edición del formulario no modifica el borrador original que llegó en el mensaje.
   const updateTaskDraft = <Field extends keyof KucoTaskDraft>(
     field: Field,
     value: KucoTaskDraft[Field],
@@ -862,6 +898,7 @@ export function Kuco({
     )
   }
 
+  // La creación del pendiente envía los datos revisados junto con el borrador que los originó.
   const submitTask = async (event: FormEvent) => {
     event.preventDefault()
     if (!taskForm || taskSubmitting) return
@@ -938,6 +975,7 @@ export function Kuco({
     }
   }
 
+  // Confirmar convierte el formulario revisado en una solicitud y bloquea un doble envío.
   const submitSupportRequest = async (event: FormEvent) => {
     event.preventDefault()
     if (!requestForm || requestSubmitting) return
@@ -977,6 +1015,7 @@ export function Kuco({
     }
   }
 
+  // Borrar el historial exige una decisión explícita y actualiza los borradores que dependían de él.
   const clearHistory = async () => {
     const confirmed = window.confirm(
       '¿Quieres borrar toda tu conversación con KUCO? Esta acción no se puede deshacer.',
@@ -1005,6 +1044,7 @@ export function Kuco({
   const firstName =
     currentUser.displayName.trim().split(/\s+/)[0] || currentUser.displayName
   const hasMessages = messages.length > 0
+  // Las solicitudes con novedades recientes se presentan primero.
   const byRecentUpdate = (
     left: KucoSupportRequest,
     right: KucoSupportRequest,
@@ -1093,6 +1133,7 @@ export function Kuco({
         ? 'Las respuestas de IA se procesan con Ollama en este equipo; los borradores siguen guardándose en Konea.'
         : 'KUCO usa reglas de Konea en este servidor. Tú siempre revisas y confirmas antes de crear o enviar algo.'
 
+  // El botón depende del estado persistido del borrador, no de lo que diga el texto del asistente.
   const renderTaskMessageAction = (message: VisibleMessage) => {
     const resolved = messageTaskDrafts.get(message.id)
     if (!resolved) return null
@@ -1212,6 +1253,7 @@ export function Kuco({
 
           <AvaCalendarSync />
 
+          {/* Los accesos rápidos permiten iniciar acciones desde preguntas concretas. */}
           <div className="kuco-actions" aria-labelledby="kuco-actions-title">
             <span id="kuco-actions-title">Acciones rápidas</span>
             {quickActions.map((action) => (
@@ -1252,6 +1294,7 @@ export function Kuco({
               </small>
             </span>
           </div>
+          {/* Conversación y solicitudes conservan la pestaña activa reconocible. */}
           <div
             className="kuco-view-tabs"
             role="tablist"
@@ -1322,6 +1365,7 @@ export function Kuco({
 
         {activePanel === 'conversation' && (
           <>
+            {/* El historial desplaza sus mensajes sin mover el compositor. */}
             <div
               id="kuco-conversation-panel"
               role="tabpanel"
@@ -1527,6 +1571,7 @@ export function Kuco({
               )}
             </div>
 
+            {/* Texto y envío permanecen juntos al pie de la conversación. */}
             <form className="kuco-composer" onSubmit={submitMessage}>
               <label className="kuco-sr-only" htmlFor="kuco-message-input">
                 Escribe un mensaje para KUCO

@@ -1,3 +1,4 @@
+// El paquete conserva solo las capacidades de Electron necesarias para esta interfaz local.
 const FUSE_POLICY = Object.freeze({
   RunAsNode: false,
   EnableCookieEncryption: true,

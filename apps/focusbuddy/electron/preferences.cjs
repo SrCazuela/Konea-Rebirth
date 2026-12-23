@@ -7,6 +7,7 @@ const COMPANION_SCALES = new Set(['small', 'medium', 'large'])
 const COMPANION_CHARACTERS = new Set(['kuco', 'chibi'])
 const COMPANION_CHARACTER_VERSION = 1
 
+// Los valores iniciales eligen el chibi y dejan el movimiento sujeto a la preferencia del sistema.
 const DEFAULT_PREFERENCES = Object.freeze({
   companionEnabled: true,
   companionAlwaysOnTop: true,
@@ -22,10 +23,12 @@ const DEFAULT_PREFERENCES = Object.freeze({
   companionPosition: null,
 })
 
+// Las posiciones se guardan como enteros y se descartan los números que no se pueden usar.
 function finiteInteger(value) {
   return Number.isFinite(value) ? Math.round(value) : null
 }
 
+// Una posición necesita ambas coordenadas; un valor incompleto deja actuar al destino por defecto.
 function normalizePosition(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const x = finiteInteger(value.x)
@@ -33,11 +36,12 @@ function normalizePosition(value) {
   return x === null || y === null ? null : { x, y }
 }
 
+// Solo recuperamos opciones conocidas y conservamos las elecciones de accesibilidad al migrar.
 function normalizePreferences(value) {
   const candidate =
     value && typeof value === 'object' && !Array.isArray(value) ? value : {}
-  // Keep an existing accessibility choice when migrating legacy files. Once
-  // a mode exists, it is authoritative over the compatibility boolean.
+  // La migración conserva la elección de accesibilidad que ya existía.
+  // Un modo explícito tiene prioridad sobre el booleano de compatibilidad.
   const motionPreference = resolveMotionPreference(candidate)
 
   return {
@@ -49,8 +53,8 @@ function normalizePreferences(value) {
       typeof candidate.companionAlwaysOnTop === 'boolean'
         ? candidate.companionAlwaysOnTop
         : DEFAULT_PREFERENCES.companionAlwaysOnTop,
-    // Legacy files stored Kuco even when the user had never selected it.
-    // Migrate once; versioned files preserve every subsequent explicit choice.
+    // Los archivos antiguos guardaban Kuco aunque nadie lo hubiera elegido.
+    // La migración ocurre una vez y después respeta cada selección explícita.
     companionCharacter:
       candidate.companionCharacterVersion === COMPANION_CHARACTER_VERSION &&
       COMPANION_CHARACTERS.has(candidate.companionCharacter)
@@ -82,12 +86,14 @@ function normalizePreferences(value) {
   }
 }
 
+// Un cambio parcial no debe borrar el resto de ajustes ni permitir modificar la versión de migración.
 function mergePreferences(current, patch) {
   const safeCurrent = normalizePreferences(current)
   const safePatch =
     patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
   const allowedPatch = {}
 
+  // El parche solo puede modificar ajustes conocidos; los metadatos de migración los controla la aplicación.
   for (const key of Object.keys(DEFAULT_PREFERENCES)) {
     if (key !== 'companionCharacterVersion' && Object.hasOwn(safePatch, key))
       allowedPatch[key] = safePatch[key]
@@ -98,8 +104,8 @@ function mergePreferences(current, patch) {
       motionPreference: allowedPatch.motionPreference,
     }) !== allowedPatch.motionPreference
   ) {
-    // Older clients still send only reducedMotion. Treat that as a deliberate
-    // change without allowing unrelated or malformed updates to reset a mode.
+    // Los clientes antiguos solo envían reducedMotion. Aceptamos ese cambio,
+    // sin permitir que un parche ajeno o inválido reinicie el modo actual.
     allowedPatch.motionPreference =
       typeof allowedPatch.reducedMotion === 'boolean'
         ? allowedPatch.reducedMotion

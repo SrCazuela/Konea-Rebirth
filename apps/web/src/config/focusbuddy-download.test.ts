@@ -1,3 +1,5 @@
+// Las pruebas de focusbuddy-download comprueban el contrato del cliente sin necesitar cuentas ni servicios reales.
+
 import { describe, expect, it } from 'vitest'
 import {
   getFocusBuddyDesktopChannel,
@@ -6,7 +8,9 @@ import {
   normalizeFocusBuddyDownloadUrl,
 } from './focusbuddy-download'
 
+// La descarga se limita al instalador oficial esperado.
 describe('normalizeFocusBuddyDownloadUrl', () => {
+  // El enlace HTTPS válido se conserva normalizado.
   it('accepts and normalizes an HTTPS release asset', () => {
     expect(
       normalizeFocusBuddyDownloadUrl(
@@ -17,6 +21,7 @@ describe('normalizeFocusBuddyDownloadUrl', () => {
     )
   })
 
+  // Una versión oficial concreta mantiene su archivo de descarga.
   it('accepts a versioned official release without changing the asset', () => {
     const url =
       'https://github.com/SrCazuela/Konea-Rebirth/releases/download/focusbuddy-v0.1.1/Konea-FocusBuddy-Windows-x64.exe'
@@ -47,6 +52,7 @@ describe('normalizeFocusBuddyDownloadUrl', () => {
   })
 })
 
+// Los canales local y oficial se distinguen por el dominio del portal.
 describe('FocusBuddy desktop channels', () => {
   it.each([
     'localhost',
@@ -79,6 +85,7 @@ describe('FocusBuddy desktop channels', () => {
     },
   )
 
+  // El protocolo de apertura no debe transportar datos de la cuenta ni de la API.
   it('never includes an account, token, API endpoint or arbitrary input in the launch URL', () => {
     const untrustedHost = 'localhost?token=private&api=http://localhost:3000'
     expect(getFocusBuddyLaunchUrl(untrustedHost)).toBe(
@@ -87,11 +94,14 @@ describe('FocusBuddy desktop channels', () => {
   })
 })
 
+// La detección del escritorio depende del puente disponible en la ventana.
 describe('isFocusBuddyDesktopRuntime', () => {
+  // El cliente instalado se reconoce por su puente de capacidades.
   it('recognizes the bridge exposed by the installed Electron client', () => {
     expect(isFocusBuddyDesktopRuntime({ platform: 'win32' })).toBe(true)
   })
 
+  // Un navegador normal debe seguir mostrando la opción de descarga.
   it('keeps the download call to action visible in a regular browser', () => {
     expect(isFocusBuddyDesktopRuntime(undefined)).toBe(false)
     expect(isFocusBuddyDesktopRuntime(null)).toBe(false)

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { test } = require('node:test')
 const { createAnimator } = require('./avatar-animation.js')
 
+// Avanzamos el reloj a mano para comprobar tiempos y cancelaciones sin esperas reales.
 function fakeClock() {
   let now = 0
   let sequence = 0
@@ -36,6 +37,7 @@ function fakeClock() {
   }
 }
 
+// Preparamos los dobles de prueba y su estado inicial para observar cada cambio de forma aislada.
 function fixture(overrides = {}) {
   const clock = fakeClock()
   const rendered = []
@@ -71,6 +73,7 @@ function fixture(overrides = {}) {
   return { clock, rendered, animator }
 }
 
+// El parpadeo dura poco y vuelve a abrir los ojos entre cierres.
 test('blink uses short eyelid frames and restores open eyes between blinks', () => {
   const { animator, clock, rendered } = fixture()
   clock.advance(999)
@@ -90,6 +93,7 @@ test('blink uses short eyelid frames and restores open eyes between blinks', () 
   )
 })
 
+// Recibir el mismo estado varias veces no debe aplazar indefinidamente el siguiente parpadeo.
 test('frequent unchanged status snapshots do not postpone the next blink', () => {
   const { animator, clock } = fixture()
   for (let elapsed = 0; elapsed < 1_000; elapsed += 100) {
@@ -108,6 +112,7 @@ test('frequent unchanged status snapshots do not postpone the next blink', () =>
   assert.equal(animator.getSnapshot().frame, 'closed')
 })
 
+// La duración de cada pose se respeta sin depender del módulo del reloj global.
 test('movement frames use their own durations instead of wall-clock modulo', () => {
   const { animator, clock } = fixture({ initialState: 'typing' })
   clock.advance(119)
@@ -120,6 +125,7 @@ test('movement frames use their own durations instead of wall-clock modulo', () 
   assert.equal(animator.getSnapshot().frame, 'typing-one')
 })
 
+// Cambiar de escena cancela los párpados anteriores y empieza con la nueva pose.
 test('state changes during a blink cancel its old timers and show a fresh pose', () => {
   const { animator, clock } = fixture()
   clock.advance(1_045)
@@ -133,6 +139,7 @@ test('state changes during a blink cancel its old timers and show a fresh pose',
   assert.equal(animator.getSnapshot().frame, 'typing-one')
 })
 
+// Un avatar oculto, desactivado o con movimiento reducido no conserva esperas innecesarias.
 test('hidden, disabled, and reduced-motion avatars reset open and release timers', () => {
   for (const [name, value] of [
     ['visible', false],
@@ -154,6 +161,7 @@ test('hidden, disabled, and reduced-motion avatars reset open and release timers
   }
 })
 
+// Un parpadeo doble necesita un intervalo con ojos abiertos y debe terminar abierto.
 test('double blink includes an open gap and finishes open before the next idle wait', () => {
   const { animator, clock } = fixture({
     animations: {
@@ -183,6 +191,7 @@ test('double blink includes an open gap and finishes open before the next idle w
   assert.equal(animator.getSnapshot().frame, 0)
 })
 
+// Parpadear no debe saltarse la pose de movimiento que estaba mostrando el personaje.
 test('blinking overlays movement without skipping to a different pose', () => {
   const { animator, clock } = fixture({
     animations: {
@@ -210,6 +219,7 @@ test('blinking overlays movement without skipping to a different pose', () => {
   assert.equal(animator.getSnapshot().frame, 'one')
 })
 
+// Cerrar el animador retira todo el trabajo pendiente y evita nuevos frames.
 test('dispose removes all scheduled work and restores open eyes permanently', () => {
   const { animator, clock, rendered } = fixture()
   clock.advance(1_045)

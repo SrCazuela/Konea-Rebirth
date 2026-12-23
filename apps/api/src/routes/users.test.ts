@@ -1,3 +1,6 @@
+// Los agentes separados comprueban que el descubrimiento y la conexión respeten la privacidad
+// de cada persona.
+
 import { randomUUID } from 'node:crypto'
 import { inArray } from 'drizzle-orm'
 import request from 'supertest'
@@ -6,6 +9,7 @@ import { createApp } from '../app.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
 import { users } from '../db/schema.js'
 
+// Creamos identidades únicas para recorrer conexiones con cookies independientes.
 function account(label: string) {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -25,6 +29,7 @@ describe.sequential('private connections and portfolio API', () => {
   let firstUserId = ''
   let secondUserId = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const first = await firstAgent
       .post('/api/v1/auth/register')
@@ -38,6 +43,7 @@ describe.sequential('private connections and portfolio API', () => {
     secondUserId = second.body.user.id
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db
       .delete(users)
@@ -45,11 +51,14 @@ describe.sequential('private connections and portfolio API', () => {
     await closeDatabaseConnection()
   })
 
+  // Los endpoints de personas no deben abrir un buscador global que el producto no contempla.
   it('does not expose a global people directory', async () => {
     const response = await firstAgent.get('/api/v1/users')
     expect(response.status).toBe(404)
   })
 
+  // El perfil público debe mostrar el portafolio acotado y excluir las credenciales o datos
+  // privados.
   it('publishes a bounded academic portfolio without private account fields', async () => {
     const educationId = randomUUID()
     const projectId = randomUUID()
@@ -110,6 +119,7 @@ describe.sequential('private connections and portfolio API', () => {
     expect(response.body.user).not.toHaveProperty('email')
   })
 
+  // La primera intención queda privada; la conexión aparece al existir la intención recíproca.
   it('keeps a one-sided request private and connects only after reciprocity', async () => {
     const firstRequest = await firstAgent.post(
       `/api/v1/users/${secondUserId}/connection-request`,
@@ -150,6 +160,7 @@ describe.sequential('private connections and portfolio API', () => {
     })
   })
 
+  // Eliminar la conexión debe retirarla de la vista de ambas personas.
   it('removes a mutual connection for both people', async () => {
     const removed = await firstAgent.delete(
       `/api/v1/users/${secondUserId}/connection`,

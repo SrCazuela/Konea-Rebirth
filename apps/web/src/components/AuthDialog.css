@@ -1,3 +1,4 @@
+/* El fondo separa el acceso a la cuenta del resto de la página. */
 .dialog-backdrop {
   position: fixed;
   z-index: 50;
@@ -11,6 +12,7 @@
   animation: auth-backdrop-in 220ms ease-out;
 }
 
+/* La ventana de acceso combina presentación y formulario. */
 .auth-dialog {
   position: relative;
   display: grid;
@@ -36,6 +38,7 @@
   outline-offset: 3px;
 }
 
+/* El cierre permanece localizable sin desplazar el contenido. */
 .auth-dialog .dialog-close {
   position: absolute;
   z-index: 2;
@@ -65,6 +68,7 @@
   opacity: 0.5;
 }
 
+/* La columna de bienvenida conserva la identidad visual de Konea. */
 .auth-story {
   position: relative;
   isolation: isolate;
@@ -305,6 +309,7 @@
   min-width: 0;
   padding: 40px 48px 32px;
 }
+/* La marca encabeza el formulario sin ocupar una acción adicional. */
 .dialog-brand {
   display: flex;
   align-items: center;
@@ -316,6 +321,7 @@
   height: auto;
 }
 
+/* Ingreso y registro comparten pestañas con selección visible. */
 .auth-mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -343,6 +349,7 @@
     box-shadow 160ms;
 }
 
+/* La opción elegida se diferencia de las alternativas disponibles. */
 .auth-mode-tabs button.is-active {
   color: #5d34bd;
   background: white;
@@ -351,6 +358,7 @@
 .auth-mode-tabs button:disabled {
   cursor: wait;
 }
+/* La cabecera da contexto al modo de acceso seleccionado. */
 .dialog-heading {
   margin-top: 30px;
 }
@@ -381,6 +389,7 @@
   line-height: 1.65;
 }
 
+/* Los avisos del formulario permanecen cerca de los campos. */
 .auth-dialog .form-alert {
   margin-top: 20px;
   padding: 12px 14px;
@@ -392,6 +401,7 @@
   line-height: 1.5;
 }
 
+/* El formulario mantiene una separación regular entre controles. */
 .auth-form {
   margin-top: 25px;
 }
@@ -403,11 +413,13 @@
   padding: 0;
   border: 0;
 }
+/* Los campos relacionados comparten fila cuando el espacio lo permite. */
 .auth-form .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 13px;
 }
+/* Etiqueta, entrada y ayuda se leen como una sola unidad. */
 .auth-field {
   display: grid;
   gap: 8px;
@@ -459,6 +471,7 @@
 .auth-field > .auth-field__hint {
   color: #786980;
 }
+/* La contraseña reserva espacio para mostrar u ocultar su valor. */
 .auth-password-control {
   position: relative;
 }
@@ -466,6 +479,7 @@
   padding-right: 48px;
 }
 
+/* El control del ojo mantiene foco y área de pulsación propios. */
 .auth-password-toggle {
   position: absolute;
   inset: 6px 6px 6px auto;
@@ -489,6 +503,7 @@
   height: 20px;
 }
 
+/* El envío principal se distingue también durante la espera. */
 .auth-submit {
   display: flex;
   align-items: center;
@@ -540,6 +555,7 @@
   animation: auth-spin 650ms linear infinite;
 }
 
+/* La información de privacidad cierra el formulario con menor énfasis. */
 .dialog-footnote {
   display: flex;
   align-items: flex-start;
@@ -561,23 +577,27 @@
   color: #9d85bd;
 }
 
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes auth-backdrop-in {
   from {
     opacity: 0;
   }
 }
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes auth-dialog-in {
   from {
     opacity: 0;
     transform: translateY(18px) scale(0.98);
   }
 }
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes auth-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 850px) {
   .auth-dialog {
     grid-template-columns: 0.82fr 1.18fr;
@@ -613,6 +633,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 680px) {
   .dialog-backdrop {
     padding: 18px;
@@ -642,6 +663,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 390px) {
   .dialog-backdrop {
     padding: 10px;
@@ -658,6 +680,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .dialog-backdrop,
   .auth-dialog,

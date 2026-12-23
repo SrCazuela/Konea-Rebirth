@@ -1,3 +1,6 @@
+// Este es el modelo relacional del proyecto. Las restricciones también protegen los datos
+// cuando llegan peticiones simultáneas.
+
 import {
   boolean,
   check,
@@ -17,6 +20,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
+// Los roles separan uso común, docencia y revisión administrativa.
 export const userRole = pgEnum('user_role', [
   'student',
   'professor',
@@ -24,37 +28,44 @@ export const userRole = pgEnum('user_role', [
   'admin',
 ])
 
+// El estado de la cuenta permite retirar el acceso sin depender de su contraseña.
 export const userStatus = pgEnum('user_status', [
   'active',
   'suspended',
   'deleted',
 ])
 
+// La audiencia de una publicación se guarda aparte de su estado de moderación.
 export const postVisibility = pgEnum('post_visibility', [
   'campus',
   'connections',
   'public',
 ])
 
+// La cola distingue contenido pendiente, aprobado y rechazado.
 export const moderationStatus = pgEnum('moderation_status', [
   'pending',
   'approved',
   'rejected',
 ])
 
+// El tipo de publicación diferencia comunidad de avisos institucionales.
 export const postContentType = pgEnum('post_content_type', [
   'announcement',
   'community',
 ])
 
+// El tipo de chat determina si se trata de una pareja o de un grupo.
 export const chatType = pgEnum('chat_type', ['direct', 'group'])
 
+// Los roles del grupo pertenecen a la participación, no al rol global de la cuenta.
 export const chatMemberRole = pgEnum('chat_member_role', [
   'member',
   'admin',
   'owner',
 ])
 
+// Cada tipo de mensaje permite interpretar su contenido y sus adjuntos.
 export const messageType = pgEnum('message_type', [
   'text',
   'image',
@@ -63,20 +74,25 @@ export const messageType = pgEnum('message_type', [
   'system',
 ])
 
+// Las prioridades usan los mismos valores en tareas personales y colaborativas.
 export const taskPriority = pgEnum('task_priority', ['low', 'medium', 'high'])
 
+// Los estados separan lo pendiente, lo que se está trabajando y lo completado.
 export const taskStatus = pgEnum('task_status', [
   'pending',
   'in_progress',
   'completed',
 ])
 
+// El origen indica qué materias proceden de edición manual, calendario o extensión.
 export const academicCourseSource = pgEnum('academic_course_source', [
   'manual',
   'ava',
   'ava_extension',
 ])
 
+// La captura avanza por preparación, confirmación o descarte sin confundirse con sus datos
+// importados.
 export const avaDomImportStatus = pgEnum('ava_dom_import_status', [
   'draft',
   'confirmed',
@@ -115,6 +131,7 @@ export type AvaDomImportResult = {
   existingTasks: number
 }
 
+// Los métodos de concentración comparten sesiones, pero mantienen sus reglas de duración.
 export const studyMethod = pgEnum('study_method', [
   'pomodoro',
   'pomodoro_extended',
@@ -123,6 +140,7 @@ export const studyMethod = pgEnum('study_method', [
   'custom',
 ])
 
+// El cronómetro distingue una sesión activa, pausada, completada o cancelada.
 export const studySessionStatus = pgEnum('study_session_status', [
   'active',
   'paused',
@@ -130,6 +148,7 @@ export const studySessionStatus = pgEnum('study_session_status', [
   'cancelled',
 ])
 
+// Los eventos registran las acciones que cambian o mantienen viva una sesión.
 export const studySessionEventType = pgEnum('study_session_event_type', [
   'start',
   'pause',
@@ -138,6 +157,7 @@ export const studySessionEventType = pgEnum('study_session_event_type', [
   'cancel',
 ])
 
+// El tipo del aviso permite que el cliente reconozca qué clase de actividad ocurrió.
 export const notificationType = pgEnum('notification_type', [
   'connection',
   'like',
@@ -149,6 +169,7 @@ export const notificationType = pgEnum('notification_type', [
   'support_request',
 ])
 
+// La categoría ayuda a encaminar la solicitud sin sustituir su descripción.
 export const supportRequestCategory = pgEnum('support_request_category', [
   'section_change',
   'missing_course',
@@ -161,12 +182,14 @@ export const supportRequestCategory = pgEnum('support_request_category', [
   'other',
 ])
 
+// La urgencia se conserva como un valor controlado para la bandeja de revisión.
 export const supportRequestUrgency = pgEnum('support_request_urgency', [
   'low',
   'medium',
   'high',
 ])
 
+// La solicitud mantiene un estado de seguimiento distinto de su borrador original.
 export const supportRequestStatus = pgEnum('support_request_status', [
   'pending',
   'reviewing',
@@ -174,17 +197,20 @@ export const supportRequestStatus = pgEnum('support_request_status', [
   'rejected',
 ])
 
+// La línea de tiempo distingue la creación, las respuestas y los cambios de estado.
 export const supportRequestEventType = pgEnum('support_request_event_type', [
   'created',
   'status_changed',
   'response',
 ])
 
+// El tipo del borrador separa pendientes personales de solicitudes institucionales.
 export const kucoDraftKind = pgEnum('kuco_draft_kind', [
   'task',
   'support_request',
 ])
 
+// Preparar, revisar, confirmar y descartar son pasos distintos del borrador.
 export const kucoDraftStatus = pgEnum('kuco_draft_status', [
   'collecting_information',
   'ready_for_review',
@@ -265,11 +291,13 @@ export type AssistantMessageAction =
       task?: { id: string } | null
     }
 
+// El rol permite separar hechos escritos por el usuario y respuestas del asistente.
 export const assistantMessageRole = pgEnum('assistant_message_role', [
   'user',
   'assistant',
 ])
 
+// Un reporte identifica qué clase de recurso se está revisando.
 export const reportResourceType = pgEnum('report_resource_type', [
   'post',
   'comment',
@@ -278,6 +306,7 @@ export const reportResourceType = pgEnum('report_resource_type', [
   'user',
 ])
 
+// El estado del reporte distingue seguimiento, resolución y descarte.
 export const reportStatus = pgEnum('report_status', [
   'pending',
   'reviewing',
@@ -285,6 +314,8 @@ export const reportStatus = pgEnum('report_status', [
   'dismissed',
 ])
 
+// La cuenta conserva credenciales, rol y estado; los datos públicos viven en el perfil
+// relacionado.
 export const users = pgTable(
   'users',
   {
@@ -303,6 +334,8 @@ export const users = pgTable(
   (table) => [uniqueIndex('users_email_unique').on(table.email)],
 )
 
+// Las sesiones guardan el hash del token y su vencimiento para permitir revocación desde el
+// servidor.
 export const userSessions = pgTable(
   'user_sessions',
   {
@@ -326,6 +359,7 @@ export const userSessions = pgTable(
   ],
 )
 
+// El perfil reúne identidad pública, catálogo académico y entradas acotadas del portafolio.
 export const profiles = pgTable(
   'profiles',
   {
@@ -363,6 +397,8 @@ export const profiles = pgTable(
   (table) => [uniqueIndex('profiles_username_unique').on(table.username)],
 )
 
+// Cada carga tiene un propietario y metadatos que sirven para autorizar su lectura y calcular
+// la cuota.
 export const uploadedFiles = pgTable(
   'uploaded_files',
   {
@@ -387,6 +423,8 @@ export const uploadedFiles = pgTable(
   ],
 )
 
+// La publicación conserva autor, visibilidad y revisión por separado para que aprobarla no
+// cambie su audiencia.
 export const posts = pgTable(
   'posts',
   {
@@ -420,6 +458,7 @@ export const posts = pgTable(
   ],
 )
 
+// Los comentarios pertenecen a una publicación y pueden apuntar a un comentario padre del hilo.
 export const comments = pgTable(
   'comments',
   {
@@ -448,6 +487,7 @@ export const comments = pgTable(
   ],
 )
 
+// La pareja de usuario y publicación no debe tener dos reacciones iguales.
 export const postLikes = pgTable(
   'post_likes',
   {
@@ -464,6 +504,7 @@ export const postLikes = pgTable(
   (table) => [primaryKey({ columns: [table.postId, table.userId] })],
 )
 
+// Las intenciones privadas vencen y se distinguen de una conexión ya confirmada.
 export const connectionIntents = pgTable(
   'connection_intents',
   {
@@ -489,6 +530,7 @@ export const connectionIntents = pgTable(
   ],
 )
 
+// Guardamos la pareja en un orden único y evitamos relaciones de una cuenta consigo misma.
 export const connections = pgTable(
   'connections',
   {
@@ -512,6 +554,7 @@ export const connections = pgTable(
   ],
 )
 
+// Cada conversación conserva su tipo; una pareja directa se identifica con una clave única.
 export const chats = pgTable(
   'chats',
   {
@@ -536,6 +579,7 @@ export const chats = pgTable(
   ],
 )
 
+// La pertenencia guarda rol, archivo e inicio de historial para aplicar los permisos del grupo.
 export const chatParticipants = pgTable(
   'chat_participants',
   {
@@ -557,6 +601,8 @@ export const chatParticipants = pgTable(
   ],
 )
 
+// El mensaje conserva autor, tipo y contenido dentro de su chat, además de sus marcas de
+// edición.
 export const messages = pgTable(
   'messages',
   {
@@ -586,6 +632,7 @@ export const messages = pgTable(
   ],
 )
 
+// Los recibos de entrega y lectura se registran por mensaje y destinatario.
 export const messageReceipts = pgTable(
   'message_receipts',
   {
@@ -604,6 +651,7 @@ export const messageReceipts = pgTable(
   ],
 )
 
+// La marca de lectura por participante permite calcular los mensajes no leídos del chat.
 export const chatReads = pgTable(
   'chat_reads',
   {
@@ -620,6 +668,8 @@ export const chatReads = pgTable(
   (table) => [primaryKey({ columns: [table.chatId, table.userId] })],
 )
 
+// Las tareas colaborativas se vinculan al chat y a sus responsables, con prioridad y estado
+// controlados.
 export const tasks = pgTable(
   'tasks',
   {
@@ -654,6 +704,7 @@ export const tasks = pgTable(
   ],
 )
 
+// El evento importado conserva su referencia externa para reconocerlo al volver a sincronizar.
 export const academicCalendarEvents = pgTable(
   'academic_calendar_events',
   {
@@ -693,6 +744,8 @@ export const academicCalendarEvents = pgTable(
   ],
 )
 
+// El estado del calendario se guarda por cuenta sin necesitar conservar la URL privada del
+// feed.
 export const academicCalendarSyncs = pgTable('academic_calendar_syncs', {
   userId: uuid('user_id')
     .primaryKey()
@@ -706,6 +759,7 @@ export const academicCalendarSyncs = pgTable('academic_calendar_syncs', {
     .notNull(),
 })
 
+// Cada materia pertenece a un usuario y conserva su origen y si sigue activa.
 export const academicCourses = pgTable(
   'academic_courses',
   {
@@ -736,6 +790,8 @@ export const academicCourses = pgTable(
   ],
 )
 
+// El pendiente personal puede relacionarse con una materia y una fuente importada sin perder su
+// estado de trabajo.
 export const academicTasks = pgTable(
   'academic_tasks',
   {
@@ -775,6 +831,8 @@ export const academicTasks = pgTable(
   ],
 )
 
+// La captura tiene propietario, huella y estado de confirmación; su contenido puede retirarse
+// al vencer o descartarse.
 export const avaDomImports = pgTable(
   'ava_dom_imports',
   {
@@ -808,6 +866,8 @@ export const avaDomImports = pgTable(
   ],
 )
 
+// Los índices separan idempotencia y sesión actual; sus restricciones mantienen coherentes
+// estado, tiempos y método.
 export const studySessions = pgTable(
   'study_sessions',
   {
@@ -882,6 +942,8 @@ export const studySessions = pgTable(
   ],
 )
 
+// El historial registra cada transición con su tiempo acumulado para explicar cómo se llegó al
+// resultado.
 export const studySessionEvents = pgTable(
   'study_session_events',
   {
@@ -914,6 +976,8 @@ export const studySessionEvents = pgTable(
   ],
 )
 
+// El código personal tiene vigencia y datos de consumo que permiten mantener una revocación
+// definitiva.
 export const qrCodes = pgTable(
   'qr_codes',
   {
@@ -937,6 +1001,7 @@ export const qrCodes = pgTable(
   ],
 )
 
+// La encuesta corresponde a un mensaje y define si puede elegirse una o varias opciones.
 export const polls = pgTable(
   'polls',
   {
@@ -956,6 +1021,7 @@ export const polls = pgTable(
   (table) => [uniqueIndex('polls_message_id_unique').on(table.messageId)],
 )
 
+// Las opciones conservan su orden y quedan ligadas a la encuesta a la que se puede votar.
 export const pollOptions = pgTable(
   'poll_options',
   {
@@ -971,6 +1037,8 @@ export const pollOptions = pgTable(
   ],
 )
 
+// Un voto relaciona persona, encuesta y opción con restricciones que impiden referencias
+// cruzadas.
 export const pollVotes = pgTable(
   'poll_votes',
   {
@@ -993,6 +1061,8 @@ export const pollVotes = pgTable(
   ],
 )
 
+// Los avisos conservan destinatario, lectura y referencias opcionales aunque el actor deje de
+// existir.
 export const notifications = pgTable(
   'notifications',
   {
@@ -1021,6 +1091,8 @@ export const notifications = pgTable(
   ],
 )
 
+// El historial de KUCO es privado por cuenta y puede adjuntar una acción revisable a la
+// respuesta.
 export const assistantMessages = pgTable(
   'assistant_messages',
   {
@@ -1043,6 +1115,8 @@ export const assistantMessages = pgTable(
   ],
 )
 
+// El borrador tiene propietario, estado y vencimiento; confirmarlo es una operación distinta de
+// redactarlo.
 export const kucoDrafts = pgTable(
   'kuco_drafts',
   {
@@ -1085,6 +1159,8 @@ export const kucoDrafts = pgTable(
   ],
 )
 
+// La solicitud enviada conserva el texto confirmado, su prioridad y el seguimiento del equipo
+// que responde.
 export const supportRequests = pgTable(
   'support_requests',
   {
@@ -1127,6 +1203,7 @@ export const supportRequests = pgTable(
   ],
 )
 
+// Cada cambio o respuesta queda en la línea de tiempo de la solicitud.
 export const supportRequestEvents = pgTable(
   'support_request_events',
   {
@@ -1165,6 +1242,8 @@ export const supportRequestEvents = pgTable(
   ],
 )
 
+// El reporte relaciona al informante con el recurso y su revisión, sin hacer público el
+// contenido reportado.
 export const reports = pgTable(
   'reports',
   {

@@ -1,3 +1,5 @@
+// La presentación del personaje acompaña el estado de estudio sin modificarlo.
+
 import { ChibiSprite } from './ChibiSprite'
 import { avatarLibrary } from './focus-avatar-runtime'
 
@@ -18,8 +20,8 @@ const MOOD_LABELS: Record<AvatarMood, string> = {
 }
 
 /**
- * The web and desktop clients share the artist's poses and blink timing.
- * This presentation never changes the authoritative study session.
+ * Web y escritorio comparten las poses y el ritmo del parpadeo.
+ * La presentación del personaje no modifica la sesión guardada por la API.
  */
 export function FocusAvatar({
   mood,

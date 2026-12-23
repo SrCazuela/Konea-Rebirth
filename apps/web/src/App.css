@@ -1,3 +1,4 @@
+/* La espera de sesión conserva una marca y un indicador reconocibles. */
 .session-loading {
   min-height: 100vh;
   display: grid;
@@ -43,12 +44,14 @@
   font-size: 0.73rem;
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes session-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .session-loading__spinner {
     animation: none;

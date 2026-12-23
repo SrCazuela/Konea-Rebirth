@@ -5,6 +5,7 @@ const {
   normalizeChannelApiUrl,
 } = require('../electron/api-url.cjs')
 
+// El inicio local ignora ajustes de publicación que puedan haber quedado en la misma terminal.
 function developmentLaunchOptions(
   argumentsFromCommandLine = [],
   environment = process.env,
@@ -36,6 +37,7 @@ function developmentLaunchOptions(
   }
 }
 
+// Abrimos Electron como aplicación y transmitimos su salida y su código de finalización.
 function runDevelopment() {
   const electronPath = require('electron')
   const applicationDirectory = path.resolve(__dirname, '..')
@@ -62,6 +64,7 @@ function runDevelopment() {
   })
 }
 
+// Importar las reglas para una prueba no debe abrir Electron por accidente.
 if (require.main === module) {
   try {
     runDevelopment()

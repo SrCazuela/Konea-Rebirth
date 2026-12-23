@@ -30,6 +30,7 @@ const DEFAULT_AVATAR_SCENES = Object.freeze({
   offline: 'idle',
 })
 
+// Sin una sesión utilizable el compañero vuelve a esperar, con un resumen vacío.
 const DEFAULT_SESSION_STATE = Object.freeze({
   status: 'idle',
   avatarScene: 'idle',
@@ -40,12 +41,14 @@ const DEFAULT_SESSION_STATE = Object.freeze({
   timerFinished: false,
 })
 
+// El compañero recibe textos breves, sin caracteres de control que estropeen la burbuja.
 function cleanText(value, maximumLength) {
   if (typeof value !== 'string') return null
   const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
   return cleaned ? cleaned.slice(0, maximumLength) : null
 }
 
+// Limitamos el resumen a estados, etiquetas y escenas conocidas antes de enviarlo por IPC.
 function normalizeSessionState(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return { ...DEFAULT_SESSION_STATE }
@@ -56,8 +59,8 @@ function normalizeSessionState(value) {
 
   return {
     status,
-    // Presentation identifiers only: paths and URLs must never cross the IPC
-    // boundary to choose a companion image.
+    // La presentación usa nombres conocidos; no aceptamos rutas o URLs
+    // por IPC para decidir qué imagen debe cargar el compañero.
     avatarScene: AVATAR_SCENES.has(value.avatarScene)
       ? value.avatarScene
       : DEFAULT_AVATAR_SCENES[status],

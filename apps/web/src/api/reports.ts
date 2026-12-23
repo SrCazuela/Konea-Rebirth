@@ -1,3 +1,5 @@
+// Los reportes tienen sus propias rutas y estados de seguimiento.
+
 import { apiRequest as reportsRequest } from './base'
 export type ReportResourceType =
   'post' | 'comment' | 'chat' | 'message' | 'user'
@@ -65,6 +67,7 @@ export type Report = ReportBase &
     | { resourceType: 'user'; resource: UserReportResource | null }
   )
 
+// El reporte identifica el recurso y la situación; no publica la denuncia en el feed.
 export async function createReport(input: {
   resourceType: ReportResourceType
   resourceId: string
@@ -81,6 +84,7 @@ export async function createReport(input: {
   return response.report
 }
 
+// La cola puede cargarse completa o limitarse a un estado de revisión.
 export async function getReports(status?: ReportStatus): Promise<Report[]> {
   if (!status) {
     const statuses: ReportStatus[] = [
@@ -98,6 +102,7 @@ export async function getReports(status?: ReportStatus): Promise<Report[]> {
   return response.reports
 }
 
+// El cambio de estado vuelve a pasar por los permisos de moderación del servidor.
 export async function updateReportStatus(
   reportId: string,
   status: ReportStatus,

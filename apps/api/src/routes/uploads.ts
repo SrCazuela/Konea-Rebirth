@@ -1,3 +1,6 @@
+// La carga verifica tamaño, firma y cuota; la descarga comprueba el acceso antes de leer el
+// disco o el bucket privado.
+
 import { randomUUID } from 'node:crypto'
 import { basename, extname } from 'node:path'
 import { Router, type NextFunction, type Request, type Response } from 'express'
@@ -27,6 +30,8 @@ export { UPLOAD_DIRECTORY } from '../services/upload-storage.js'
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 const MAX_USER_UPLOAD_BYTES = 100 * 1024 * 1024
 
+// Tomamos el usuario autenticado como clave del límite, evitando compartir su cupo con otras
+// cuentas de la misma IP.
 function authenticatedUserKey(request: Request) {
   const userId: unknown = request.res?.locals.currentUser?.id
   return typeof userId === 'string'
@@ -34,6 +39,7 @@ function authenticatedUserKey(request: Request) {
     : `ip:${ipKeyGenerator(request.ip ?? 'unknown')}`
 }
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const uploadIpLimiter = rateLimit({
   windowMs: 60 * 60 * 1_000,
   limit: 60,
@@ -47,6 +53,8 @@ const uploadIpLimiter = rateLimit({
   },
 })
 
+// El cupo se calcula por cuenta autenticada para limitar esta operación sin mezclar usuarios de
+// la misma conexión.
 const uploadUserLimiter = rateLimit({
   windowMs: 60 * 60 * 1_000,
   limit: 20,
@@ -72,10 +80,13 @@ const acceptedFiles = {
 type AcceptedMimeType = keyof typeof acceptedFiles
 type FileSignature = (typeof acceptedFiles)[AcceptedMimeType]['signature']
 
+// La lista de tipos permitidos se comparte con la recepción del archivo.
 function isAcceptedMimeType(value: string): value is AcceptedMimeType {
   return Object.hasOwn(acceptedFiles, value)
 }
 
+// Contrastamos la cabecera binaria con el tipo anunciado para no aceptar un archivo solo por su
+// extensión.
 function hasExpectedSignature(buffer: Buffer, signature: FileSignature) {
   switch (signature) {
     case 'gif':
@@ -98,6 +109,8 @@ function hasExpectedSignature(buffer: Buffer, signature: FileSignature) {
   }
 }
 
+// Convertimos los errores de recepción en una respuesta de API sin detalles internos del
+// almacenamiento.
 function uploadError(error: unknown) {
   if (error instanceof ApiError) return error
 
@@ -123,8 +136,8 @@ function uploadError(error: unknown) {
 }
 
 const upload = multer({
-  // Both backends receive at most one bounded 5 MB file. Persist only after
-  // checking its signature and the user's quota; ephemeral cloud disks are unused.
+  // Ambos adaptadores reciben un único archivo de hasta 5 MB. Revisamos su
+  // firma y la cuota antes de persistirlo, sin depender del disco temporal del hosting.
   storage: multer.memoryStorage(),
   fileFilter: (_request, file, callback) => {
     if (!isAcceptedMimeType(file.mimetype)) {
@@ -147,6 +160,7 @@ const upload = multer({
   },
 })
 
+// Recibimos un único archivo limitado antes de revisar su contenido y la cuota acumulada.
 function receiveSingleFile(
   request: Request,
   response: Response,
@@ -162,6 +176,8 @@ function receiveSingleFile(
   })
 }
 
+// Guardamos bytes y metadatos con control de cuota; si falla la transacción, intentamos retirar
+// el archivo huérfano.
 async function finishUpload(request: Request, response: Response) {
   const currentUser = getAuthenticatedUser(response)
   const file = request.file
@@ -225,8 +241,8 @@ async function finishUpload(request: Request, response: Response) {
     })
   } catch (error) {
     if (persisted) {
-      // Cleanup is best effort. Retain the original database/provider error;
-      // an orphan blob is never readable without its owned metadata record.
+      // Intentamos limpiar sin ocultar el error original de base o proveedor.
+      // Un objeto huérfano no puede leerse por la API sin su registro autorizado.
       await storage.remove(storedName).catch(() => undefined)
     }
     throw error
@@ -243,6 +259,8 @@ async function finishUpload(request: Request, response: Response) {
   })
 }
 
+// El nombre solicitado debe seguir el formato generado por Konea, sin rutas ni segmentos
+// adicionales.
 function parseStoredFileName(value: string | undefined) {
   if (
     !value ||
@@ -261,6 +279,7 @@ function parseStoredFileName(value: string | undefined) {
   return value
 }
 
+// La extensión controlada determina el tipo que devolveremos al servir un archivo registrado.
 function mimeTypeForFile(fileName: string) {
   const extension = extname(fileName).toLowerCase()
   const entry = Object.entries(acceptedFiles).find(
@@ -269,6 +288,7 @@ function mimeTypeForFile(fileName: string) {
   return entry?.[0]
 }
 
+// La lectura se autoriza por propiedad o por un recurso visible que use el archivo.
 async function canAccessUpload(fileName: string, response: Response) {
   const currentUser = getAuthenticatedUser(response)
   const [upload] = await db
@@ -385,6 +405,7 @@ export const uploadsRouter = Router()
 
 uploadsRouter.use(requireAuthentication)
 
+// Recibimos un archivo limitado y comprobamos firma y cuota antes de registrar la carga.
 uploadsRouter.post(
   '/files',
   uploadIpLimiter,
@@ -392,6 +413,8 @@ uploadsRouter.post(
   receiveSingleFile,
 )
 
+// La autorización va antes del acceso al almacenamiento; no entregamos una URL pública del
+// bucket.
 uploadsRouter.get('/files/:fileName', async (request, response) => {
   const fileName = parseStoredFileName(request.params.fileName)
   const mimeType = mimeTypeForFile(fileName)
@@ -400,7 +423,8 @@ uploadsRouter.get('/files/:fileName', async (request, response) => {
     throw new ApiError(404, 'UPLOAD_NOT_FOUND', 'El archivo no existe.')
   }
 
-  // Do not contact object storage or issue signed URLs before the ACL above.
+  // Solo después de comprobar el acceso leemos el almacenamiento; no emitimos enlaces firmados
+  // al cliente.
   const file = await getUploadStorage().get(fileName)
   response.set({
     'Cache-Control': 'private, no-store',

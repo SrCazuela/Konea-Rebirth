@@ -1,3 +1,5 @@
+// El feed, la edición del perfil y la moderación comparten sus contratos HTTP.
+
 import { type KoneaUser } from './auth'
 import { apiRequest as portalRequest } from './base'
 
@@ -64,11 +66,13 @@ export type ProfileCatalog = {
   sources: { campuses: string; careers: string }
 }
 
+// El servidor entrega el feed que la cuenta puede ver.
 export async function getPosts() {
   const response = await portalRequest<{ posts: Post[] }>('/posts')
   return response.posts
 }
 
+// Abrimos una publicación concreta usando el mismo control de visibilidad del feed.
 export async function getPost(postId: string) {
   const response = await portalRequest<{ post: Post }>(
     `/posts/${encodeURIComponent(postId)}`,
@@ -76,6 +80,7 @@ export async function getPost(postId: string) {
   return response.post
 }
 
+// La publicación conserva separados su contenido, su categoría y su alcance.
 export async function createPost(input: {
   content: string
   contentType: PostContentType
@@ -89,12 +94,14 @@ export async function createPost(input: {
   return response.post
 }
 
+// Esperamos la eliminación autorizada antes de retirar la publicación de las listas locales.
 export async function deletePost(postId: string) {
   await portalRequest<void>(`/posts/${encodeURIComponent(postId)}`, {
     method: 'DELETE',
   })
 }
 
+// La respuesta trae el estado y el contador reales del Me gusta.
 export async function likePost(postId: string) {
   return portalRequest<{ liked: boolean; likeCount: number }>(
     `/posts/${encodeURIComponent(postId)}/likes`,
@@ -102,6 +109,7 @@ export async function likePost(postId: string) {
   )
 }
 
+// Retirar un Me gusta utiliza su propia operación y devuelve el contador actualizado.
 export async function unlikePost(postId: string) {
   return portalRequest<{ liked: boolean; likeCount: number }>(
     `/posts/${encodeURIComponent(postId)}/likes`,
@@ -109,6 +117,7 @@ export async function unlikePost(postId: string) {
   )
 }
 
+// Las respuestas conservan su relación con el comentario padre para formar el hilo.
 export async function getPostComments(postId: string) {
   const response = await portalRequest<{ comments: Comment[] }>(
     `/posts/${encodeURIComponent(postId)}/comments`,
@@ -116,6 +125,7 @@ export async function getPostComments(postId: string) {
   return response.comments
 }
 
+// La misma ruta admite comentarios nuevos y respuestas mediante el identificador del padre.
 export async function createComment(
   postId: string,
   content: string,
@@ -131,6 +141,7 @@ export async function createComment(
   return response.comment
 }
 
+// La edición conserva el comentario original y sólo envía su nuevo contenido.
 export async function updateComment(
   postId: string,
   commentId: string,
@@ -146,6 +157,7 @@ export async function updateComment(
   return response.comment
 }
 
+// La API resuelve también qué ocurre con las respuestas del comentario eliminado.
 export async function deleteComment(postId: string, commentId: string) {
   await portalRequest<void>(
     `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
@@ -153,6 +165,7 @@ export async function deleteComment(postId: string, commentId: string) {
   )
 }
 
+// Registramos el uso de compartir y recibimos el contador actualizado.
 export async function sharePost(postId: string) {
   return portalRequest<{ shareCount: number }>(
     `/posts/${encodeURIComponent(postId)}/shares`,
@@ -160,6 +173,7 @@ export async function sharePost(postId: string) {
   )
 }
 
+// La actividad del perfil se obtiene desde una ruta sujeta a las reglas de visibilidad.
 export async function getLikedPostsByUser(userId: string) {
   const response = await portalRequest<{ posts: Post[] }>(
     `/users/${encodeURIComponent(userId)}/likes`,
@@ -167,6 +181,7 @@ export async function getLikedPostsByUser(userId: string) {
   return response.posts
 }
 
+// El perfil y el portafolio se guardan juntos para devolver una cuenta coherente.
 export async function updateProfile(input: ProfileUpdate) {
   const response = await portalRequest<{ user: KoneaUser }>('/profile', {
     method: 'PATCH',
@@ -175,6 +190,7 @@ export async function updateProfile(input: ProfileUpdate) {
   return response.user
 }
 
+// Institución, sede y carrera se eligen a partir del catálogo disponible.
 export async function getProfileCatalog() {
   const response = await portalRequest<{ catalog: ProfileCatalog }>(
     '/profile/catalog',
@@ -182,6 +198,7 @@ export async function getProfileCatalog() {
   return response.catalog
 }
 
+// Sin filtro concreto, reunimos los estados para construir el panel de moderación.
 export async function getModerationPosts(
   status?: ModerationStatus,
 ): Promise<Post[]> {
@@ -195,6 +212,7 @@ export async function getModerationPosts(
   return response.posts
 }
 
+// La decisión y su motivo se validan en la API con los permisos del moderador.
 export async function moderatePost(
   postId: string,
   input: { status: 'approved' | 'rejected'; reason?: string },

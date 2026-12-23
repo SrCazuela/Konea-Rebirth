@@ -8,6 +8,7 @@
 
   const MODES = new Set(['system', 'full', 'reduced'])
 
+  // Conservamos el modo explícito y solo usamos el booleano antiguo como compatibilidad.
   function resolveMotionPreference(value) {
     const candidate =
       value && typeof value === 'object' && !Array.isArray(value) ? value : {}
@@ -15,6 +16,7 @@
     return candidate.reducedMotion === true ? 'reduced' : 'system'
   }
 
+  // La elección del usuario tiene prioridad; el modo sistema sigue la preferencia del equipo.
   function resolveMotionPolicy(value, systemReduced = false) {
     const mode = resolveMotionPreference(value)
     if (mode === 'full') return false

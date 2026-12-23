@@ -1,3 +1,4 @@
+// Comprueba el respaldo restaurándolo en PostgreSQL temporal, aislado de la red.
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -10,6 +11,7 @@ import {
 } from './database-transfer-common.mjs'
 import { verificationSql } from './restore-hosted-database.mjs'
 
+// Restauramos el dump y contrastamos tablas y adjuntos en un contenedor desechable.
 export async function verifyLocalBackup(backupArgument) {
   if (!backupArgument) throw new Error('Falta la carpeta del respaldo.')
   const directory = await privateBackupPath(backupArgument)
@@ -28,8 +30,8 @@ export async function verifyLocalBackup(backupArgument) {
       throw new Error('El SHA-256 de una carga copiada no coincide.')
     }
   }
-  // The verification database has no host port, no network and no persistent volume.
-  // It can never reach the source database or the hosted target.
+  // Esta base de verificación no publica puertos ni tiene red o volumen persistente.
+  // La restauración se hace en ese entorno temporal, separado de las bases del proyecto.
   const containerName = `konea-backup-verify-${randomUUID().slice(0, 12)}`
   let created = false
   try {

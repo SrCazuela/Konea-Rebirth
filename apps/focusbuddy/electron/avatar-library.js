@@ -6,9 +6,16 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   'use strict'
 
+  // Todas las escenas apuntan a los PNG originales incluidos en el paquete.
   const asset = (name) => `./assets/avatar-hq/${name}.png`
+  // La llegada se reproduce una vez; no es otra escena de estudio que se repita.
+  const entranceFrames = Object.freeze(
+    Array.from({ length: 6 }, (_, index) => asset(`moving-${index + 1}`)),
+  )
+  // Asignamos un tiempo común a la secuencia cuando los dibujos no necesitan ritmos distintos.
   const poses = (names, durationMs = 400) =>
     names.map((name) => ({ frame: asset(name), durationMs }))
+  // Los frames de párpados duran poco y vuelven a la pose abierta entre parpadeos.
   const blink = (names, durations = [110]) => ({
     frames: names.map((name, index) => ({
       frame: asset(name),
@@ -25,6 +32,7 @@
     'typing-tired-3',
     'typing-tired-2',
   ]
+  // Cada escena indica sus dibujos y ritmos; los frames de párpados no se mantienen como poses.
   const chibi = Object.freeze({
     idle: {
       frames: poses(['idle-1']),
@@ -81,6 +89,7 @@
     studyingSleeping: { frames: poses(['studying-sleeping']) },
   })
 
+  // Los nombres visibles de la vista previa corresponden a las escenas disponibles.
   const labels = Object.freeze({
     idle: 'En espera y parpadeando',
     typing: 'Escribiendo en el teclado',
@@ -97,6 +106,7 @@
     studyingSleeping: 'Descanso largo con el libro',
   })
 
+  // Kuco conserva sus recortes del spritesheet y un parpadeo independiente del chibi.
   const kuco = Object.freeze({
     idle: {
       frames: [{ frame: 0, durationMs: 1_000 }],
@@ -125,6 +135,7 @@
     offline: { frames: [{ frame: 0, durationMs: 1_000 }] },
   })
 
+  // La actividad y el tiempo estudiado eligen una pose; esta decisión no modifica la sesión.
   function sceneForSession({
     mood = 'idle',
     method = '',
@@ -147,6 +158,7 @@
     return 'idle'
   }
 
+  // La precarga recibe solo los dibujos de la escena actual, sin repetir los párpados.
   function sourcesForScene(scene) {
     const animation = chibi[scene] ?? chibi.idle
     return [
@@ -157,8 +169,9 @@
     ]
   }
 
-  // Decode just the active scene. Keeping all 35 original images decoded at
-  // startup would require almost 900 MB before the rest of Electron.
+  // Decodificamos solo la escena actual. Preparar todos los dibujos originales
+  // al arrancar requeriría más de 1 GB antes de cargar el resto de Electron.
+  // Retenemos una sola escena para no decodificar todos los PNG grandes al abrir la aplicación.
   function createScenePreloader(ImageConstructor) {
     let current = ''
     let images = []
@@ -180,6 +193,7 @@
     }
   }
 
+  // El prefijo del personaje evita mezclar escenas con el mismo nombre entre chibi y búho.
   const animations = Object.freeze(
     Object.fromEntries([
       ...Object.entries(chibi).map(([scene, animation]) => [
@@ -194,6 +208,7 @@
   )
   return Object.freeze({
     chibi,
+    entranceFrames,
     kuco,
     animations,
     labels,

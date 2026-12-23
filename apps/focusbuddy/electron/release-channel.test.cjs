@@ -34,6 +34,7 @@ const {
   writeInstallerChecksums,
 } = require('../scripts/verify-release.cjs')
 
+// Construimos una configuración de prueba válida para poder alterar un solo detalle en cada caso.
 function preparedConfig(channel, apiBaseUrl) {
   const config = createReleaseConfig(channel, apiBaseUrl)
   const source = serializeReleaseConfig(config)
@@ -44,6 +45,7 @@ function preparedConfig(channel, apiBaseUrl) {
   }
 }
 
+// Los paquetes de prueba se crean en una carpeta propia y se retiran al terminar.
 function temporaryDirectory(context) {
   const directory = mkdtempSync(path.join(tmpdir(), 'konea-release-channel-'))
   context.after(() => {
@@ -55,6 +57,7 @@ function temporaryDirectory(context) {
 }
 
 describe('FocusBuddy release channels', () => {
+  // Local y Oficial no deben compartir nombres, protocolos, preferencias ni cookies.
   it('isolates installed app identities, protocols, preferences and cookies', () => {
     const local = releaseIdentity('local')
     const official = releaseIdentity('production')
@@ -79,6 +82,7 @@ describe('FocusBuddy release channels', () => {
     assert.throws(() => releaseIdentity('staging'))
   })
 
+  // La publicación requiere una API HTTPS pública explícita y rechaza destinos locales.
   it('requires an explicit official HTTPS URL and never derives it from a web URL', () => {
     assert.throws(() =>
       releaseConfigForEnvironment('production', { environment: {} }),
@@ -113,6 +117,7 @@ describe('FocusBuddy release channels', () => {
     )
   })
 
+  // El desarrollo conserva el canal local aunque el entorno contenga valores de una publicación anterior.
   it('forces development to local and ignores previous packaged configuration and legacy app URLs', () => {
     const official = preparedConfig(
       'production',
@@ -156,6 +161,7 @@ describe('FocusBuddy release channels', () => {
     )
   })
 
+  // La configuración del paquete necesita la huella correcta e ignora overrides de ejecución.
   it('anchors packaged config to its ASAR hash and ignores runtime overrides', () => {
     for (const [channel, api] of [
       ['local', DEFAULT_API_BASE_URL],
@@ -201,6 +207,7 @@ describe('FocusBuddy release channels', () => {
     )
   })
 
+  // Cada canal produce sus recursos y opciones de compilación de manera reproducible.
   it('writes separate resources and produces deterministic channel build options', (context) => {
     const directory = temporaryDirectory(context)
     const local = prepareReleaseConfig('local', {
@@ -258,6 +265,7 @@ describe('FocusBuddy release channels', () => {
     assert.throws(() => parseBuildArguments(['--config=arbitrary.json']))
   })
 
+  // La configuración se verifica contra un ASAR real y se rechazan sus sustituciones.
   it('verifies a real ASAR config against the requested channel and rejects replacements', async (context) => {
     const directory = temporaryDirectory(context)
     const appDirectory = path.join(directory, 'app')
@@ -313,6 +321,7 @@ describe('FocusBuddy release channels', () => {
     )
   })
 
+  // El nombre estable y sus huellas solo se escriben dentro de la salida del instalador.
   it('copies the official stable filename with reproducible checksums only inside its output', (context) => {
     const directory = temporaryDirectory(context)
     const installer = path.join(directory, 'Konea-FocusBuddy-0.1.1-x64.exe')

@@ -1,3 +1,5 @@
+// Las conexiones y los perfiles visibles se consultan bajo las reglas de privacidad de la API.
+
 import type { Post } from './portal'
 import { apiRequest } from './base'
 
@@ -58,6 +60,7 @@ export type PublicUser = {
   isMe: boolean
 }
 
+// La búsqueda se realiza entre conexiones permitidas; no abre un directorio global de estudiantes.
 export async function listConnections(query = '') {
   const search = query.trim()
   const suffix = search ? `?q=${encodeURIComponent(search)}` : ''
@@ -67,12 +70,14 @@ export async function listConnections(query = '') {
   return response.users
 }
 
+// La API aplica la visibilidad del perfil y de sus publicaciones.
 export async function getPublicUser(userId: string) {
   return apiRequest<{ user: PublicUser; posts: Post[] }>(
     `/users/${encodeURIComponent(userId)}`,
   )
 }
 
+// La intención de conexión sigue siendo privada hasta que exista reciprocidad.
 export async function sendConnectionRequest(userId: string) {
   return apiRequest<{
     connectionStatus: 'requested' | 'connected'
@@ -82,6 +87,7 @@ export async function sendConnectionRequest(userId: string) {
   })
 }
 
+// Retiramos la intención propia sin modificar por nuestra cuenta el perfil de la otra persona.
 export async function cancelConnectionRequest(userId: string) {
   return apiRequest<{ connectionStatus: 'none' }>(
     `/users/${encodeURIComponent(userId)}/connection-request`,
@@ -89,6 +95,7 @@ export async function cancelConnectionRequest(userId: string) {
   )
 }
 
+// La relación se elimina mediante una operación separada de la solicitud inicial.
 export async function removeConnection(userId: string) {
   return apiRequest<{ connectionStatus: 'none' }>(
     `/users/${encodeURIComponent(userId)}/connection`,

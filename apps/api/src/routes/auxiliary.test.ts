@@ -1,3 +1,6 @@
+// Los recorridos integran archivos, avisos, calendario, KUCO y solicitudes usando cuentas de
+// prueba con permisos distintos.
+
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -32,6 +35,8 @@ import { authRouter } from './auth.js'
 import { auxiliaryRouter } from './auxiliary.js'
 import { UPLOAD_DIRECTORY } from './uploads.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount(label: string) {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -50,6 +55,8 @@ type TaskDraftPayload = {
   priority: 'low' | 'medium' | 'high'
 }
 
+// Comparamos la fecha del borrador con el plazo del usuario por días de calendario, evitando
+// depender de una hora exacta.
 function expectDueInCalendarDays(
   dueAt: string | null,
   requestedAt: Date,
@@ -67,6 +74,8 @@ function expectDueInCalendarDays(
   ])
 }
 
+// La descripción debe resumir hechos de la actividad sin copiar el pedido conversacional del
+// usuario.
 function expectNaturalDescription(
   description: string,
   requiredTerms: RegExp,
@@ -78,6 +87,8 @@ function expectNaturalDescription(
   for (const prompt of sourcePrompts) expect(description).not.toContain(prompt)
 }
 
+// El borrador debe conservar asignatura, tema y plazo del examen con un título y descripción
+// útiles para el formulario.
 function expectPolishedEnglishExamDraft(
   draft: TaskDraftPayload,
   requestedAt: Date,
@@ -98,6 +109,8 @@ function expectPolishedEnglishExamDraft(
   expectDueInCalendarDays(draft.dueAt, requestedAt, 4)
 }
 
+// Montamos los módulos auxiliares con la autenticación de prueba y el mismo formato de errores
+// que consumen los casos.
 function createAuxiliaryTestApp() {
   const app = express()
   app.use(express.json({ limit: '1mb' }))
@@ -147,6 +160,7 @@ describe.sequential('auxiliary backend routes', () => {
   let notificationId = ''
   let reportablePostId = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const studentRegistration = await studentAgent
       .post('/api/v1/auth/register')
@@ -220,6 +234,8 @@ describe.sequential('auxiliary backend routes', () => {
     notificationId = notification.id
   })
 
+  // Descartamos los borradores que dejó el recorrido antes de empezar otra conversación de
+  // prueba.
   afterEach(async () => {
     const response = await studentAgent.get('/api/v1/kuco/drafts')
     expect(response.status).toBe(200)
@@ -229,10 +245,11 @@ describe.sequential('auxiliary backend routes', () => {
     }
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
-    // Notifications sent to an administrator are not removed by deleting the
-    // test actor (the FK intentionally uses SET NULL). Remove them first so a
-    // local test run cannot pollute the real administrator inbox.
+    // Borrar al actor deja los avisos administrativos con autor nulo, por diseño.
+    // Los retiramos antes para que la prueba no deje mensajes en la bandeja
+    // de una cuenta administrativa que ya existía.
     if (studentId && moderatorId) {
       const testUserIds = [studentId, moderatorId]
       await db
@@ -254,6 +271,7 @@ describe.sequential('auxiliary backend routes', () => {
     await closeDatabaseConnection()
   })
 
+  // Las rutas complementarias también deben exigir la sesión del usuario.
   it('requires a session before using auxiliary resources', async () => {
     const notificationsResponse = await request(app).get(
       '/api/v1/notifications',
@@ -271,6 +289,7 @@ describe.sequential('auxiliary backend routes', () => {
     expect(uploadResponse.status).toBe(401)
   })
 
+  // La carga y descarga deben respetar tamaño, tipo anunciado y firma real del archivo.
   it('stores and serves only size-limited files with valid MIME signatures', async () => {
     const png = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -338,6 +357,7 @@ describe.sequential('auxiliary backend routes', () => {
     expect(oversized.body.error.code).toBe('UPLOAD_TOO_LARGE')
   })
 
+  // Recorremos la bandeja y las dos formas de marcar lectura sin salir de la cuenta actual.
   it('lists notifications with actor data and marks one or all as read', async () => {
     const list = await studentAgent.get('/api/v1/notifications')
     expect(list.status).toBe(200)
@@ -382,6 +402,8 @@ describe.sequential('auxiliary backend routes', () => {
     expect(emptyCount.body).toEqual({ unreadCount: 0 })
   })
 
+  // Importamos los eventos del feed y comprobamos que la URL privada no quede guardada como
+  // contenido académico.
   it('synchronizes a private AVA calendar without persisting its URL', async () => {
     const calendarUrl =
       'https://campusvirtual.duoc.cl/webapps/calendar/calendarFeed/test_token/learn.ics'
@@ -461,6 +483,7 @@ END:VCALENDAR\r
     }
   })
 
+  // Recorremos materias y pendientes personales usando sus rutas reales de creación y edición.
   it('manages personal subjects and academic tasks', async () => {
     const initial = await studentAgent.get('/api/v1/academic')
     expect(initial.status).toBe(200)
@@ -529,6 +552,8 @@ END:VCALENDAR\r
     )
   })
 
+  // El historial debe conservarse y la respuesta local debe reflejar los pendientes
+  // disponibles.
   it('persists KUCO history and builds a local answer from assigned tasks', async () => {
     const reply = await studentAgent.post('/api/v1/kuco/messages').send({
       content: 'Organiza mis tareas pendientes',
@@ -559,6 +584,8 @@ END:VCALENDAR\r
     expect(emptyHistory.body.openTaskCount).toBe(2)
   })
 
+  // La sugerencia debe abrir un borrador editable y su confirmación solo puede crear un
+  // pendiente.
   it('lets KUCO suggest and create an editable academic pending item once', async () => {
     const reply = await studentAgent.post('/api/v1/kuco/messages').send({
       content:
@@ -646,6 +673,7 @@ END:VCALENDAR\r
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
   })
 
+  // Pedir agendar una nueva tarea no debe terminar en una lista de pendientes existentes.
   it('treats an explicit request to schedule a new task as creation', async () => {
     const reply = await studentAgent.post('/api/v1/kuco/messages').send({
       content: 'Lo sé, pero me gustaría agendar una nueva tarea.',
@@ -684,6 +712,7 @@ END:VCALENDAR\r
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
   })
 
+  // Limpiar la conversación no debe duplicar ni confirmar de nuevo un borrador que ya existe.
   it('keeps one KUCO task draft after clearing history and confirms it only once', async () => {
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
 
@@ -813,6 +842,8 @@ END:VCALENDAR\r
     expect(noActiveDrafts.body.drafts).toEqual([])
   })
 
+  // Los hechos del historial antiguo deben permitir reconstruir un borrador que todavía
+  // necesite revisión.
   it('recovers a reviewable task draft from legacy user facts when no active draft exists', async () => {
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
 
@@ -902,6 +933,8 @@ END:VCALENDAR\r
     })
   })
 
+  // La nueva tarea debe tomar su materia y plazo del contexto actual, con una descripción
+  // resumida.
   it('builds a concise draft for a different course and relative deadline', async () => {
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
 
@@ -936,6 +969,7 @@ END:VCALENDAR\r
     expectDueInCalendarDays(draft.dueAt, requestedAt, 2)
   })
 
+  // Un sí aislado no debe inventar una tarea si faltan hechos escritos por el usuario.
   it('accepts a simple affirmation only when user messages contain task facts', async () => {
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
 
@@ -1001,6 +1035,7 @@ END:VCALENDAR\r
     expect(noAssistantInventedDraft.body.drafts).toEqual([])
   })
 
+  // La ayuda académica debe distinguirse de la intención de consultar lo que ya está pendiente.
   it('does not confuse academic help with listing existing tasks', async () => {
     const reply = await studentAgent.post('/api/v1/kuco/messages').send({
       content: 'Perfecto, muchas gracias. ¿Me ayudas con mi tarea?',
@@ -1018,6 +1053,7 @@ END:VCALENDAR\r
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
   })
 
+  // El borrador de solicitud debe poder revisarse antes de que exista un envío confirmado.
   it('lets KUCO prepare an editable request and only sends it after confirmation', async () => {
     const incompleteReply = await studentAgent
       .post('/api/v1/kuco/messages')
@@ -1245,6 +1281,8 @@ END:VCALENDAR\r
     ).toMatchObject({ type: 'response', note: followUpNote })
   })
 
+  // Ante señales de riesgo, la comprobación de seguridad debe preceder al formulario de
+  // bienestar.
   it('asks about immediate safety before offering a wellbeing request', async () => {
     const initial = await studentAgent.post('/api/v1/kuco/messages').send({
       content:
@@ -1286,6 +1324,8 @@ END:VCALENDAR\r
     await studentAgent.delete('/api/v1/kuco/messages').expect(200)
   })
 
+  // Las confirmaciones simultáneas deben respetar la propiedad del borrador y producir un solo
+  // envío.
   it('isolates a request draft and serializes simultaneous confirmations', async () => {
     const draft = {
       category: 'technical' as const,
@@ -1324,6 +1364,8 @@ END:VCALENDAR\r
     ).toBe('KUCO_REQUEST_ALREADY_SENT')
   })
 
+  // El usuario puede reportar; la revisión y sus estados quedan reservados a los roles
+  // autorizados.
   it('accepts user reports and restricts review state to moderators', async () => {
     const ownContent = await moderatorAgent.post('/api/v1/reports').send({
       resourceType: 'post',

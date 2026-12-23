@@ -1,3 +1,4 @@
+// Las pruebas revisan los límites del traslado: destino remoto, TLS y exclusión de sesiones.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -8,6 +9,7 @@ import {
 
 const source = 'postgresql://user:local-secret@localhost:5432/konea'
 
+// Cambiar usuario o contraseña no convierte una dirección privada en un destino remoto permitido.
 test('restore rejects every local or private target even with different credentials', () => {
   for (const host of [
     'localhost',
@@ -30,6 +32,7 @@ test('restore rejects every local or private target even with different credenti
   assert.equal(isLocalAddress('8.8.8.8'), false)
 })
 
+// La conexión de restauración debe exigir TLS y mantener sus parámetros dentro de la lista admitida.
 test('restore requires encrypted remote PostgreSQL and refuses unsafe parameters', () => {
   assert.throws(() =>
     validateHostedTarget('postgresql://u:p@db.example.com/hosting', source),
@@ -55,6 +58,7 @@ test('restore requires encrypted remote PostgreSQL and refuses unsafe parameters
   )
 })
 
+// La política separa las sesiones de acceso de las cuentas y del resto de los datos que se trasladan.
 test('restore omits session tokens but preserves accounts and all other table data', () => {
   const original =
     '100; 0 0 TABLE public user_sessions user\n101; 0 123 TABLE DATA public user_sessions user\n102; 0 124 TABLE DATA public users user\n103; 0 125 TABLE DATA public study_sessions user\n'

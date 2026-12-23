@@ -1,5 +1,8 @@
+// La misma marca se utiliza en tamaños completos y compactos.
+
 import { KONEA_BRANDING } from '../config/branding'
 
+// La misma marca sirve para el logotipo completo y la K compacta, con texto alternativo sólo cuando aporta información.
 export function KoneaLogo({
   className,
   width,

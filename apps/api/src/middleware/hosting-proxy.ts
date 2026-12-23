@@ -1,6 +1,11 @@
+// En el alojamiento, este control comprueba el secreto entre el proxy de Sites y la API; la
+// sesión del usuario se valida por separado.
+
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { RequestHandler } from 'express'
 
+// Comparamos el secreto del proxy en tiempo constante; la comprobación de salud conserva su
+// excepción acotada.
 export function hostingProxyGuard(secret: string | undefined): RequestHandler {
   const expected = secret ? createHash('sha256').update(secret).digest() : null
 

@@ -1,3 +1,4 @@
+/* El inicio muestra una agenda resumida dentro de su tarjeta. */
 .campus-agenda {
   padding: 22px;
   overflow: hidden;
@@ -89,6 +90,7 @@
   background: var(--primary-light);
   box-shadow: 0 0 0 4px var(--portal-purple-soft);
 }
+/* Los próximos elementos destacados reciben más énfasis visual. */
 .campus-agenda__dot.is-important {
   background: #c4734f;
   box-shadow: 0 0 0 4px #fcf0e9;
@@ -131,6 +133,7 @@
 .campus-agenda__focus:hover {
   color: var(--ink);
 }
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 560px) {
   .campus-agenda {
     padding: 18px;

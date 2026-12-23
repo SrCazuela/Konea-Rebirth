@@ -1,3 +1,4 @@
+/* Usamos fuentes del equipo; el compañero no necesita descargar tipografías. */
 :root {
   color-scheme: light;
   font-family:
@@ -13,6 +14,7 @@
   box-sizing: border-box;
 }
 
+/* El fondo queda transparente y no genera barras de desplazamiento alrededor del personaje. */
 html,
 body {
   width: 100%;
@@ -27,6 +29,7 @@ button {
   font: inherit;
 }
 
+/* Reservamos arriba el espacio de la burbuja y apoyamos el avatar en la parte inferior. */
 .companion {
   position: relative;
   display: grid;
@@ -36,6 +39,7 @@ button {
   padding: 66px 8px 6px;
 }
 
+/* La burbuja permanece dentro de la ventana y no intercepta el arrastre del personaje. */
 .bubble {
   position: absolute;
   top: 8px;
@@ -55,6 +59,7 @@ button {
   text-align: center;
 }
 
+/* La punta une visualmente el mensaje con el avatar sin añadir otra imagen. */
 .bubble::after {
   position: absolute;
   bottom: -7px;
@@ -68,6 +73,7 @@ button {
   content: '';
 }
 
+/* Los textos largos se recortan con puntos en lugar de aumentar el tamaño de la ventana. */
 .bubble strong,
 .bubble span {
   overflow: hidden;
@@ -81,6 +87,7 @@ button {
   font-size: clamp(0.58rem, 3.8vw, 0.7rem);
 }
 
+/* Los números de ancho fijo evitan que la burbuja salte al cambiar el temporizador. */
 .bubble time {
   color: #713cc2;
   font-size: clamp(0.82rem, 5vw, 1rem);
@@ -88,6 +95,7 @@ button {
   font-weight: 800;
 }
 
+/* Esta zona permite arrastrar la ventana nativa manteniendo transparente el resto. */
 .avatar-button {
   -webkit-app-region: drag;
   display: grid;
@@ -106,6 +114,25 @@ button {
   cursor: grabbing;
 }
 
+/* A native window drop moves only the transparent character. The speech
+   bubble and action tray return after the landing has settled. */
+/* Mientras el chibi llega, ocultamos burbuja y acciones para que caiga solo el personaje. */
+.companion[data-character='chibi'][data-entrance='waiting'] .bubble,
+.companion[data-character='chibi'][data-entrance='loading'] .bubble,
+.companion[data-character='chibi'][data-entrance='playing'] .bubble,
+.companion[data-character='chibi'][data-entrance='waiting'] .companion-actions,
+.companion[data-character='chibi'][data-entrance='loading'] .companion-actions,
+.companion[data-character='chibi'][data-entrance='playing'] .companion-actions {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Durante la caída el primer clic puede interrumpir la animación antes del arrastre nativo. */
+.companion[data-entrance='playing'] .avatar-button {
+  -webkit-app-region: no-drag;
+}
+
+/* El contenedor del búho recorta su spritesheet y mantiene el apoyo en la parte inferior. */
 .avatar-portrait {
   position: relative;
   display: grid;
@@ -119,12 +146,14 @@ button {
   animation: companion-breathe 2.8s ease-in-out infinite;
 }
 
+/* El chibi utiliza otra proporción y su tamaño se limita a la altura disponible de la ventana. */
 .avatar-portrait[data-character='chibi'] {
   width: min(92%, 210px, calc((100vh - 100px) * 0.861017));
   aspect-ratio: 1778 / 2065;
   animation: buddy-float 3.2s ease-in-out infinite;
 }
 
+/* Los estados del búho son recortes de una misma hoja, no archivos que se descargan al cambiar de pose. */
 .avatar-kuco {
   display: block;
   width: 100%;
@@ -138,6 +167,7 @@ button {
   user-select: none;
 }
 
+/* El recorte compartido quita el espacio transparente de los lienzos originales sin modificar los PNG. */
 .avatar-chibi {
   position: relative;
   display: block;
@@ -148,6 +178,7 @@ button {
   user-select: none;
 }
 
+/* Las proporciones y desplazamientos alinean el dibujo de alta resolución con el recorte visible. */
 .avatar-chibi__image {
   position: absolute;
   width: 120.134983%;
@@ -159,11 +190,50 @@ button {
   user-select: none;
 }
 
+/* La entrada se dibuja en una capa independiente para no pelear con el parpadeo habitual. */
+.avatar-entrance {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: center bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* La regla explícita evita que display del componente anule el atributo hidden. */
+.avatar-entrance[hidden] {
+  display: none;
+}
+
+/* Los frames de cuerpo entero caben dentro de la capa y se apoyan en los pies al deformarse. */
+.avatar-entrance > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+
+/* Pausamos el flotado mientras la entrada se encarga del movimiento. */
+.avatar-portrait[data-character='chibi'][data-entrance='playing'] {
+  animation: none;
+}
+
+/* La pose normal espera oculta para no aparecer un instante antes de la caída. */
+.avatar-portrait[data-entrance='waiting'] > .avatar-chibi,
+.avatar-portrait[data-entrance='loading'] > .avatar-chibi,
+.avatar-portrait[data-entrance='playing'] > .avatar-chibi {
+  visibility: hidden;
+}
+
+/* Solo la imagen del personaje elegido participa en el dibujo. */
 .avatar-portrait[data-character='kuco'] .avatar-chibi,
 .avatar-portrait[data-character='chibi'] .avatar-kuco {
   display: none;
 }
 
+/* Las columnas de la hoja corresponden a los frames cortos del búho. */
 .avatar-portrait[data-frame='1'] .avatar-kuco {
   background-position-x: 33.333%;
 }
@@ -176,6 +246,7 @@ button {
   background-position-x: 100%;
 }
 
+/* La fila de la hoja cambia según el estado de estudio o descanso. */
 .avatar-portrait[data-mood='focus'] .avatar-kuco {
   background-position-y: 33.333%;
 }
@@ -189,6 +260,7 @@ button {
   background-position-y: 100%;
 }
 
+/* Los movimientos extra del búho dependen del bloque, sin aplicar deformaciones al chibi. */
 .companion[data-status='active'] .avatar-portrait[data-character='kuco'] {
   animation: companion-study 1.7s ease-in-out infinite;
 }
@@ -197,6 +269,7 @@ button {
   animation: companion-celebrate 900ms ease-in-out 3;
 }
 
+/* La desconexión se comunica visualmente sin ocultar al compañero. */
 .companion[data-status='offline'] .avatar-portrait {
   filter: grayscale(0.72) saturate(0.65);
   opacity: 0.86;
@@ -206,6 +279,7 @@ button {
   animation: none;
 }
 
+/* Las acciones se mantienen cerca del personaje y fuera de su región de arrastre. */
 .companion-actions {
   -webkit-app-region: no-drag;
   position: absolute;
@@ -223,6 +297,7 @@ button {
     transform 140ms ease;
 }
 
+/* También mostramos las acciones al navegar con teclado, no solo al pasar el mouse. */
 .companion:hover .companion-actions,
 .companion:focus-within .companion-actions {
   opacity: 1;
@@ -245,11 +320,13 @@ button {
   background: #f2e9ff;
 }
 
+/* El foco visible permite reconocer qué acción se activará con el teclado. */
 .companion-actions button:focus-visible {
   outline: 3px solid rgb(142 88 223 / 48%);
   outline-offset: 1px;
 }
 
+/* El flotado del chibi es suave y vuelve siempre al mismo punto. */
 @keyframes buddy-float {
   0%,
   100% {
@@ -260,6 +337,7 @@ button {
   }
 }
 
+/* La inclinación leve da vida a la espera del búho. */
 @keyframes companion-breathe {
   0%,
   100% {
@@ -270,6 +348,7 @@ button {
   }
 }
 
+/* El movimiento de estudio del búho se mantiene corto para no distraer. */
 @keyframes companion-study {
   0%,
   100% {
@@ -280,6 +359,7 @@ button {
   }
 }
 
+/* La celebración termina volviendo al apoyo inicial de la mascota. */
 @keyframes companion-celebrate {
   0%,
   100% {
@@ -290,6 +370,7 @@ button {
   }
 }
 
+/* La preferencia de la aplicación reduce también transiciones y movimientos de sus pseudoelementos. */
 .reduce-motion *,
 .reduce-motion *::before,
 .reduce-motion *::after {
@@ -299,6 +380,7 @@ button {
   transition-duration: 0.01ms !important;
 }
 
+/* El modo sistema respeta Windows; una elección explícita de movimiento completo conserva prioridad. */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion-preference='full']),
   html:not([data-motion-preference='full']) *,

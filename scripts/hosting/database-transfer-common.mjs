@@ -1,3 +1,5 @@
+// Utilidades compartidas para respaldar y trasladar datos entre entornos.
+// La separación del destino, los hashes y los errores sin secretos se validan aquí.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
@@ -14,6 +16,7 @@ export const projectRoot = resolve(
 )
 export const privateBackupRoot = resolve(projectRoot, '.local/hosting')
 
+// Leemos variables del archivo solicitado sin imprimir sus valores en la consola.
 export async function readEnvironment(fileName) {
   try {
     return parse(await readFile(resolve(projectRoot, fileName)))
@@ -23,6 +26,7 @@ export async function readEnvironment(fileName) {
   }
 }
 
+// Extraemos servidor, puerto y base para comparar entornos sin exponer la contraseña.
 export function connectionIdentity(value) {
   const url = new URL(value)
   if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
@@ -35,6 +39,7 @@ export function connectionIdentity(value) {
   }
 }
 
+// Estas direcciones no sirven como destino remoto de una restauración alojada.
 export function isLocalAddress(host) {
   const lower = host.toLowerCase().replace(/^\[|\]$/g, '')
   if (lower === 'localhost' || lower.endsWith('.localhost')) return true
@@ -66,6 +71,7 @@ export function isLocalAddress(host) {
   return false
 }
 
+// El destino debe ser remoto, distinto del origen y exigir TLS con parámetros admitidos.
 export function validateHostedTarget(targetValue, sourceValue) {
   const url = new URL(targetValue)
   const target = connectionIdentity(targetValue)
@@ -118,6 +124,7 @@ export function validateHostedTarget(targetValue, sourceValue) {
   return target
 }
 
+// La validación del nombre se completa revisando las direcciones a las que resuelve.
 export async function validateHostedDns(host) {
   const addresses = await lookup(host, { all: true })
   if (
@@ -130,20 +137,24 @@ export async function validateHostedDns(host) {
   }
 }
 
+// El hash se calcula en streaming para verificar archivos grandes sin cargarlos completos en memoria.
 export async function sha256(file) {
   const digest = createHash('sha256')
   for await (const chunk of createReadStream(file)) digest.update(chunk)
   return digest.digest('hex')
 }
 
+// Los nombres de esquema y tabla se escapan como identificadores de PostgreSQL.
 export function quoteIdentifier(value) {
   return `"${value.replaceAll('"', '""')}"`
 }
 
+// Los valores de texto se escapan para usarlos como literales SQL.
 export function sqlString(value) {
   return `'${value.replaceAll("'", "''")}'`
 }
 
+// Solo aceptamos un respaldo ubicado dentro de la carpeta privada prevista para este proyecto.
 export async function privateBackupPath(value) {
   const result = await realpath(resolve(value))
   const root = await realpath(privateBackupRoot)
@@ -159,6 +170,7 @@ export async function privateBackupPath(value) {
   return result
 }
 
+// Ejecutamos con argumentos separados y mantenemos los diagnósticos sensibles fuera del error público.
 export async function run(command, args, options = {}) {
   return await new Promise((resolveRun, reject) => {
     const child = spawn(command, args, {
@@ -178,8 +190,8 @@ export async function run(command, args, options = {}) {
     child.on('error', () => reject(new Error(`No se pudo iniciar ${command}.`)))
     child.on('close', (code) => {
       if (code !== 0) {
-        // PostgreSQL diagnostics can contain connection strings or row values.
-        // Keep them in memory only; the public error deliberately contains neither.
+        // El diagnóstico de PostgreSQL puede incluir conexiones o datos de las filas.
+        // Lo conservamos en memoria y devolvemos un mensaje que no exponga esos valores.
         reject(
           new Error(
             `${command} termino con codigo ${code}; no se modifico el origen.`,
@@ -192,6 +204,7 @@ export async function run(command, args, options = {}) {
   })
 }
 
+// El nombre guardado debe ser una sola pieza de ruta, sin segmentos que puedan escapar del respaldo.
 export function validateStoredName(value) {
   if (
     typeof value !== 'string' ||
@@ -202,6 +215,7 @@ export function validateStoredName(value) {
   return value
 }
 
+// Las cuentas se trasladan; los tokens de las sesiones locales no se reutilizan en el entorno remoto.
 export function sessionSafeRestoreList(contents) {
   return contents
     .split('\n')
@@ -214,6 +228,7 @@ export function sessionSafeRestoreList(contents) {
     .join('\n')
 }
 
+// Contamos las tablas del usuario para comparar lo exportado con lo que se restaura.
 export async function tableCounts(client) {
   const tables = await client.query(`
     SELECT n.nspname AS schema, c.relname AS name

@@ -1,3 +1,5 @@
+// Copia adjuntos verificados al almacenamiento privado configurado en Neon.
+// Una repetición reconoce objetos iguales y se detiene si encuentra contenido distinto.
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -16,6 +18,7 @@ import {
   validateHostedDns,
 } from './database-transfer-common.mjs'
 
+// Las credenciales solo se envían al endpoint HTTPS de Neon que admite este importador.
 export function validateStorageEndpoint(value) {
   let endpoint
   try {
@@ -40,10 +43,12 @@ export function validateStorageEndpoint(value) {
   return endpoint
 }
 
+// La comparación del contenido remoto usa el mismo SHA-256 del respaldo local.
 function digest(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+// Revisamos todos los nombres, tamaños y hashes antes de autorizar la primera carga.
 export async function verifyUploadSnapshot(directory, manifest) {
   if (
     manifest.formatVersion !== 1 ||
@@ -86,6 +91,7 @@ export async function verifyUploadSnapshot(directory, manifest) {
   return manifest.uploads.files
 }
 
+// La copia distingue archivos pendientes, objetos iguales y colisiones que requieren revisión.
 export async function importHostedUploads(
   backupArgument,
   { checkOnly = false } = {},
@@ -99,6 +105,7 @@ export async function importHostedUploads(
   if (checkOnly)
     return { checked: files.length, uploaded: 0, skipped: 0, checkOnly: true }
 
+  // La configuración privada se carga solo para la copia remota; --check-only ya terminó antes.
   const configured = await readEnvironment('.env.hosting.local')
   const environment = { ...configured, ...process.env }
   for (const key of [
@@ -129,6 +136,7 @@ export async function importHostedUploads(
   let uploaded = 0
   let skipped = 0
   try {
+    // Comprobamos que el bucket no conceda acceso a grupos públicos antes de subir adjuntos.
     const acl = await client.send(new GetBucketAclCommand({ Bucket }))
     if (
       !Array.isArray(acl.Grants) ||
@@ -138,8 +146,8 @@ export async function importHostedUploads(
         'La copia requiere un bucket privado; corrige sus permisos en Neon antes de continuar.',
       )
     }
-    // Check every existing key before the first write. An unrelated bucket or
-    // changed file must not be overwritten by a retry of this migration.
+    // Revisamos los objetos existentes antes de escribir. Si una clave contiene
+    // otro archivo, una repetición de la copia no debe reemplazarlo.
     const pending = []
     for (const file of files) {
       try {
@@ -172,6 +180,7 @@ export async function importHostedUploads(
         else throw error
       }
     }
+    // Solo cargamos objetos ausentes y exigimos que la clave siga libre al escribir.
     for (const file of pending) {
       await client.send(
         new PutObjectCommand({

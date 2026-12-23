@@ -1,3 +1,6 @@
+// Estos recorridos verifican cambios reales de cuenta, contraseñas y sesiones, incluyendo
+// intentos simultáneos.
+
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import request from 'supertest'
@@ -13,6 +16,8 @@ const newPassword = 'OtraContrasenaSegura2026!'
 const createdUserIds: string[] = []
 let initialPasswordHash: string
 
+// Preparamos una cuenta y sesiones independientes para observar qué cambia y qué debe quedar
+// revocado.
 async function fixture() {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12)
   const [user] = await db
@@ -36,20 +41,25 @@ async function fixture() {
 describe.sequential('account settings API', () => {
   const app = createApp()
 
+  // Calculamos el hash de referencia que comparten los casos de cambio de cuenta.
   beforeAll(async () => {
     initialPasswordHash = await hashPassword(password)
   })
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     if (createdUserIds.length)
       await db.delete(users).where(inArray(users.id, createdUserIds))
     await closeDatabaseConnection()
   })
 
+  // Los ajustes de identidad y contraseña deben exigir una sesión vigente.
   it('requires authentication for both settings operations', async () => {
     await request(app).patch('/api/v1/auth/account').send({}).expect(401)
     await request(app).post('/api/v1/auth/password').send({}).expect(401)
   })
 
+  // El guardado de perfil antiguo puede seguir funcionando, pero no debe eludir la confirmación
+  // para cambiar el acceso.
   it('keeps login-identifier changes behind account confirmation while accepting legacy profile saves', async () => {
     const account = await fixture()
     const secondSession = await createSession(account.id)
@@ -98,6 +108,7 @@ describe.sequential('account settings API', () => {
       .expect(401)
   })
 
+  // Una confirmación incorrecta debe dejar intactos los datos y la sesión actual.
   it('rejects the wrong current password without logging out or modifying the user', async () => {
     const account = await fixture()
     const input = {
@@ -130,6 +141,7 @@ describe.sequential('account settings API', () => {
     expect(stored!.passwordHash).toBe(initialPasswordHash)
   })
 
+  // Un correo o usuario duplicado debe revertir el cambio completo, incluidas las sesiones.
   it('rejects duplicate identity values and rolls back all fields and session changes', async () => {
     const first = await fixture()
     const second = await fixture()
@@ -161,6 +173,7 @@ describe.sequential('account settings API', () => {
     })
   })
 
+  // El cambio de identidad se limita a la cuenta actual y no altera su rol ni su portafolio.
   it('updates only the authenticated account and preserves its role and profile data', async () => {
     const account = await fixture()
     const untouched = await fixture()
@@ -216,6 +229,8 @@ describe.sequential('account settings API', () => {
       .expect(401)
   })
 
+  // El formulario no puede elegir otra cuenta ni conceder privilegios a través de campos
+  // adicionales.
   it('requires the current password and refuses privilege or user-id fields', async () => {
     const account = await fixture()
     const input = {
@@ -252,6 +267,8 @@ describe.sequential('account settings API', () => {
     expect(stored).toMatchObject({ role: 'student', status: 'active' })
   })
 
+  // La nueva contraseña debe servir para entrar y las sesiones anteriores deben quedar
+  // revocadas en la misma operación.
   it('changes the password atomically, revokes old sessions, and permits the new credentials', async () => {
     const account = await fixture()
     const secondSession = await createSession(account.id)
@@ -298,6 +315,7 @@ describe.sequential('account settings API', () => {
       .expect(200)
   })
 
+  // Una contraseña nueva inválida o igual a la anterior no debe expulsar a quien está editando.
   it('rejects short or unchanged passwords while preserving the current session', async () => {
     const account = await fixture()
     const short = await request(app)
@@ -318,6 +336,7 @@ describe.sequential('account settings API', () => {
       .expect(200)
   })
 
+  // Dos cambios simultáneos desde la misma sesión no deben confirmar contraseñas distintas.
   it('allows only one concurrent password change from the same session', async () => {
     const account = await fixture()
     const attempts = await Promise.all([
@@ -348,6 +367,8 @@ describe.sequential('account settings API', () => {
       .expect(200)
   })
 
+  // Reutilizar la cookie después del cierre debe fallar porque el token ya fue retirado del
+  // servidor.
   it('logout invalidates the server session, including replay of its old cookie', async () => {
     const account = await fixture()
     const result = await request(app)

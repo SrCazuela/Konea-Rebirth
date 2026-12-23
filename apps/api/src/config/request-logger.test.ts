@@ -1,3 +1,5 @@
+// La prueba usa secretos ficticios y comprueba el texto que realmente sale del logger.
+
 import express from 'express'
 import { pinoHttp } from 'pino-http'
 import request from 'supertest'
@@ -5,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { requestLoggerOptions } from './request-logger.js'
 
 describe('request logger credential redaction', () => {
+  // Cookies y credenciales deben quedar ocultas en el registro tanto si la petición
+  // termina correctamente como si responde con un error 500.
   it.each([200, 500])(
     'redacts credentials on a real HTTP response with status %i',
     async (status) => {
@@ -18,7 +22,8 @@ describe('request logger credential redaction', () => {
         }),
       )
 
-      // All credentials in this regression test are deliberately fictitious.
+      // Todas las credenciales de esta prueba son ficticias; solo comprobamos su redacción en
+      // el registro.
       const authorization = 'Bearer test-only-authorization-value'
       const incomingCookie = 'session=test-only-incoming-session-value'
       const accessAssertion = 'test-only-cloudflare-assertion-value'
@@ -42,7 +47,7 @@ describe('request logger credential redaction', () => {
         .set('X-Konea-Proxy-Token', proxyToken)
         .expect(status)
 
-      // Redaction affects logging only, not the response sent to the browser.
+      // Redactar el registro no debe modificar la respuesta que recibe el navegador.
       expect(response.headers['set-cookie']).toEqual(outgoingCookies)
       expect(lines.length).toBeGreaterThanOrEqual(2)
       const output = lines.join('')

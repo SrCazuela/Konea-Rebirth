@@ -1,4 +1,4 @@
-/** Approved 05A artwork, shared by every web presentation of the Konea brand. */
+/** La marca aprobada 05A se comparte entre las distintas vistas de Konea. */
 export const KONEA_BRANDING = {
   revision: '05a',
   logo: {

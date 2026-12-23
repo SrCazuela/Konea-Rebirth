@@ -1,3 +1,6 @@
+// Las contraseñas se derivan con scrypt y una sal aleatoria. Guardamos el resultado
+// verificable, no la contraseña original.
+
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 
 const KEY_LENGTH = 64
@@ -6,6 +9,8 @@ const BLOCK_SIZE = 8
 const PARALLELIZATION = 1
 const MAX_MEMORY = 64 * 1024 * 1024
 
+// Derivamos una clave con los parámetros acordados de scrypt y propagamos los errores del
+// cálculo.
 function deriveKey(password: string, salt: Buffer) {
   return new Promise<Buffer>((resolve, reject) => {
     scrypt(
@@ -26,6 +31,8 @@ function deriveKey(password: string, salt: Buffer) {
   })
 }
 
+// Cada contraseña recibe una sal nueva; el formato guardado incluye lo necesario para
+// verificarla después.
 export async function hashPassword(password: string) {
   const salt = randomBytes(16)
   const derivedKey = await deriveKey(password, salt)
@@ -40,6 +47,7 @@ export async function hashPassword(password: string) {
   ].join('$')
 }
 
+// Rechazamos formatos inválidos y comparamos los bytes derivados en tiempo constante.
 export async function verifyPassword(password: string, encodedHash: string) {
   const [algorithm, cost, blockSize, parallelization, saltValue, hashValue] =
     encodedHash.split('$')

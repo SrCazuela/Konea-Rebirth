@@ -1,3 +1,6 @@
+// Puente del sitio publicado hacia la API de Render.
+// Solo reenvía las cabeceras necesarias y la cookie de sesión de Konea.
+// Estas listas limitan las cabeceras que cruzan el puente en cada dirección.
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 const REQUEST_HEADERS = [
   'accept',
@@ -18,6 +21,7 @@ const RESPONSE_HEADERS = [
   'retry-after',
 ]
 
+// Los fallos del puente usan el contrato JSON de la web y no se almacenan en cachés compartidas.
 function jsonError(status, code, message) {
   return Response.json(
     { error: { code, message } },
@@ -25,10 +29,11 @@ function jsonError(status, code, message) {
   )
 }
 
+// El origen de la API viene de la configuración del servidor, no de una URL enviada por el visitante.
 export function validateBackendOrigin(value) {
   const url = new URL(value)
-  // This adapter targets the Render service, never an arbitrary URL supplied
-  // by a visitor. Restricting the hostname also avoids accidental local access.
+  // El destino debe ser el servicio HTTPS de Render configurado.
+  // Una dirección aportada por el visitante no puede elegir otra API o un servidor local.
   if (
     url.protocol !== 'https:' ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*\.onrender\.com$/.test(url.hostname) ||
@@ -44,6 +49,7 @@ export function validateBackendOrigin(value) {
   return url.origin
 }
 
+// Extraemos una sola cookie de Konea y rechazamos valores duplicados o con un formato inesperado.
 export function sessionCookie(value) {
   const candidates = (value ?? '')
     .split(';')
@@ -55,6 +61,7 @@ export function sessionCookie(value) {
     : null
 }
 
+// Validamos la petición y reenviamos al backend solo los datos necesarios para esa operación.
 export async function proxyBackend(request, environment, fetcher = fetch) {
   const incoming = new URL(request.url)
   if (
@@ -80,6 +87,7 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
     )
   }
 
+  // Las escrituras del navegador deben proceder del mismo sitio que recibe la petición.
   const origin = request.headers.get('origin')
   if (
     !SAFE_METHODS.has(request.method) &&
@@ -94,15 +102,15 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
     const value = request.headers.get(name)
     if (value) headers.set(name, value)
   }
-  // Never forward ChatGPT identity headers, platform cookies, authorization,
-  // caller-controlled proxy headers or any other Site secrets to the backend.
+  // La API recibe la cookie de Konea, las cabeceras permitidas y el token propio del puente.
+  // Las credenciales de ChatGPT y otras cabeceras del visitante no se reenvían.
   const cookie = sessionCookie(request.headers.get('cookie'))
   if (cookie) headers.set('cookie', cookie)
   headers.set('origin', incoming.origin)
   headers.set('x-konea-proxy-token', environment.SITES_BACKEND_TOKEN)
 
-  // Concatenate onto a fixed origin; new URL(userPath, base) can interpret
-  // an attacker-controlled // path as a different host.
+  // El origen permanece fijo: resolver una ruta que empiece por // podría
+  // interpretar esa parte como un servidor distinto.
   const upstreamUrl = `${backendOrigin}${incoming.pathname}${incoming.search}`
   let upstream
   const timeout = AbortSignal.timeout(115_000)
@@ -115,7 +123,7 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
     }
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       init.body = request.body
-      // Node's Fetch needs this for streaming request bodies; Workers accepts it.
+      // Node necesita esta opción para transmitir el cuerpo como stream; Workers también la admite.
       init.duplex = 'half'
     }
     upstream = await fetcher(upstreamUrl, init)
@@ -134,8 +142,8 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
   const isJson =
     contentType === 'application/json' || contentType.endsWith('+json')
   if ([429, 502, 503, 504].includes(upstream.status) && !isJson) {
-    // Render can return an HTML loading or protection page before Express
-    // starts. Release that stream without forwarding HTML or retrying a write.
+    // Mientras inicia Express, Render puede responder con una página HTML.
+    // Liberamos ese cuerpo y avisamos de la espera sin repetir una escritura.
     await upstream.body?.cancel().catch(() => {})
     const response = jsonError(
       503,
@@ -151,7 +159,7 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
       : response
   }
 
-  // An API redirect must not forward the session to another origin.
+  // Una redirección de la API no debe llevar la sesión a otro origen.
   if (
     upstream.status >= 300 &&
     upstream.status < 400 &&
@@ -163,6 +171,7 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
       'El servidor no pudo responder.',
     )
   }
+  // La respuesta mantiene las cabeceras útiles de archivos, con caché privada para datos de sesión.
   const responseHeaders = new Headers({
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
@@ -172,8 +181,8 @@ export async function proxyBackend(request, environment, fetcher = fetch) {
     const value = upstream.headers.get(name)
     if (value) responseHeaders.set(name, value)
   }
-  // Render's session cookie is host-only. The browser receives it from the
-  // Site origin, so Secure / HttpOnly / SameSite=Lax remain effective.
+  // El navegador recibe la cookie desde el origen del sitio. Aceptamos solo
+  // la cookie de Konea sin dominio añadido y con sus protecciones de seguridad.
   for (const value of upstream.headers.getSetCookie()) {
     if (
       value.startsWith('konea_session=') &&

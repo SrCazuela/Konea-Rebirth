@@ -1,6 +1,9 @@
+// Los datos ficticios solo pueden entrar en una base local con nombre de demo y credenciales de
+// presentación separadas.
+
 const LOCAL_DATABASE_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-/** Only an explicitly named, local demo database may receive these fixtures. */
+/** Los fixtures solo pueden escribirse en una base local con nombre reservado para la demo. */
 export function assertPublicDemoDatabase(databaseUrl: string) {
   let parsed: URL
   try {
@@ -35,6 +38,8 @@ export function assertPublicDemoDatabase(databaseUrl: string) {
   return databaseName
 }
 
+// Las dos cuentas de presentación necesitan claves largas y diferentes; este control no las
+// imprime.
 export function assertPublicDemoPasswords(input: {
   adminPassword: string | undefined
   studentPassword: string | undefined

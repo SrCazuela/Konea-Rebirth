@@ -1,3 +1,6 @@
+// Los perfiles se descubren dentro de la comunidad; las conexiones requieren reciprocidad y no
+// exponen intentos unilaterales.
+
 import {
   and,
   count,
@@ -36,8 +39,10 @@ import {
 } from '../services/post-service.js'
 
 const uuidSchema = z.string().uuid()
+// Los parámetros de búsqueda se acotan antes de usarlos para localizar perfiles.
 const searchSchema = z.string().trim().max(80).catch('')
 
+// Interpretamos el UUID del perfil antes de buscar información pública.
 function parseUserId(value: string | undefined) {
   const result = uuidSchema.safeParse(value)
   if (!result.success) {
@@ -70,6 +75,7 @@ const publicUserSelection = {
 
 type PublicUserRow = Awaited<ReturnType<typeof loadUsers>>[number]
 
+// La selección excluye campos privados de cuenta y contraseña.
 async function loadUsers(condition?: SQL) {
   return db
     .select(publicUserSelection)
@@ -80,6 +86,7 @@ async function loadUsers(condition?: SQL) {
     .limit(50)
 }
 
+// Reunimos los dos extremos de cada conexión para obtener la lista de personas conectadas.
 async function connectedUserIds(userId: string) {
   const rows = await db
     .select({
@@ -95,6 +102,7 @@ async function connectedUserIds(userId: string) {
   )
 }
 
+// Añadimos el estado de conexión que corresponde a quien está mirando el perfil.
 async function enrichUsers(rows: PublicUserRow[], currentUserId: string) {
   if (rows.length === 0) return []
   const userIds = rows.map((row) => row.id)
@@ -162,6 +170,7 @@ async function enrichUsers(rows: PublicUserRow[], currentUserId: string) {
   }))
 }
 
+// Un perfil inexistente recibe una respuesta de recurso no encontrado sin filtrar otros datos.
 async function getUserOrThrow(userId: string, currentUserId: string) {
   const rows = await loadUsers(eq(users.id, userId))
   const [user] = await enrichUsers(rows, currentUserId)
@@ -174,6 +183,7 @@ async function getUserOrThrow(userId: string, currentUserId: string) {
 export const usersRouter = Router()
 usersRouter.use(requireAuthentication)
 
+// La lista muestra conexiones ya confirmadas, sin abrir un directorio global de estudiantes.
 usersRouter.get('/connections', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const query = searchSchema.parse(request.query.q)
@@ -194,6 +204,7 @@ usersRouter.get('/connections', async (request, response) => {
   response.json({ users: await enrichUsers(rows, currentUser.id) })
 })
 
+// El visitante recibe el perfil público y el estado de relación que le corresponde.
 usersRouter.get('/:userId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const userId = parseUserId(request.params.userId)
@@ -202,6 +213,7 @@ usersRouter.get('/:userId', async (request, response) => {
   response.json({ user, posts: userPosts })
 })
 
+// El listado conserva las reglas de visibilidad de cada publicación marcada.
 usersRouter.get('/:userId/likes', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const userId = parseUserId(request.params.userId)
@@ -215,6 +227,8 @@ usersRouter.get('/:userId/likes', async (request, response) => {
   response.json({ posts: await getLikedPostsByUser(userId, currentUser) })
 })
 
+// Guardamos la intención privada y solo conectamos cuando la otra persona también ha solicitado
+// hacerlo.
 usersRouter.post('/:userId/connection-request', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const userId = parseUserId(request.params.userId)
@@ -254,6 +268,7 @@ usersRouter.post('/:userId/connection-request', async (request, response) => {
   response.json({ connectionStatus: result.status, matched: result.matched })
 })
 
+// Retiramos el intento de la cuenta actual sin notificar un rechazo unilateral.
 usersRouter.delete('/:userId/connection-request', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const userId = parseUserId(request.params.userId)
@@ -268,12 +283,16 @@ usersRouter.delete('/:userId/connection-request', async (request, response) => {
   response.json({ connectionStatus: 'none' })
 })
 
+// La eliminación afecta a la pareja y mantiene revocados los canjes que no deben recuperarla
+// después.
 usersRouter.delete('/:userId/connection', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const userId = parseUserId(request.params.userId)
   const [userOneId, userTwoId] = [currentUser.id, userId].sort()
   if (!userOneId || !userTwoId) throw new Error('Invalid connection pair')
   await db.transaction(async (transaction) => {
+    // La relación y sus revocaciones cambian juntas para que un canje antiguo no recupere la
+    // conexión.
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`${userOneId}:${userTwoId}`}))`,
     )
@@ -285,8 +304,8 @@ usersRouter.delete('/:userId/connection', async (request, response) => {
           eq(connections.userTwoId, userTwoId),
         ),
       )
-    // A consumed invitation must stay invalid after revocation, including if
-    // these people later connect again through a newly accepted invitation.
+    // Una invitación consumida y revocada debe seguir inválida aunque estas
+    // personas vuelvan a conectarse mediante otra invitación posterior.
     await transaction
       .update(qrCodes)
       .set({ usedAt: new Date(), usedById: sql`${qrCodes.ownerId}` })

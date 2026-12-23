@@ -1,19 +1,22 @@
+// El mismo motor de frames se comparte con la web y se puede probar sin Electron.
 ;(function installAnimationController(root, factory) {
   const api = factory()
   if (typeof module === 'object' && module.exports) module.exports = api
-  // Keep the browser entry available when a web bundler wraps this UMD file
-  // in CommonJS; Node's unit tests still receive only the module export.
+  // La web necesita la referencia global aunque el bundler envuelva el archivo
+  // como CommonJS; las pruebas de Node siguen usando su exportación habitual.
   if (typeof window === 'object' || typeof module === 'undefined')
     root.FocusBuddyAnimation = api
 })(typeof globalThis === 'object' ? globalThis : this, function animationApi() {
   'use strict'
 
+  // Un tiempo inválido no debe dejar al avatar cambiando frames sin parar.
   function duration(value, fallback) {
     return Number.isFinite(value) && value > 0
       ? Math.max(1, Math.round(value))
       : fallback
   }
 
+  // Aceptamos dibujos simples o descriptores con su propia duración y descartamos huecos.
   function normalizeFrames(source, fallbackDuration) {
     return (Array.isArray(source) ? source : []).flatMap((entry) => {
       if (entry === undefined || entry === null) return []
@@ -30,6 +33,7 @@
     })
   }
 
+  // Cada escena necesita una pose; el parpadeo es opcional y tiene límites propios.
   function normalizeAnimation(source) {
     const frames = normalizeFrames(source?.frames, 900)
     if (frames.length === 0)
@@ -56,10 +60,12 @@
     }
   }
 
+  // Cada personaje conserva sus tiempos aunque lleguen actualizaciones frecuentes de la sesión.
   function createAnimator(options) {
     if (!options || typeof options.onFrame !== 'function') {
       throw new TypeError('An avatar animator needs an onFrame callback')
     }
+    // Normalizamos las escenas una sola vez antes de empezar a programar cambios de imagen.
     const animations = new Map(
       Object.entries(options.animations ?? {}).map(([key, value]) => [
         key,
@@ -76,6 +82,7 @@
     const clearTimer =
       options.clearTimeout ?? ((timer) => globalThis.clearTimeout(timer))
     const random = options.random ?? Math.random
+    // Los contadores separan la pose de movimiento del parpadeo que puede superponerse.
     let state = fallbackState
     let enabled = options.enabled !== false
     let visible = options.visible !== false
@@ -88,14 +95,17 @@
     let blinkTimer = null
     let disposed = false
 
+    // La escena elegida determina las poses y los párpados que podemos mostrar.
     function currentAnimation() {
       return animations.get(state)
     }
 
+    // Un avatar oculto, desactivado o con movimiento reducido no necesita temporizadores activos.
     function canAnimate() {
       return !disposed && enabled && visible && !reducedMotion
     }
 
+    // Compartimos una copia de lectura del estado para dibujar sin modificar el controlador.
     function getSnapshot() {
       const animation = currentAnimation()
       return Object.freeze({
@@ -113,10 +123,12 @@
       })
     }
 
+    // La vista recibe la pose actual, tanto si está moviéndose como si está parpadeando.
     function emitFrame() {
       options.onFrame(getSnapshot())
     }
 
+    // Cancelamos por separado el cambio de pose y el parpadeo pendiente.
     function clearTimers() {
       if (frameTimer !== null) clearTimer(frameTimer)
       if (blinkTimer !== null) clearTimer(blinkTimer)
@@ -124,11 +136,13 @@
       blinkTimer = null
     }
 
+    // Acotamos la variación para mantener los parpadeos dentro del intervalo previsto.
     function randomUnit() {
       const value = random()
       return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0.5
     }
 
+    // Cada pose dura lo que indica su descriptor; el parpadeo pausa esta secuencia.
     function scheduleFrame() {
       const animation = currentAnimation()
       if (!canAnimate() || blinking || animation.frames.length < 2) return
@@ -141,6 +155,7 @@
       }, animation.frames[frameIndex].durationMs)
     }
 
+    // Variamos la espera para que los ojos no se cierren con un ritmo demasiado mecánico.
     function scheduleBlink() {
       const blink = currentAnimation().blink
       if (!canAnimate() || !blink) return
@@ -155,6 +170,7 @@
       }, delay)
     }
 
+    // El cierre de ojos se superpone a la pose que estaba mostrando el personaje.
     function beginBlink() {
       if (!canAnimate() || !currentAnimation().blink) return
       if (frameTimer !== null) clearTimer(frameTimer)
@@ -166,6 +182,7 @@
       scheduleBlinkFrame()
     }
 
+    // Recorremos los párpados y volvemos a abrir antes de continuar o repetir el parpadeo.
     function scheduleBlinkFrame() {
       const blink = currentAnimation().blink
       blinkTimer = setTimer(() => {
@@ -177,8 +194,8 @@
           scheduleBlinkFrame()
           return
         }
-        // Blinks are an overlay, not one more movement frame. Always restore
-        // the open frame before a double blink, the next pose, or another wait.
+        // El parpadeo se superpone al movimiento. Recuperamos la pose con ojos
+        // abiertos antes de repetirlo, cambiar de dibujo o esperar otra vez.
         blinking = false
         blinkIndex = -1
         emitFrame()
@@ -194,6 +211,7 @@
       }, blink.frames[blinkIndex].durationMs)
     }
 
+    // Un cambio real de estado limpia lo anterior y vuelve a una pose abierta.
     function resetAnimation() {
       clearTimers()
       frameIndex = 0
@@ -205,6 +223,7 @@
       scheduleBlink()
     }
 
+    // Solo reiniciamos si cambió algo; los avisos idénticos no retrasan el siguiente parpadeo.
     function update(next = {}) {
       if (disposed) return getSnapshot()
       const nextState = Object.hasOwn(next, 'state')
@@ -237,6 +256,7 @@
       return getSnapshot()
     }
 
+    // Al cerrar la vista soltamos las esperas y dejamos de emitir nuevos dibujos.
     function dispose() {
       if (disposed) return
       disposed = true

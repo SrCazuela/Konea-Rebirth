@@ -1,3 +1,5 @@
+// La subida de imágenes y la apertura de enlaces comparten sus comprobaciones del lado del navegador.
+
 import { ApiClientError, apiBaseUrl, type ErrorEnvelope } from './base'
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -19,6 +21,7 @@ export type UploadedFile = {
   url: string
 }
 
+// Rescatamos el error de la carga aunque la respuesta llegue vacía o deje de ser JSON.
 function uploadError(xhr: XMLHttpRequest) {
   let body: ErrorEnvelope = {}
   if (xhr.response && typeof xhr.response === 'object') {
@@ -39,6 +42,7 @@ function uploadError(xhr: XMLHttpRequest) {
   )
 }
 
+// Esta comprobación evita cargas innecesarias; la API vuelve a validar los bytes recibidos.
 export function validateImage(file: File) {
   if (!(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
     return 'Usa una imagen JPEG, PNG, WebP o GIF.'
@@ -49,6 +53,7 @@ export function validateImage(file: File) {
   return null
 }
 
+// XHR permite mostrar progreso de subida sin perder la cookie de sesión.
 export function uploadImage(
   file: File,
   onProgress?: (progress: number) => void,
@@ -100,6 +105,7 @@ export function uploadImage(
   })
 }
 
+// Los enlaces externos exigen HTTPS; HTTP se admite únicamente para desarrollo local.
 function isSafeHttpUrl(url: URL) {
   const isLocalHttp =
     url.protocol === 'http:' &&
@@ -109,6 +115,7 @@ function isSafeHttpUrl(url: URL) {
   )
 }
 
+// Descartamos esquemas activos y direcciones con credenciales antes de crear un enlace.
 export function safeExternalUrl(value: string | null | undefined) {
   if (!value) return null
 
@@ -120,6 +127,7 @@ export function safeExternalUrl(value: string | null | undefined) {
   }
 }
 
+// Las rutas de archivos se resuelven contra la API y se rechazan rutas ajenas al patrón esperado.
 export function absoluteUploadUrl(url: string) {
   try {
     if (!/^https?:\/\//i.test(url) && !localUploadPathPattern.test(url)) {

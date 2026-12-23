@@ -5,6 +5,7 @@ const { it } = require('node:test')
 const vm = require('node:vm')
 
 const source = readFileSync(path.join(__dirname, 'desktop.js'), 'utf8')
+// Extraemos la función del renderer real para comprobarla con dependencias controladas.
 function rendererFunction(name) {
   const expression = new RegExp(
     `(?:async )?function ${name}\\([^]*?(?=\\n(?:async )?function \\w|\\nwindow\\.setInterval)`,
@@ -14,6 +15,7 @@ function rendererFunction(name) {
   return match[0]
 }
 
+// Preparamos los dobles de prueba y su estado inicial para observar cada cambio de forma aislada.
 function fixture(responses = {}) {
   const calls = []
   const pendingTimers = new Map()
@@ -116,6 +118,7 @@ function fixture(responses = {}) {
   return { state, calls, context, pendingTimers }
 }
 
+// La reconciliación actualiza cuenta, tareas y sesiones aunque el heartbeat no haya cambiado.
 it('reconciles sessions, tasks and account changes independently of local heartbeat status', async () => {
   const { state, calls, context } = fixture({
     getCurrentUser: {
@@ -139,6 +142,7 @@ it('reconciles sessions, tasks and account changes independently of local heartb
   assert.equal(state.syncInFlight, 0)
 })
 
+// Las lecturas de fondo se agrupan y una mutación invalida sus respuestas antiguas.
 it('coalesces background refreshes and ignores snapshots invalidated by a local mutation', async () => {
   let resolveOverview
   const { state, calls, context } = fixture({
@@ -159,6 +163,7 @@ it('coalesces background refreshes and ignores snapshots invalidated by a local 
   assert.equal(state.syncInFlight, 0)
 })
 
+// Completar el bloque desde la web debe reconciliar un conflicto sin declararlo fallo de red.
 it('reconciles a heartbeat conflict after completion on the web without declaring an outage', async () => {
   const { state, calls, context } = fixture({
     transitionSession: async () => {
@@ -173,6 +178,7 @@ it('reconciles a heartbeat conflict after completion on the web without declarin
   assert.equal(state.heartbeatBusy, false)
 })
 
+// Un heartbeat espera mientras se obtiene la versión actual del resumen.
 it('does not overlap a heartbeat with a pending canonical snapshot', async () => {
   const { state, calls, context } = fixture()
   state.overview.activeSession = { id: 'session-web', status: 'active' }
@@ -181,6 +187,7 @@ it('does not overlap a heartbeat with a pending canonical snapshot', async () =>
   assert.equal(calls.length, 0)
 })
 
+// Una lectura lenta deja un solo reintento de actividad en lugar de perder los ticks.
 it('defers and coalesces heartbeat ticks until a slow canonical snapshot completes', async () => {
   let resolveOverview
   let activeState
@@ -230,6 +237,7 @@ it('defers and coalesces heartbeat ticks until a slow canonical snapshot complet
   assert.equal(state.heartbeatBusy, false)
 })
 
+// El reintento pendiente se retira si el bloque quedó pausado o se cerró la cuenta.
 it('cancels a queued heartbeat when refreshed state is paused or the account logs out', async () => {
   const { state, calls, context, pendingTimers } = fixture()
   state.overview.activeSession = { id: 'session-web', status: 'active' }
@@ -252,6 +260,7 @@ it('cancels a queued heartbeat when refreshed state is paused or the account log
   assert.equal(pendingTimers.size, 0)
 })
 
+// Una respuesta anterior a la revocación no debe devolver datos de la cuenta cerrada.
 it('does not restore stale account data after a revoked session', async () => {
   const { state, context } = fixture({
     getCurrentUser: async () => {
@@ -264,6 +273,7 @@ it('does not restore stale account data after a revoked session', async () => {
   assert.equal(state.overview, null)
 })
 
+// Una tarea se completa solo tras su confirmación, de forma independiente al bloque de estudio.
 it('completes a selected task only after explicit confirmation, independently of study completion', async () => {
   let completed = false
   const task = { id: 'task-1', title: 'Preparar guía', status: 'pending' }
@@ -291,6 +301,7 @@ it('completes a selected task only after explicit confirmation, independently of
   assert.equal(state.actionBusy, false)
 })
 
+// El compañero sigue recibiendo actualizaciones con la principal oculta, con consultas más espaciadas.
 it('keeps the floating companion synchronized while the main window is hidden without polling too often', async () => {
   const { state, context, calls } = fixture()
   context.document.visibilityState = 'hidden'

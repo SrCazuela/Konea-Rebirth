@@ -1,3 +1,5 @@
+// Importar una captura siempre pasa por una selección revisable antes de guardar.
+
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import {
   confirmAvaImport,
@@ -10,12 +12,14 @@ import {
 
 const MAX_CAPTURE_BYTES = 512 * 1_024
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown) {
   return error instanceof Error && error.message
     ? error.message
     : 'No pudimos preparar esta captura de AVA.'
 }
 
+// El resumen distingue lo nuevo, lo actualizado y lo que ya estaba importado.
 function resultMessage(result: AvaImportResult) {
   const reactivated = result.reactivatedCourses ?? 0
   const updated = result.updatedCourses ?? 0
@@ -36,6 +40,7 @@ function resultMessage(result: AvaImportResult) {
   return `${parts.join(' · ') || 'No se realizaron cambios'}.`
 }
 
+// La captura del navegador pasa por una vista previa antes de guardar información académica.
 export function AvaDomImport({ onImported }: { onImported?: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<AvaImportPreview | null>(null)
@@ -45,6 +50,7 @@ export function AvaDomImport({ onImported }: { onImported?: () => void }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  // Comprobamos tamaño y JSON antes de entregar la captura al servidor para su revisión.
   const prepareFile = async (file: File | undefined) => {
     if (!file || busy) return
     setError('')
@@ -92,17 +98,20 @@ export function AvaDomImport({ onImported }: { onImported?: () => void }) {
     }
   }
 
+  // Limpiar el input permite escoger el mismo archivo otra vez después de corregir un error.
   const loadCapture = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     void prepareFile(file)
   }
 
+  // Arrastrar un archivo utiliza la misma preparación que elegirlo desde el explorador.
   const dropCapture = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault()
     void prepareFile(event.dataTransfer.files[0])
   }
 
+  // La selección usa un Set nuevo para que React detecte el cambio de casilla.
   const toggle = (
     current: Set<string>,
     setter: (value: Set<string>) => void,
@@ -114,6 +123,7 @@ export function AvaDomImport({ onImported }: { onImported?: () => void }) {
     setter(next)
   }
 
+  // Sólo confirmamos una vista previa vigente y con al menos un elemento seleccionado.
   const confirm = async () => {
     if (!preview || busy || preview.import.status !== 'draft') return
     if (courseIds.size === 0 && activityIds.size === 0) {
@@ -140,6 +150,7 @@ export function AvaDomImport({ onImported }: { onImported?: () => void }) {
     }
   }
 
+  // El borrador remoto se descarta antes de limpiar su tarjeta local.
   const discard = async () => {
     if (!preview || busy || preview.import.status !== 'draft') {
       setPreview(null)

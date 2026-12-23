@@ -1,3 +1,5 @@
+// El cliente expresa acciones de estudio; el cálculo persistido del tiempo pertenece al servidor.
+
 import { apiRequest } from './base'
 
 export type StudyMethod =
@@ -78,11 +80,13 @@ export type CreateStudySessionInput = {
   breakDurationSeconds?: number
 }
 
+// La zona horaria permite agrupar el progreso según el día local del estudiante.
 export function getStudyOverview(timeZone: string) {
   const query = new URLSearchParams({ timeZone })
   return apiRequest<StudyOverview>(`/study/overview?${query.toString()}`)
 }
 
+// El historial usa un cursor y filtros opcionales para cargarlo por partes.
 export async function getStudySessions(input?: {
   limit?: number
   cursor?: string
@@ -98,6 +102,7 @@ export async function getStudySessions(input?: {
   )
 }
 
+// El identificador de la petición permite al servidor reconocer un inicio repetido.
 export function createStudySession(input: CreateStudySessionInput) {
   return apiRequest<{ session: StudySession; idempotent: boolean }>(
     '/study/sessions',
@@ -108,6 +113,7 @@ export function createStudySession(input: CreateStudySessionInput) {
   )
 }
 
+// Enviamos la acción de la sesión; el servidor calcula el tiempo que corresponde guardar.
 export async function updateStudySession(
   sessionId: string,
   action: 'pause' | 'resume' | 'complete' | 'cancel' | 'heartbeat',
@@ -122,6 +128,7 @@ export async function updateStudySession(
   return result.session
 }
 
+// Los eventos permiten revisar el recorrido de inicio, pausas y cierre de la sesión.
 export function getStudySessionEvents(sessionId: string) {
   return apiRequest<{
     events: Array<{

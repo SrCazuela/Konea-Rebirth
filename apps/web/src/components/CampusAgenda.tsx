@@ -1,3 +1,5 @@
+// La agenda del inicio resume la información académica de la cuenta.
+
 import { useEffect, useState } from 'react'
 import { getAcademicDashboard, type AcademicDashboard } from '../api/academic'
 import './CampusAgenda.css'
@@ -7,12 +9,15 @@ const dueDate = new Intl.DateTimeFormat('es-CL', {
   month: 'short',
 })
 
+// La agenda del inicio muestra una síntesis de pendientes sin duplicar su edición completa.
 export function CampusAgenda() {
   const [dashboard, setDashboard] = useState<AcademicDashboard | null>(null)
   const [failed, setFailed] = useState(false)
+  // El refresco acompaña el foco de la página y se detiene cuando se retira la agenda.
   useEffect(() => {
     let active = true
     let inFlight = false
+    // El resumen se consulta sólo mientras está visible y no mantiene dos lecturas simultáneas.
     const refresh = () => {
       if (document.visibilityState !== 'visible' || inFlight) return
       inFlight = true

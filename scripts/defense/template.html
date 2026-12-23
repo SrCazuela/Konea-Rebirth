@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="color-scheme" content="light" />
+    <title>Konea · Preparar mi defensa</title>
+    <style>
+      __DEFENSE_STYLE__
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#detail">Ir al contenido del tema</a>
+    <div class="app-shell">
+      <header class="page-header">
+        <div class="brand-line">
+          <span class="brand-mark" aria-hidden="true">K</span
+          ><span
+            >Konea <span class="brand-divider">/</span> Preparar mi
+            defensa</span
+          ><span class="local-badge">Versión local</span>
+        </div>
+        <div class="heading-row">
+          <div>
+            <p class="eyebrow">ENTENDER, ENCONTRAR Y EXPLICAR</p>
+            <h1>El proyecto, con el código a mano</h1>
+            <p class="header-intro">
+              Busca un tema, sigue su recorrido y encuentra la evidencia para
+              explicarlo con tus palabras.
+            </p>
+          </div>
+          <div class="practice-controls">
+            <button
+              id="rehearsal-toggle"
+              class="button button-outline"
+              type="button"
+              aria-pressed="false"
+            >
+              Activar modo ensayo</button
+            ><button
+              id="random-question"
+              class="button button-primary"
+              type="button"
+            >
+              Practicar una pregunta
+            </button>
+          </div>
+        </div>
+        <div
+          id="project-meta"
+          class="project-meta"
+          aria-label="Datos de esta guía"
+        ></div>
+      </header>
+      <nav class="view-nav" aria-label="Secciones de preparación">
+        <button
+          type="button"
+          data-mode="topics"
+          class="view-button"
+          aria-current="page"
+        >
+          Explorar el código
+        </button>
+        <button type="button" data-mode="learning" class="view-button">
+          Ruta de estudio
+        </button>
+        <button type="button" data-mode="questions" class="view-button">
+          Preguntas del PDF
+        </button>
+        <button type="button" data-mode="tests" class="view-button">
+          Mapa de pruebas
+        </button>
+        <button type="button" data-mode="glossary" class="view-button">
+          Glosario
+        </button>
+      </nav>
+      <div class="workspace">
+        <aside
+          class="browser-panel"
+          aria-label="Buscar y seleccionar contenido"
+        >
+          <div class="browser-tools">
+            <label class="field-label" for="search"
+              >Buscar en esta sección</label
+            >
+            <input
+              id="search"
+              type="search"
+              placeholder="Contraseñas, Zod, crear una tarea…"
+              autocomplete="off"
+            />
+            <div class="filter-row">
+              <div class="filter-field">
+                <label for="category">Categoría</label
+                ><select id="category">
+                  <option value="">Todas las categorías</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="review-filter">Repaso</label
+                ><select id="review-filter">
+                  <option value="all">Todo</option>
+                  <option value="pending">Por repasar</option>
+                  <option value="done">Repasado</option>
+                </select>
+              </div>
+            </div>
+            <p
+              id="result-count"
+              class="result-count"
+              role="status"
+              aria-live="polite"
+            ></p>
+          </div>
+          <div id="item-list" class="item-list"></div>
+          <p class="browser-footnote">
+            El mapa apunta al código real. Una prueba presente no significa que
+            se haya ejecutado hoy.
+          </p>
+        </aside>
+        <main
+          id="detail"
+          class="detail-panel"
+          tabindex="-1"
+          aria-label="Contenido seleccionado"
+        ></main>
+      </div>
+      <footer class="page-footer">
+        <span
+          >Lectura y estudio: no inicia la aplicación, no consulta la base y no
+          usa credenciales.</span
+        ><span id="storage-status"
+          >Tus apuntes y marcas se guardan en este navegador.</span
+        >
+      </footer>
+    </div>
+    <div
+      id="announcement"
+      class="toast"
+      role="status"
+      aria-live="polite"
+      hidden
+    ></div>
+    <script id="defense-data" type="application/json">
+      __DEFENSE_DATA__
+    </script>
+    <script>
+      __DEFENSE_CLIENT__
+    </script>
+  </body>
+</html>

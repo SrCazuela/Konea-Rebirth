@@ -1,3 +1,4 @@
+// Probamos el puente con respuestas simuladas: sesión, orígenes, errores y archivos binarios.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -12,6 +13,7 @@ const environment = {
 }
 const site = 'https://konea.example.chatgpt.site'
 
+// Revisamos protocolo, servidor y forma de la URL antes de permitir que una petición salga del sitio.
 test('only the configured Render HTTPS origin is accepted', () => {
   assert.equal(
     validateBackendOrigin(environment.KONEA_BACKEND_ORIGIN),
@@ -29,6 +31,7 @@ test('only the configured Render HTTPS origin is accepted', () => {
     assert.throws(() => validateBackendOrigin(invalid))
 })
 
+// La prueba separa la sesión de Konea de otras cookies y rechaza valores ambiguos.
 test('only the Konea cookie is forwarded, rejecting duplicate or invalid values', () => {
   assert.equal(
     sessionCookie(
@@ -40,6 +43,7 @@ test('only the Konea cookie is forwarded, rejecting duplicate or invalid values'
   assert.equal(sessionCookie('konea_session=abc,unknown=secret'), null)
 })
 
+// Comprobamos el recorrido del cuerpo y de la sesión sin reenviar credenciales de la plataforma.
 test('streamed bodies and cookie responses preserve login without platform credentials', async () => {
   const request = new Request(`${site}/api/v1/auth/login?test=1`, {
     method: 'POST',
@@ -91,6 +95,7 @@ test('streamed bodies and cookie responses preserve login without platform crede
   assert.deepEqual(await response.json(), { ok: true })
 })
 
+// Una escritura desde otro origen debe terminar en el puente, antes de llamar a la API.
 test('cross-origin writes never reach the backend', async () => {
   const response = await proxyBackend(
     new Request(`${site}/api/v1/posts`, {
@@ -106,12 +111,14 @@ test('cross-origin writes never reach the backend', async () => {
   assert.equal(response.status, 403)
 })
 
+// La configuración incompleta se comunica al cliente sin incluir sus valores privados.
 test('missing configuration returns an actionable error without leaking secrets', async () => {
   const response = await proxyBackend(new Request(`${site}/api/v1/auth/me`), {})
   assert.equal(response.status, 503)
   assert.equal((await response.json()).error.code, 'HOSTING_NOT_CONFIGURED')
 })
 
+// Simulamos fallos y redirecciones para comprobar que el puente conserva el control del destino.
 test('backend failures and redirects do not leak credentials or redirect the visitor', async () => {
   const request = new Request(`${site}/api/v1/auth/me`)
   const unavailable = await proxyBackend(request, environment, () => {
@@ -126,6 +133,7 @@ test('backend failures and redirects do not leak credentials or redirect the vis
   assert.equal(redirect.headers.get('location'), null)
 })
 
+// Las cookies de respuesta deben pertenecer a Konea y conservar sus protecciones previstas.
 test('only secure, host-only Konea response cookies can reach the browser', async () => {
   for (const cookie of [
     'platform_session=secret; Secure; HttpOnly',
@@ -141,6 +149,7 @@ test('only secure, host-only Konea response cookies can reach the browser', asyn
   }
 })
 
+// Las descargas mantienen sus cabeceras; una petición HEAD devuelve solo información del recurso.
 test('images and HEAD replies retain status and file headers', async () => {
   const response = await proxyBackend(
     new Request(`${site}/api/v1/uploads/files/image.png`, { method: 'HEAD' }),
@@ -160,6 +169,7 @@ test('images and HEAD replies retain status and file headers', async () => {
   assert.equal(await response.text(), '')
 })
 
+// Una página HTML de espera no se muestra como si fuera JSON ni provoca una segunda escritura.
 test('infrastructure HTML errors become a safe starting response without replaying writes', async () => {
   for (const status of [429, 502, 503, 504]) {
     let fetchCount = 0
@@ -210,6 +220,7 @@ test('infrastructure HTML errors become a safe starting response without replayi
   }
 })
 
+// Los errores ya definidos por la API conservan su código y el plazo de reintento.
 test('JSON API limits and other structured errors keep their own codes and retry headers', async () => {
   for (const [status, contentType] of [
     [429, 'application/json; charset=utf-8'],
@@ -235,6 +246,7 @@ test('JSON API limits and other structured errors keep their own codes and retry
   }
 })
 
+// La comprobación compara los bytes recibidos para detectar alteraciones de una descarga correcta.
 test('successful binary downloads pass through unchanged', async () => {
   const bytes = new Uint8Array([0, 255, 137, 80, 78, 71, 13, 10])
   const response = await proxyBackend(
@@ -251,6 +263,7 @@ test('successful binary downloads pass through unchanged', async () => {
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes)
 })
 
+// Incluso al fallar el alojamiento, HEAD libera la respuesta remota y mantiene el cuerpo vacío.
 test('HEAD infrastructure failures release the upstream and return no body', async () => {
   let cancelled = false
   const response = await proxyBackend(

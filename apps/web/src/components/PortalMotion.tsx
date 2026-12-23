@@ -1,7 +1,10 @@
+// Las animaciones de sección y diálogo quedan acotadas a sus contenedores.
+
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { gsap } from 'gsap'
 import './PortalMotion.css'
 
+// Cada cambio de sección puede tener una entrada breve, acotada al contenido del portal.
 export function PortalMotionStage({
   routeKey,
   enabled,
@@ -13,6 +16,7 @@ export function PortalMotionStage({
 }) {
   const container = useRef<HTMLDivElement>(null)
 
+  // GSAP respeta movimiento reducido y revierte sus cambios al desmontar esta sección.
   useLayoutEffect(() => {
     const root = container.current
     if (!root || !enabled) return
@@ -31,6 +35,7 @@ export function PortalMotionStage({
       )
 
       const animated = new WeakSet<Element>()
+      // Los modales nuevos se animan una sola vez mientras permanezcan en el contenedor.
       const animateDialogs = () => {
         root
           .querySelectorAll<HTMLElement>('[role="dialog"]')

@@ -1,3 +1,6 @@
+// El servidor calcula el tiempo de estudio y registra sus transiciones. El cliente envía
+// acciones, no un total de minutos para confiar a ciegas.
+
 import { and, asc, desc, eq, lt, ne, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -25,6 +28,8 @@ const studyMethods = [
 const studyStatuses = ['active', 'paused', 'completed', 'cancelled'] as const
 const HEARTBEAT_GRACE_SECONDS = 90
 
+// Flowtime usa duración planificada cero; los otros métodos requieren al menos un minuto y
+// mantienen límites de duración.
 const createSessionSchema = z
   .strictObject({
     clientRequestId: z.string().uuid(),
@@ -53,16 +58,19 @@ const createSessionSchema = z
     }
   })
 
+// El cliente elige una acción de sesión; el tiempo acumulado lo calcula el servidor.
 const transitionSchema = z.strictObject({
   action: z.enum(['heartbeat', 'pause', 'resume', 'complete', 'cancel']),
 })
 
+// La paginación y el estado del historial quedan acotados antes de consultar PostgreSQL.
 const listQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().datetime({ offset: true }).optional(),
   status: z.enum(studyStatuses).optional(),
 })
 
+// El panel recibe una zona horaria explícita para agrupar sus fechas de manera consistente.
 const overviewQuerySchema = z.strictObject({
   timeZone: z.string().trim().min(1).max(100).default('America/Santiago'),
 })
@@ -75,6 +83,8 @@ type SessionRecord = {
 
 type CreateSessionInput = z.infer<typeof createSessionSchema>
 
+// Validamos filtros y paginación antes de construir la consulta, con errores de campo
+// reconocibles.
 function parseQuery<TSchema extends z.ZodType>(
   schema: TSchema,
   query: unknown,
@@ -93,6 +103,7 @@ function parseQuery<TSchema extends z.ZodType>(
   return result.data
 }
 
+// Pedimos a Intl que reconozca la zona antes de usarla para separar días y calcular rachas.
 function ensureValidTimeZone(timeZone: string) {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date())
@@ -105,6 +116,7 @@ function ensureValidTimeZone(timeZone: string) {
   }
 }
 
+// La clave del día se calcula en la zona elegida, no con el cambio de fecha de UTC.
 function localDateKey(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
@@ -118,18 +130,22 @@ function localDateKey(date: Date, timeZone: string) {
   return `${values.year}-${values.month}-${values.day}`
 }
 
+// Desplazamos una fecha de calendario usando el mediodía UTC para evitar cruces por la hora
+// local.
 function moveDateKey(dateKey: string, days: number) {
   const date = new Date(`${dateKey}T12:00:00.000Z`)
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
 
+// Usamos el lunes como inicio de semana para agrupar los minutos del panel.
 function startOfWeek(dateKey: string) {
   const date = new Date(`${dateKey}T12:00:00.000Z`)
   const daysSinceMonday = (date.getUTCDay() + 6) % 7
   return moveDateKey(dateKey, -daysSinceMonday)
 }
 
+// Distinguimos la mejor racha histórica de la racha que continúa hoy o desde ayer.
 function calculateStreaks(dateKeys: string[], today: string) {
   const sorted = [...new Set(dateKeys)].sort()
   let bestStreakDays = 0
@@ -153,6 +169,7 @@ function calculateStreaks(dateKeys: string[], today: string) {
   return { currentStreakDays, bestStreakDays }
 }
 
+// Solo sumamos tiempo activo hasta el margen permitido desde el último heartbeat.
 function effectiveFocusedSeconds(
   session: typeof studySessions.$inferSelect,
   now = new Date(),
@@ -173,6 +190,7 @@ function effectiveFocusedSeconds(
   return session.focusedSeconds + activeSeconds
 }
 
+// Una sesión sin señales recientes deja de contar como actividad continua.
 function isHeartbeatStale(
   session: typeof studySessions.$inferSelect,
   now: Date,
@@ -184,14 +202,20 @@ function isHeartbeatStale(
   )
 }
 
+// La pausa se fecha en el límite de actividad permitido, aunque el servidor detecte el abandono
+// después.
 function stalePauseAt(session: typeof studySessions.$inferSelect, now: Date) {
   const timeoutAt =
     session.lastHeartbeatAt.getTime() + HEARTBEAT_GRACE_SECONDS * 1_000
   return new Date(Math.min(now.getTime(), timeoutAt))
 }
 
+// Bloqueamos la sesión antes de pausarla para que dos consultas no registren dos veces el mismo
+// cambio.
 async function pauseStaleCurrentSession(userId: string, now: Date) {
   await db.transaction(async (transaction) => {
+    // Bloqueamos la sesión abandonada y guardamos su pausa junto al evento que explica el
+    // tiempo acumulado.
     await transaction.execute(
       sql`select id from ${studySessions} where ${studySessions.userId} = ${userId} and ${studySessions.status} = 'active' for update`,
     )
@@ -229,6 +253,7 @@ async function pauseStaleCurrentSession(userId: string, now: Date) {
   })
 }
 
+// Presentamos la sesión con sus tiempos efectivos y los nombres asociados para el cliente.
 function serializeSession(record: SessionRecord, now = new Date()) {
   const { session, courseName, taskTitle } = record
   const effective = effectiveFocusedSeconds(session, now)
@@ -246,6 +271,8 @@ function serializeSession(record: SessionRecord, now = new Date()) {
   }
 }
 
+// Compartimos las columnas de sesión y sus vínculos para que las consultas devuelvan la misma
+// forma.
 function sessionSelection() {
   return {
     session: studySessions,
@@ -254,6 +281,7 @@ function sessionSelection() {
   }
 }
 
+// La búsqueda incluye al propietario para que un identificador ajeno no abra otra sesión.
 async function findSession(userId: string, sessionId: string) {
   const [record] = await db
     .select(sessionSelection())
@@ -267,6 +295,8 @@ async function findSession(userId: string, sessionId: string) {
   return record ?? null
 }
 
+// Reconocemos un reintento por la clave del cliente y la cuenta, no solo por el instante de la
+// petición.
 async function findSessionByClientRequest(userId: string, requestId: string) {
   const [record] = await db
     .select(sessionSelection())
@@ -283,6 +313,7 @@ async function findSessionByClientRequest(userId: string, requestId: string) {
   return record ?? null
 }
 
+// Reusar la clave de una petición solo es válido si sus datos describen la misma sesión.
 function ensureIdempotentSessionRequest(
   record: SessionRecord,
   input: CreateSessionInput,
@@ -309,6 +340,7 @@ function ensureIdempotentSessionRequest(
   }
 }
 
+// Comprobamos materia, tarea y su relación antes de vincularlas a un bloque de estudio.
 async function resolveOwnedLinks(
   userId: string,
   courseId: string | null,
@@ -368,6 +400,8 @@ async function resolveOwnedLinks(
   return { courseId: resolvedCourseId, taskId }
 }
 
+// El resumen aplica en SQL el mismo margen de heartbeat que la presentación de una sesión
+// individual.
 const effectiveSecondsSql = sql<number>`case
   when ${studySessions.status} = 'active' and ${studySessions.activeStartedAt} is not null
     then ${studySessions.focusedSeconds} + greatest(0, floor(extract(epoch from (least(current_timestamp, ${studySessions.lastHeartbeatAt} + interval '90 seconds') - ${studySessions.activeStartedAt}))))::int
@@ -377,6 +411,7 @@ end`
 export const studyRouter = Router()
 studyRouter.use(requireAuthentication)
 
+// El panel agrupa el tiempo y las rachas de esta cuenta en la zona horaria elegida.
 studyRouter.get('/overview', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const { timeZone } = parseQuery(overviewQuerySchema, request.query)
@@ -509,6 +544,7 @@ studyRouter.get('/overview', async (request, response) => {
   })
 })
 
+// El historial se pagina y filtra dentro de las sesiones del propio usuario.
 studyRouter.get('/sessions', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseQuery(listQuerySchema, request.query)
@@ -534,6 +570,7 @@ studyRouter.get('/sessions', async (request, response) => {
   })
 })
 
+// Los eventos se consultan después de comprobar la propiedad de la sesión.
 studyRouter.get('/sessions/:sessionId/events', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const sessionId = parseId(
@@ -561,6 +598,8 @@ studyRouter.get('/sessions/:sessionId/events', async (request, response) => {
   response.json({ events })
 })
 
+// La clave de petición vuelve seguro el reintento; los índices impiden abrir dos sesiones
+// actuales para la misma cuenta.
 studyRouter.post('/sessions', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(createSessionSchema, request.body)
@@ -583,6 +622,8 @@ studyRouter.post('/sessions', async (request, response) => {
   let createdId: string
   try {
     createdId = await db.transaction(async (transaction) => {
+      // La sesión nueva y su evento de inicio se confirman juntos; los índices resuelven los
+      // reintentos concurrentes.
       const [created] = await transaction
         .insert(studySessions)
         .values({
@@ -636,6 +677,8 @@ studyRouter.post('/sessions', async (request, response) => {
     .json({ session: serializeSession(created, now), idempotent: false })
 })
 
+// Bloqueamos la sesión, validamos la transición y calculamos el tiempo con el reloj del
+// servidor.
 studyRouter.patch('/sessions/:sessionId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const sessionId = parseId(
@@ -646,6 +689,8 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
   const now = new Date()
 
   await db.transaction(async (transaction) => {
+    // Bloqueamos la sesión antes de sumar tiempo y guardamos la transición con su evento,
+    // cuando corresponde.
     await transaction.execute(
       sql`select id from ${studySessions} where ${studySessions.id} = ${sessionId} and ${studySessions.userId} = ${currentUser.id} for update`,
     )
@@ -707,6 +752,8 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
       return
     }
 
+    // Los reintentos equivalentes ya se resolvieron arriba; ahora comprobamos que el cambio de
+    // estado esté permitido.
     const permitted =
       (action === 'heartbeat' && session.status === 'active') ||
       (action === 'pause' && session.status === 'active') ||
@@ -723,6 +770,8 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
       )
     }
 
+    // El incremento se calcula con los instantes del servidor. El cliente no puede mandar
+    // minutos ya sumados.
     const activeDelta =
       session.status === 'active' && session.activeStartedAt
         ? Math.max(
@@ -734,6 +783,8 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
         : 0
     const focusedSeconds = session.focusedSeconds + activeDelta
 
+    // El heartbeat consolida el tramo activo y renueva su referencia para que el siguiente
+    // incremento no vuelva a contarlo.
     if (action === 'heartbeat') {
       await transaction
         .update(studySessions)
@@ -746,6 +797,7 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
         .where(eq(studySessions.id, sessionId))
       return
     } else if (action === 'pause') {
+      // Al pausar conservamos lo acumulado y retiramos el inicio activo hasta una reanudación.
       await transaction
         .update(studySessions)
         .set({
@@ -757,6 +809,8 @@ studyRouter.patch('/sessions/:sessionId', async (request, response) => {
         })
         .where(eq(studySessions.id, sessionId))
     } else if (action === 'resume') {
+      // Reanudar abre un tramo activo nuevo; la pausa no se convierte en tiempo de
+      // concentración.
       await transaction
         .update(studySessions)
         .set({

@@ -1,3 +1,6 @@
+// Las solicitudes y reportes ficticios muestran el trabajo de administración sin representar
+// incidentes de personas reales.
+
 import { and, eq, inArray } from 'drizzle-orm'
 import { env } from '../config/env.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
@@ -20,13 +23,23 @@ import {
 
 const LOCAL_DATABASE_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+// Los identificadores del escenario son reproducibles para reconocer sus propios registros en
+// cada arranque.
 const stableId = (namespace: string, sequence: number) =>
   `${namespace}000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`
 
+// Reservamos identificadores de solicitudes para que repetir el seed no produzca casos
+// duplicados.
 const requestId = (sequence: number) => stableId('e1', sequence)
+// Los eventos de seguimiento de la demo también necesitan una identidad reproducible.
 const requestEventId = (sequence: number) => stableId('e2', sequence)
+// Los reportes ficticios mantienen identificadores reservados para distinguirlos del contenido
+// de uso normal.
 const reportId = (sequence: number) => stableId('e3', sequence)
+// La publicación pendiente de revisión se identifica de forma estable dentro del escenario.
 const moderationPostId = (sequence: number) => stableId('e4', sequence)
+// Los avisos de demostración se reconocen al repetir el seed para evitar llenar la bandeja con
+// copias.
 const notificationId = (sequence: number) => stableId('e5', sequence)
 
 type DemoPerson = {
@@ -36,6 +49,7 @@ type DemoPerson = {
   displayName: string
 }
 
+// Este seed se detiene si el entorno o el host no corresponden al desarrollo local.
 function assertLocalDevelopmentDatabase() {
   if (env.NODE_ENV !== 'development') {
     throw new Error(
@@ -64,6 +78,7 @@ function assertLocalDevelopmentDatabase() {
   }
 }
 
+// Buscamos una cuenta administrativa elegible para asignar el seguimiento del escenario.
 async function findAdmin(): Promise<DemoPerson> {
   const admins = await db
     .select({
@@ -93,14 +108,18 @@ async function findAdmin(): Promise<DemoPerson> {
   return selected
 }
 
+// Las solicitudes de ejemplo usan horas relativas para conservar una secuencia comprensible.
 function hoursAgo(reference: Date, hours: number) {
   return new Date(reference.getTime() - hours * 60 * 60 * 1_000)
 }
 
+// Colocamos la siguiente respuesta después del evento que la precede.
 function minutesAfter(reference: Date, minutes: number) {
   return new Date(reference.getTime() + minutes * 60 * 1_000)
 }
 
+// El escenario administrativo necesita los perfiles sociales antes de enlazar sus solicitudes y
+// reportes.
 async function assertSocialDemoDependencies() {
   const requiredUserIds = [
     SOCIAL_DEMO_USER_IDS.vale,
@@ -149,6 +168,8 @@ async function assertSocialDemoDependencies() {
   }
 }
 
+// Cargamos casos ficticios con estados e historiales distintos para recorrer la bandeja
+// administrativa.
 export async function seedCapstoneDemoRequests() {
   assertLocalDevelopmentDatabase()
   const mainStudent = await findCapstoneDemoStudent()

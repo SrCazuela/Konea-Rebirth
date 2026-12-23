@@ -1,3 +1,5 @@
+// El acceso a la cuenta comparte un modal con navegación por teclado y errores por campo.
+
 import {
   useEffect,
   useId,
@@ -30,6 +32,7 @@ const fieldMessages: Record<string, string> = {
   displayName: 'Ingresa un nombre de entre 2 y 100 caracteres.',
 }
 
+// La respuesta por campo se transforma en el mensaje que acompaña al control correspondiente.
 function getFieldError(
   fields: Record<string, string[] | undefined> | undefined,
   field: string,
@@ -37,6 +40,7 @@ function getFieldError(
   return fields?.[field]?.[0] ? fieldMessages[field] : undefined
 }
 
+// El ojo refleja si la contraseña está visible sin leer su contenido.
 function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -54,6 +58,7 @@ function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
   )
 }
 
+// Ingreso y registro comparten modal, pero conservan sus reglas y su envío únicos.
 export function AuthDialog({
   mode,
   onModeChange,
@@ -72,6 +77,7 @@ export function AuthDialog({
     Record<string, string[] | undefined> | undefined
   >()
 
+  // Al desmontar el diálogo cancelamos su petición para no actualizar un formulario que ya se cerró.
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -80,6 +86,7 @@ export function AuthDialog({
     }
   }, [])
 
+  // La espera por el servidor se puede cancelar; un envío ya iniciado se trata con más cuidado.
   function closeDialog() {
     if (submitting && !waitingForServer) return
     requestController.current?.abort()
@@ -92,6 +99,7 @@ export function AuthDialog({
     closeDisabled: submitting && !waitingForServer,
   })
 
+  // Cambiar entre ingreso y registro limpia los errores y vuelve a ocultar la contraseña.
   function switchMode(nextMode: AuthMode) {
     if (submitting || nextMode === mode) return
     setError(null)
@@ -100,6 +108,7 @@ export function AuthDialog({
     onModeChange(nextMode)
   }
 
+  // Las flechas, Home y End recorren las pestañas sin obligar a utilizar el ratón.
   function handleTabKey(event: KeyboardEvent<HTMLButtonElement>) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
     event.preventDefault()
@@ -117,10 +126,12 @@ export function AuthDialog({
       ?.focus()
   }
 
+  // Un clic dentro del formulario no debe confundirse con cerrar el fondo del modal.
   function closeFromBackdrop(event: MouseEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) closeDialog()
   }
 
+  // Cada envío obtiene su cancelación y distingue la espera del servidor de la validación de credenciales.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting) return
@@ -216,6 +227,7 @@ export function AuthDialog({
           </svg>
         </button>
 
+        {/* La columna de bienvenida conserva la identidad visual de Konea. */}
         <aside className="auth-story" aria-label="Tu espacio en Konea">
           <p className="auth-story__eyebrow">
             <span aria-hidden="true" /> Tu campus, contigo
@@ -297,6 +309,7 @@ export function AuthDialog({
             <KoneaLogo width={124} />
           </div>
 
+          {/* Ingreso y registro comparten pestañas con selección visible. */}
           <div
             className="auth-mode-tabs"
             role="tablist"
@@ -370,6 +383,7 @@ export function AuthDialog({
               </p>
             ) : null}
 
+            {/* El formulario mantiene una separación regular entre controles. */}
             <form
               key={mode}
               className="auth-form"
@@ -551,6 +565,7 @@ export function AuthDialog({
             </form>
           </div>
 
+          {/* La información de privacidad cierra el formulario con menor énfasis. */}
           <p className="dialog-footnote">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path

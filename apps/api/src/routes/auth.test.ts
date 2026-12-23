@@ -1,3 +1,6 @@
+// Usamos agentes con cookies independientes para comprobar el registro, el acceso y el rechazo
+// de credenciales inválidas.
+
 import { randomUUID } from 'node:crypto'
 import { inArray } from 'drizzle-orm'
 import request from 'supertest'
@@ -10,6 +13,8 @@ type TestAccount = ReturnType<typeof createTestAccount>
 
 const createdEmails: string[] = []
 
+// Generamos datos de registro únicos y conservamos las referencias necesarias para limpiar al
+// terminar.
 function createTestAccount() {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   const account = {
@@ -26,6 +31,7 @@ function createTestAccount() {
 describe('authentication API', () => {
   const app = createApp()
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     if (createdEmails.length > 0) {
       await db.delete(users).where(inArray(users.email, createdEmails))
@@ -33,6 +39,7 @@ describe('authentication API', () => {
     await closeDatabaseConnection()
   })
 
+  // El registro crea la cuenta y una cookie cuya sesión puede revocarse desde la API.
   it('registers a student and maintains a revocable cookie session', async () => {
     const account = createTestAccount()
     const agent = request.agent(app)
@@ -63,6 +70,7 @@ describe('authentication API', () => {
     expect(afterLogout.body.error.code).toBe('AUTHENTICATION_REQUIRED')
   })
 
+  // Contrastamos un acceso válido con otro de contraseña incorrecta usando el mismo flujo HTTP.
   it('logs in with valid credentials and rejects an incorrect password', async () => {
     const account = createTestAccount()
     await request(app).post('/api/v1/auth/register').send(account).expect(201)
@@ -85,6 +93,7 @@ describe('authentication API', () => {
     expect(login.headers['set-cookie']?.[0]).toContain('konea_session=')
   })
 
+  // Las mayúsculas del nombre de usuario no deben impedir un acceso válido.
   it('logs in with a case-insensitive username', async () => {
     const account = createTestAccount()
     await request(app).post('/api/v1/auth/register').send(account).expect(201)
@@ -102,6 +111,7 @@ describe('authentication API', () => {
     expect(login.headers['set-cookie']?.[0]).toContain('konea_session=')
   })
 
+  // El registro debe detener duplicados y datos inválidos antes de crear otra cuenta.
   it('rejects duplicate accounts and malformed registration data', async () => {
     const account = createTestAccount()
     await request(app).post('/api/v1/auth/register').send(account).expect(201)

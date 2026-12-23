@@ -1,3 +1,5 @@
+// La bandeja sincroniza sus lecturas con el contador que se muestra en el portal.
+
 import {
   useCallback,
   useEffect,
@@ -29,10 +31,12 @@ const dateFormatter = new Intl.DateTimeFormat('es-CL', {
   timeStyle: 'short',
 })
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+// Convertimos la fecha recibida de la API antes de mostrarla al usuario.
 function formatDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -40,6 +44,7 @@ function formatDate(value: string) {
     : dateFormatter.format(date)
 }
 
+// Cada tipo de notificación tiene un indicador visual junto a su descripción.
 function NotificationGlyph({ type }: { type: NotificationType }) {
   const paths: Record<NotificationType, ReactNode> = {
     connection: (
@@ -98,6 +103,7 @@ function NotificationGlyph({ type }: { type: NotificationType }) {
   )
 }
 
+// Convertimos el destino conocido a una acción del portal, sin navegar a entradas arbitrarias.
 function notificationDestination(notification: KoneaNotification) {
   const href = notification.href ?? ''
   const separator = href.indexOf(':')
@@ -108,6 +114,7 @@ function notificationDestination(notification: KoneaNotification) {
   }
 }
 
+// La bandeja coordina filtros, lecturas y navegación con el contador global de la campana.
 export function Notifications({
   unreadCount,
   onUnreadCountChange,
@@ -128,6 +135,7 @@ export function Notifications({
   const loadingRef = useRef(true)
   const mutationCountRef = useRef(0)
 
+  // La versión de cada consulta protege la lista de respuestas recibidas fuera de orden.
   const loadNotifications = useCallback(
     async ({ silent = false } = {}) => {
       const requestId = ++requestRef.current
@@ -158,8 +166,10 @@ export function Notifications({
     [onUnreadCountChange],
   )
 
+  // La bandeja refresca sus datos al recuperar foco y limpia todos los eventos al cerrarse.
   useEffect(() => {
     const initialTimer = window.setTimeout(() => void loadNotifications(), 0)
+    // El sondeo espera a que termine una lectura o mutación para no recuperar contadores anteriores.
     const refreshSilently = () => {
       if (
         document.visibilityState !== 'visible' ||
@@ -184,6 +194,7 @@ export function Notifications({
     }
   }, [loadNotifications])
 
+  // El filtro de no leídas deriva de la misma lista para conservar un contador coherente.
   const visibleNotifications = useMemo(
     () =>
       filter === 'unread'
@@ -192,6 +203,7 @@ export function Notifications({
     [filter, notifications],
   )
 
+  // La tarjeta cambia de aspecto con el mismo instante de lectura que usa el estado local.
   const markAsReadLocally = (notificationId: string) => {
     setNotifications((current) =>
       current.map((notification) =>
@@ -202,6 +214,7 @@ export function Notifications({
     )
   }
 
+  // La lectura se confirma antes de navegar y actualizar el contador compartido.
   const openNotification = async (notification: KoneaNotification) => {
     if (busyId || mutationCountRef.current > 0) return
     mutationCountRef.current += 1
@@ -239,6 +252,7 @@ export function Notifications({
     }
   }
 
+  // La lectura masiva invalida consultas anteriores para que no reaparezcan elementos sin leer.
   const markAll = async () => {
     if (!unreadCount || markingAll || mutationCountRef.current > 0) return
     mutationCountRef.current += 1
@@ -267,6 +281,7 @@ export function Notifications({
 
   return (
     <div className="notifications-layout">
+      {/* Filtros y lectura masiva comparten la cabecera de la bandeja. */}
       <section className="notifications-toolbar">
         <div className="notifications-tabs" aria-label="Filtrar notificaciones">
           <button

@@ -1,3 +1,4 @@
+# PostgreSQL local conserva sus datos en un volumen del proyecto.
 name: konea-rebirth
 
 services:
@@ -7,10 +8,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # El puerto se publica solo en loopback para el desarrollo en este equipo.
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    # El volumen permite conservar la base al detener o volver a crear el contenedor.
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Los iniciadores esperan esta comprobación antes de aplicar migraciones.
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
       interval: 5s

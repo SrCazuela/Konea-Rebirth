@@ -1,3 +1,6 @@
+// Antes de sembrar datos personales de la presentación, identificamos a qué estudiante
+// pertenece el escenario existente.
+
 import {
   and,
   count,
@@ -34,6 +37,8 @@ const DEMO_STUDY_SESSION_IDS = Array.from(
     `d3a00000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
 )
 
+// Buscamos los registros reservados del escenario para no asignar una presentación existente a
+// otra cuenta.
 async function findExistingScenarioOwnerId() {
   const [chatOwners, requestOwners, sessionOwners] = await Promise.all([
     db
@@ -62,6 +67,7 @@ async function findExistingScenarioOwnerId() {
   return [...ownerIds][0] ?? null
 }
 
+// Recuperamos solo un estudiante activo como posible dueño de los datos de demostración.
 async function loadEligibleStudentById(userId: string) {
   const socialDemoIds = Object.values(SOCIAL_DEMO_USER_IDS)
   const [student] = await db
@@ -87,10 +93,9 @@ async function loadEligibleStudentById(userId: string) {
 }
 
 /**
- * Selects one stable local student for every part of the Capstone scenario.
- * Returning null is intentional: a clean installation has no real student
- * until somebody completes registration, and demo data must never block that
- * first startup.
+ * Todas las partes del escenario deben apuntar al mismo estudiante local.
+ * Una instalación limpia puede no tener ninguno todavía: devolvemos null
+ * para que la falta de datos demo no bloquee ese primer arranque.
  */
 export async function findCapstoneDemoStudent(): Promise<CapstoneDemoStudent | null> {
   const requestedUsername = process.env.CAPSTONE_DEMO_USERNAME?.trim().replace(

@@ -2,6 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <!-- La interfaz se sirve desde el paquete y mantiene separados sus scripts y estilos. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'"
@@ -16,7 +17,9 @@
     <link rel="stylesheet" href="./desktop.css" />
   </head>
   <body>
+    <!-- La aplicación de escritorio tiene su propia interfaz y no carga el portal web dentro de la ventana. -->
     <div class="desktop-shell" id="desktop-shell">
+      <!-- La barra mantiene disponibles la navegación y el resumen de la cuenta. -->
       <aside class="sidebar" aria-label="FocusBuddy">
         <div class="brand-block">
           <img
@@ -33,6 +36,7 @@
           </span>
         </div>
 
+        <!-- Cada botón selecciona un panel y conserva su relación accesible con la pestaña. -->
         <nav class="primary-nav" role="tablist" aria-label="Secciones">
           <button
             class="nav-button is-active"
@@ -84,6 +88,7 @@
           </button>
         </nav>
 
+        <!-- La nota acompaña el estudio sin intervenir en el temporizador. -->
         <div class="sidebar-tip">
           <span aria-hidden="true">✦</span>
           <p>
@@ -92,6 +97,7 @@
           </p>
         </div>
 
+        <!-- Estos datos se actualizan al ingresar o cerrar la sesión. -->
         <div class="sidebar-account">
           <span class="sidebar-avatar" id="sidebar-avatar" aria-hidden="true"
             >?</span
@@ -104,6 +110,7 @@
       </aside>
 
       <main class="main-shell">
+        <!-- El encabezado muestra la sección actual y si el resumen está sincronizado con Konea. -->
         <header class="topbar">
           <div>
             <span class="eyebrow">Aplicación de escritorio</span>
@@ -131,6 +138,7 @@
           </div>
         </header>
 
+        <!-- Los resultados de acciones se anuncian sin reemplazar el contenido del panel. -->
         <div
           class="global-feedback"
           id="global-feedback"
@@ -139,6 +147,7 @@
           hidden
         ></div>
 
+        <!-- El panel de estudio alterna entre preparar un bloque y controlar una sesión existente. -->
         <section
           class="tab-panel"
           id="panel-study"
@@ -161,7 +170,9 @@
                   </div>
                 </header>
 
+                <!-- Elegir método, tiempos y referencias no inicia nada hasta confirmar el formulario. -->
                 <form id="session-form" novalidate>
+                  <!-- Los radios conservan la selección real aunque visualmente se presenten como tarjetas. -->
                   <fieldset class="method-grid">
                     <legend class="sr-only">Método de estudio</legend>
                     <label class="method-option">
@@ -222,6 +233,7 @@
                     </label>
                   </fieldset>
 
+                  <!-- Solo el método personalizado necesita editar estos tiempos. -->
                   <div class="custom-times" id="custom-times" hidden>
                     <label>
                       <span>Concentración <small>(minutos)</small></span>
@@ -247,6 +259,7 @@
                     </label>
                   </div>
 
+                  <!-- Materia y pendiente son referencias opcionales; las listas se cargan desde la API. -->
                   <div class="session-fields">
                     <label>
                       <span>Asignatura <small>(opcional)</small></span>
@@ -262,6 +275,7 @@
                     </label>
                   </div>
 
+                  <!-- El resumen permite revisar duración y pausa antes de enviar el inicio. -->
                   <div class="session-preview">
                     <div class="preview-copy">
                       <span class="preview-icon" aria-hidden="true">◷</span>
@@ -284,6 +298,7 @@
                 </form>
               </div>
 
+              <!-- Las acciones visibles dependen del estado que devolvió Konea. -->
               <div class="active-session" id="session-active" hidden>
                 <header class="active-heading">
                   <div>
@@ -300,6 +315,7 @@
                   >
                 </header>
 
+                <!-- El reloj se actualiza localmente entre respuestas, pero el tiempo persistido lo calcula el servidor. -->
                 <div
                   class="timer-block"
                   id="timer-block"
@@ -326,6 +342,7 @@
                   y tomar la pausa.
                 </p>
 
+                <!-- Completar o cancelar siguen siendo decisiones del usuario, no del contador. -->
                 <div class="session-controls">
                   <button
                     class="button button-secondary"
@@ -358,6 +375,7 @@
                   </button>
                 </div>
               </div>
+              <!-- Marcar una tarea como completada requiere su propia confirmación. -->
               <div class="task-action" id="task-action" hidden>
                 <span id="task-action-label"></span>
                 <button
@@ -370,6 +388,7 @@
               </div>
             </article>
 
+            <!-- El avatar acompaña el bloque y conserva un área independiente de los controles. -->
             <aside class="buddy-card" aria-labelledby="buddy-name">
               <span class="buddy-spark buddy-spark-one" aria-hidden="true"
                 >✦</span
@@ -395,6 +414,15 @@
                     alt=""
                     draggable="false"
                 /></span>
+                <!-- La llegada temporal y la escena normal usan imágenes diferentes para no interferirse. -->
+                <span
+                  class="avatar-entrance"
+                  id="buddy-entrance"
+                  hidden
+                  aria-hidden="true"
+                >
+                  <img id="buddy-entrance-image" alt="" draggable="false" />
+                </span>
               </div>
               <div class="buddy-message" aria-live="polite">
                 <strong id="buddy-name">FocusBuddy</strong>
@@ -403,6 +431,7 @@
             </aside>
           </div>
 
+          <!-- Las cifras rápidas proceden del mismo resumen confirmado que el panel de progreso. -->
           <div class="quick-metrics" aria-label="Resumen de concentración">
             <article>
               <span>Hoy</span>
@@ -422,6 +451,7 @@
           </div>
         </section>
 
+        <!-- El progreso reúne métricas, distribución por día y materia e historial de sesiones. -->
         <section
           class="tab-panel"
           id="panel-progress"
@@ -478,6 +508,7 @@
                 </div>
                 <strong id="week-total">—</strong>
               </header>
+              <!-- JavaScript agrega las barras y sus etiquetas a partir del resumen semanal. -->
               <div
                 class="week-chart"
                 id="week-chart"
@@ -491,6 +522,7 @@
                   <h3>Tiempo por asignatura</h3>
                 </div>
               </header>
+              <!-- La distribución por asignatura usa el tiempo registrado de las sesiones. -->
               <div class="course-chart" id="course-chart"></div>
             </article>
           </div>
@@ -502,6 +534,7 @@
                 <h3>Sesiones recientes</h3>
               </div>
             </header>
+            <!-- Las filas del historial se crean con texto y estados recibidos de la API. -->
             <div class="history-list" id="history-list"></div>
           </article>
 
@@ -513,6 +546,7 @@
           </div>
         </section>
 
+        <!-- Estos ajustes pertenecen al dispositivo y no cambian las preferencias de otro equipo. -->
         <section
           class="tab-panel"
           id="panel-settings"
@@ -574,6 +608,7 @@
                 </option>
               </select>
               <div class="avatar-preview-stage">
+                <!-- La vista previa permite revisar dibujos y movimiento sin abrir una sesión de estudio. -->
                 <div
                   class="avatar-character"
                   id="avatar-preview"
@@ -589,6 +624,15 @@
                       alt=""
                       draggable="false"
                   /></span>
+                  <!-- La entrada de la vista previa mantiene su propio ciclo de vida. -->
+                  <span
+                    class="avatar-entrance"
+                    id="preview-entrance"
+                    hidden
+                    aria-hidden="true"
+                  >
+                    <img id="preview-entrance-image" alt="" draggable="false" />
+                  </span>
                 </div>
               </div>
               <p class="settings-preview-note">
@@ -763,6 +807,7 @@
           ></p>
         </section>
 
+        <!-- El panel de cuenta alterna ingreso y edición según la sesión confirmada. -->
         <section
           class="tab-panel"
           id="panel-account"
@@ -787,6 +832,7 @@
                 Ingresa con la misma cuenta que usas en Konea. FocusBuddy no
                 guarda tu contraseña: la envía únicamente a la API configurada.
               </p>
+              <!-- El login envía las credenciales al puente; la cookie queda en la sesión de Electron. -->
               <form id="login-form" novalidate>
                 <label>
                   <span>Correo o usuario</span>
@@ -855,6 +901,7 @@
               >
                 <h3 id="account-edit-heading">Datos de tu cuenta</h3>
                 <p>Se guardan en Konea y se verán también en la página.</p>
+                <!-- Cambiar nombre, correo o usuario exige la contraseña actual. -->
                 <form id="account-form">
                   <label
                     ><span>Nombre visible</span
@@ -915,6 +962,7 @@
                 aria-labelledby="password-edit-heading"
               >
                 <h3 id="password-edit-heading">Cambiar contraseña</h3>
+                <!-- La contraseña nueva se confirma aquí y se valida otra vez en la API. -->
                 <form id="password-form">
                   <label
                     ><span>Contraseña actual</span
@@ -994,6 +1042,15 @@
                     alt=""
                     draggable="false"
                 /></span>
+                <!-- El avatar de cuenta no comparte el temporizador de entrada de la tarjeta de estudio. -->
+                <span
+                  class="avatar-entrance"
+                  id="account-entrance"
+                  hidden
+                  aria-hidden="true"
+                >
+                  <img id="account-entrance-image" alt="" draggable="false" />
+                </span>
               </div>
             </aside>
           </div>
@@ -1001,6 +1058,7 @@
       </main>
     </div>
 
+    <!-- La bienvenida permanece mientras se leen los ajustes y se comprueba la sesión. -->
     <div
       class="startup-overlay"
       id="startup-overlay"
@@ -1018,8 +1076,10 @@
       <p id="startup-label">Preparando FocusBuddy…</p>
     </div>
 
+    <!-- Primero cargamos las dependencias compartidas y después la lógica de la interfaz. -->
     <script src="./avatar-library.js"></script>
     <script src="./avatar-animation.js"></script>
+    <script src="./avatar-entrance.js"></script>
     <script src="./motion-policy.js"></script>
     <script src="./desktop.js"></script>
   </body>

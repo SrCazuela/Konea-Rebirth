@@ -1,3 +1,4 @@
+// Estos escenarios comprueban copias, conflictos y recuperación usando documentos desechables.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -27,6 +28,7 @@ const testDirectory = fileURLToPath(
 )
 const fixturePrefix = 'tests-validprefix-'
 
+// Las comprobaciones de ausencia no deben esconder otros errores de lectura.
 async function exists(filePath) {
   try {
     await access(filePath)
@@ -37,12 +39,14 @@ async function exists(filePath) {
   }
 }
 
+// Creamos documentos pequeños en la carpeta temporal que corresponde a cada lado.
 async function writeDocument(root, relativePath, content) {
   const destination = path.join(root, relativePath)
   await mkdir(path.dirname(destination), { recursive: true })
   await writeFile(destination, content)
 }
 
+// El inventario de prueba permite comparar contenido e identidad antes y después de sincronizar.
 async function snapshot(directory) {
   if (!(await exists(directory))) return null
   const entries = []
@@ -70,6 +74,7 @@ async function snapshot(directory) {
   return entries
 }
 
+// Aislamos raíces, respaldos y estado para que la prueba pueda modificarlos sin tocar Capstone real.
 async function fixture(context, { createDrive = true } = {}) {
   await mkdir(testDirectory, { recursive: true })
   const parentRealPath = await realpath(testDirectory)
@@ -78,7 +83,7 @@ async function fixture(context, { createDrive = true } = {}) {
   const rootRealPath = await realpath(root)
 
   context.after(async () => {
-    // Recursive cleanup is restricted to this exact, freshly created real directory.
+    // La limpieza se limita a esta carpeta temporal recién creada y a su ruta real verificada.
     assert.equal(await realpath(testDirectory), parentRealPath)
     assert.equal(await realpath(root), rootRealPath)
     assert.equal(path.dirname(rootRealPath), parentRealPath)
@@ -116,6 +121,7 @@ async function fixture(context, { createDrive = true } = {}) {
   }
 }
 
+// Buscamos la acción concreta y su dirección, no solo el número total de copias.
 function expectAction(report, relativePath, type, direction) {
   assert.ok(Array.isArray(report.actions))
   assert.ok(Array.isArray(report.conflicts))
@@ -130,6 +136,7 @@ function expectAction(report, relativePath, type, direction) {
   )
 }
 
+// También comprobamos que el informe no anuncie copias que nunca debieron prepararse.
 function expectNoCopy(report) {
   assert.equal(
     report.actions.some((action) => action.type === 'copy'),
@@ -137,6 +144,7 @@ function expectNoCopy(report) {
   )
 }
 
+// Leemos el respaldo real y lo comparamos con la versión que se iba a reemplazar.
 async function expectBackup(f, relativePath, side, originalContent) {
   const backups = (await snapshot(f.backupDirectory)) ?? []
   const suffix = `/${side}/${relativePath}`
@@ -151,6 +159,7 @@ async function expectBackup(f, relativePath, side, originalContent) {
   )
 }
 
+// El bloqueo simulado conserva el mismo formato que utiliza una ejecución real.
 async function writeOwnerLock(f, pid) {
   await mkdir(f.stateDirectory, { recursive: true })
   const lockFile = path.join(f.stateDirectory, 'sync.lock')
@@ -169,6 +178,7 @@ async function writeOwnerLock(f, pid) {
   return lockFile
 }
 
+// Esperamos la aparición del archivo que marca el momento de la prueba concurrente.
 async function waitUntilExists(filePath) {
   const deadline = Date.now() + 2_000
   while (!(await exists(filePath))) {
@@ -177,7 +187,9 @@ async function waitUntilExists(filePath) {
   }
 }
 
+// Agrupamos los escenarios que protegen las dos carpetas y el estado compartido.
 describe('Capstone bidirectional synchronization', () => {
+  // La primera ronda puede reconocer documentos iguales sin volver a escribirlos.
   it('adopts equal files on bootstrap without copying them', async (context) => {
     const f = await fixture(context)
     await f.project('Fase 2/Informe.docx', 'same original bytes')
@@ -199,6 +211,7 @@ describe('Capstone bidirectional synchronization', () => {
     expectNoCopy(await f.run())
   })
 
+  // Los nombres con caracteres especiales deben conservarse al copiar desde cualquiera de las carpetas.
   it('copies new files from both sides and preserves Unicode and brackets', async (context) => {
     const f = await fixture(context)
     await f.run()
@@ -220,6 +233,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(report.conflicts.length, 0)
   })
 
+  // Sin una base compartida anterior, dos versiones distintas deben conservarse como conflicto.
   it('preserves both different bootstrap versions and backs them up', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'local original')
@@ -236,6 +250,7 @@ describe('Capstone bidirectional synchronization', () => {
     await expectBackup(f, 'Informe.docx', 'drive', 'Drive original')
   })
 
+  // Un cambio de un solo lado se propaga después de respaldar la versión que recibe la copia.
   it('propagates one-sided edits in either direction with receiver backups', async (context) => {
     const f = await fixture(context)
     const document = 'Fase 2/Informe.docx'
@@ -256,6 +271,7 @@ describe('Capstone bidirectional synchronization', () => {
     await expectBackup(f, document, 'project', 'local version one')
   })
 
+  // La fecha más reciente no decide entre dos ediciones simultáneas; ambas deben quedar disponibles.
   it('keeps both simultaneous edits intact instead of choosing the newer date', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -278,6 +294,7 @@ describe('Capstone bidirectional synchronization', () => {
     await expectBackup(f, 'Informe.docx', 'drive', 'independent Drive edit')
   })
 
+  // Si ambos lados ya tienen el mismo contenido nuevo, actualizamos la referencia sin copiar.
   it('adopts identical edits on both sides as the next baseline', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -338,6 +355,7 @@ describe('Capstone bidirectional synchronization', () => {
     })
   }
 
+  // Una carpeta ausente al empezar debe detener la ronda sin crear estado ni documentos.
   it('does not create state or copy documents when a root is initially missing', async (context) => {
     const f = await fixture(context, { createDrive: false })
     await f.project('Informe.docx', 'local only')
@@ -349,6 +367,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await exists(f.driveRoot), false)
   })
 
+  // Una desconexión posterior no debe interpretarse como una autorización para reemplazar la otra carpeta.
   it('does not advance state or overwrite documents when an established root goes offline', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -363,6 +382,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.deepEqual(await snapshot(f.root), before)
   })
 
+  // La primera vista previa solo prepara un informe; no deja archivos de sincronización.
   it('performs a bootstrap dry-run without creating copies, backups, or state', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'new local file')
@@ -377,6 +397,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await f.readDrive('Informe.docx'), 'new local file')
   })
 
+  // Consultar el plan no debe marcar una edición como si ya se hubiera copiado.
   it('does not consume an edit when dry-running an existing baseline', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -421,6 +442,7 @@ describe('Capstone bidirectional synchronization', () => {
     })
   }
 
+  // El hash detecta cambios aunque el tamaño y la fecha vuelvan a coincidir.
   it('detects same-length content edits even when modification time is restored', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'AAAA')
@@ -443,6 +465,7 @@ describe('Capstone bidirectional synchronization', () => {
     await expectBackup(f, 'Informe.docx', 'drive', 'AAAA')
   })
 
+  // Estos archivos auxiliares no deben confundirse con documentos que hay que sincronizar.
   it('excludes OS metadata, Office lock files, temporary files, and Google pointers', async (context) => {
     const f = await fixture(context)
     const excluded = [
@@ -475,6 +498,7 @@ describe('Capstone bidirectional synchronization', () => {
     }
   })
 
+  // Un enlace o junction no puede ampliar las carpetas que el sincronizador está autorizado a recorrer.
   it('rejects a symlink or junction without following it into another directory', async (context) => {
     const f = await fixture(context)
     const outsideRoot = path.join(f.root, 'outside')
@@ -501,6 +525,7 @@ describe('Capstone bidirectional synchronization', () => {
     )
   })
 
+  // Las raíces tienen que ser independientes para evitar copiar una carpeta dentro de sí misma.
   it('rejects equal and nested roots before creating state or copying files', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'must stay here')
@@ -518,6 +543,7 @@ describe('Capstone bidirectional synchronization', () => {
     }
   })
 
+  // Si no podemos guardar el respaldo requerido, conservamos el documento receptor.
   it('does not overwrite the receiver if its required backup cannot be written', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -534,6 +560,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await f.readDrive('Informe.docx'), 'baseline')
   })
 
+  // Un archivo que sigue cambiando no debe dar lugar a una copia ni a una base nueva.
   it('rejects a document changing during the settling window without advancing state', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'baseline')
@@ -561,6 +588,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.deepEqual(await snapshot(f.backupDirectory), backupBefore)
   })
 
+  // Solo recuperamos un bloqueo cuya identidad es válida y cuyo dueño ya terminó.
   it('recovers a valid lock owned by an exited process without stopping any process', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'recover after an interrupted watch')
@@ -589,6 +617,7 @@ describe('Capstone bidirectional synchronization', () => {
     expectNoCopy(await f.run())
   })
 
+  // Una ejecución activa mantiene su bloqueo y la segunda ronda no modifica sus documentos.
   it('honors a live owner lock and leaves its owner and documents untouched', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'do not copy while another owner is active')
@@ -601,6 +630,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.doesNotThrow(() => process.kill(process.pid, 0))
   })
 
+  // La copia hacia Drive debe conservar la identidad del objeto y respaldar los bytes anteriores.
   it('preserves the existing Drive file identity while updating its contents and keeping a backup', async (context) => {
     const f = await fixture(context)
     const document = 'Fase 2/Informe [final].docx'
@@ -632,6 +662,7 @@ describe('Capstone bidirectional synchronization', () => {
     await expectBackup(f, document, 'drive', 'original Drive bytes')
   })
 
+  // Provocamos un fallo de escritura real para comprobar la restauración y el siguiente intento.
   it('restores Drive bytes and identity after an actual write failure and permits a later retry', async (context) => {
     const f = await fixture(context)
     const document = 'Informe.docx'
@@ -691,11 +722,12 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await f.readDrive(document), updatedContent)
   })
 
+  // Dos llamadas simultáneas no pueden escribir a la vez; al terminar, el bloqueo debe liberarse.
   it('allows only one concurrent run and releases its lock for the next run', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'one writer')
     const firstRun = f.run({ settleMs: 200 })
-    // Attach a rejection observer while waiting for the lock to avoid orphaned promises.
+    // Observamos el rechazo mientras esperamos el bloqueo para no dejar una promesa sin atender.
     firstRun.catch(() => {})
     try {
       await waitUntilExists(path.join(f.stateDirectory, 'sync.lock'))
@@ -709,6 +741,7 @@ describe('Capstone bidirectional synchronization', () => {
     expectNoCopy(await f.run())
   })
 
+  // Estado y respaldos deben quedar fuera de las raíces para no entrar en la propia sincronización.
   it('rejects state and backup locations inside either synchronized tree', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'protected document')
@@ -727,6 +760,7 @@ describe('Capstone bidirectional synchronization', () => {
     }
   })
 
+  // Una versión anterior ausente en ambos lados no impide añadir de nuevo un archivo con esa ruta.
   it('accepts a fresh file after both copies of its previous version were removed', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'old version')
@@ -752,6 +786,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await f.readDrive('Informe.docx'), 'new independent document')
   })
 
+  // Un conflicto que no cambió puede reutilizar sus respaldos verificados.
   it('does not create duplicate backups for an unchanged unresolved conflict', async (context) => {
     const f = await fixture(context)
     await f.project('Informe.docx', 'project version')
@@ -768,6 +803,7 @@ describe('Capstone bidirectional synchronization', () => {
     assert.equal(await f.readDrive('Informe.docx'), 'Drive version')
   })
 
+  // Nombres como los de propiedades heredadas también deben tratarse como rutas de documentos.
   it('treats inherited JavaScript property names as ordinary file paths', async (context) => {
     const f = await fixture(context)
     const names = ['__proto__', 'constructor', 'toString']

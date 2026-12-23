@@ -14,6 +14,7 @@ const {
 } = require('./parser.js')
 const blackboardCourseCards = require('./fixtures/blackboard-ultra-course-cards.json')
 
+// Este DOM mínimo permite probar selectores y textos sin abrir una sesión real de AVA.
 function fakeElement({
   attributes = {},
   text = '',
@@ -52,6 +53,7 @@ function fakeElement({
   return element
 }
 
+// Las diferencias de espacios o Unicode no deberían crear materias distintas.
 test('normaliza texto visible sin conservar espacios o variantes Unicode', () => {
   assert.equal(
     cleanText('  Programacio\u0301n   distribuida  '),
@@ -59,6 +61,7 @@ test('normaliza texto visible sin conservar espacios o variantes Unicode', () =>
   )
 })
 
+// La captura nunca debe conservar enlaces ajenos al dominio HTTPS del campus.
 test('solo acepta enlaces HTTPS del Campus Virtual', () => {
   assert.equal(
     safeCampusUrl('/ultra/courses/123', 'https://campusvirtual.duoc.cl/'),
@@ -84,6 +87,7 @@ test('solo acepta enlaces HTTPS del Campus Virtual', () => {
   )
 })
 
+// Las fechas visibles deben interpretarse sin aceptar días que el calendario normaliza por su cuenta.
 test('interpreta fechas ISO y fechas locales visibles', () => {
   assert.equal(
     parseDate('2030-05-10T15:30:00-03:00'),
@@ -105,6 +109,7 @@ test('interpreta fechas ISO y fechas locales visibles', () => {
   assert.equal(parseDate('2030-02-31T18:30:00Z'), null)
 })
 
+// La sección y el semestre se extraen de los metadatos sin inventar campos que no aparezcan.
 test('extrae código, sección y semestre desde texto de una tarjeta', () => {
   assert.deepEqual(
     courseDetailsFromText(
@@ -114,6 +119,7 @@ test('extrae código, sección y semestre desde texto de una tarjeta', () => {
   )
 })
 
+// La misma entrada produce el mismo identificador, sin incluir el texto íntegro en él.
 test('crea identificadores deterministas sin exponer el texto original', () => {
   const first = stableId('activity', 'Evaluación 1|2030-05-10')
   assert.equal(first, stableId('activity', 'Evaluación 1|2030-05-10'))
@@ -121,6 +127,7 @@ test('crea identificadores deterministas sin exponer el texto original', () => {
   assert.equal(first.includes('Evaluación'), false)
 })
 
+// Varias coincidencias de selectores deben seguir representando una sola tarjeta.
 test('deduplica tarjetas de materia detectadas por distintos selectores', () => {
   const first = fakeElement({
     attributes: {
@@ -149,6 +156,7 @@ test('deduplica tarjetas de materia detectadas por distintos selectores', () => 
   })
 })
 
+// Una tarjeta real de Ultra debe aportar su nombre, sin arrastrar profesor y estado al título.
 test('extrae solo el tÃ­tulo semÃ¡ntico de tarjetas reales de Blackboard Ultra', () => {
   const cards = blackboardCourseCards.map((fixture) =>
     fakeElement({
@@ -170,14 +178,17 @@ test('extrae solo el tÃ­tulo semÃ¡ntico de tarjetas reales de Blackboard Ult
   )
 })
 
+// Los metadatos también se separan cuando AVA compacta toda la tarjeta en una línea.
 test('recorta metadatos aunque Blackboard compacte la tarjeta en una lÃ­nea', () => {
   for (const fixture of blackboardCourseCards) {
     assert.equal(courseTitleFromText(fixture.textContent), fixture.expectedName)
   }
 })
 
+// El identificador propio de AVA permite reconocer dos representaciones del mismo curso.
 test('deduplica por id nativo al repetir una tarjeta real de Ultra', () => {
   const fixture = blackboardCourseCards[0]
+  // Construimos una tarjeta de Ultra con los datos relevantes para comprobar su deduplicación.
   const makeCard = () =>
     fakeElement({
       attributes: { href: fixture.href },
@@ -194,6 +205,7 @@ test('deduplica por id nativo al repetir una tarjeta real de Ultra', () => {
   assert.equal(courses[0].name, fixture.expectedName)
 })
 
+// Una actividad con fecha se deduplica por su referencia nativa, no por dónde apareció en el DOM.
 test('extrae actividades fechadas y descarta duplicados con el mismo id nativo', () => {
   const time = fakeElement({
     attributes: { datetime: '2030-06-15T23:59:00-03:00' },
@@ -241,8 +253,10 @@ test('extrae actividades fechadas y descarta duplicados con el mismo id nativo',
   )
 })
 
+// Las materias del flujo se reconocen sin convertir fechas de anuncios en vencimientos.
 test('deduplica materias del flujo real y no convierte avisos publicados en vencimientos', () => {
   const activityFeed = {}
+  // Esta fila reproduce la relación entre nombre de materia, contenido y fecha del flujo.
   const makeRow = (dateText, courseId, courseText, detailText) => {
     const date = fakeElement({ text: dateText })
     const detail = fakeElement({ text: detailText })
@@ -334,7 +348,9 @@ test('deduplica materias del flujo real y no convierte avisos publicados en venc
   assert.equal(payload.activities.length, 0)
 })
 
+// Las novedades conservan su fecha de publicación y siguen separadas de las tareas importables.
 test('extrae las novedades visibles del flujo sin confundir publicación con vencimiento', () => {
+  // El escenario imita una entrada visible con su título y fecha de publicación.
   const makeStreamRow = ({
     dateText,
     courseName,
@@ -446,6 +462,7 @@ test('extrae las novedades visibles del flujo sin confundir publicación con ven
   assert.equal(recent[1].description, null)
 })
 
+// La lista de novedades corresponde al flujo, no a cualquier página con enlaces de cursos.
 test('solo expone novedades recientes en la ruta del flujo de actividades', () => {
   const root = { querySelectorAll: () => [] }
   assert.deepEqual(
@@ -457,6 +474,7 @@ test('solo expone novedades recientes en la ruta del flujo de actividades', () =
   )
 })
 
+// Solo una entrega explícita permite importar una tarea desde el flujo de actividad.
 test('acepta una tarea del flujo solo cuando contiene vencimiento explícito', () => {
   const date = fakeElement({ text: '15 de sept. de 2026' })
   const course = fakeElement({ text: 'CAPSTONE_002D' })
@@ -487,6 +505,7 @@ test('acepta una tarea del flujo solo cuando contiene vencimiento explícito', (
   )
 })
 
+// Variamos la etiqueta de entrega para comprobar qué fecha se interpreta como vencimiento.
 function dueActivities(
   text,
   { page = 'stream', dueAttribute, dueElement } = {},
@@ -509,6 +528,7 @@ function dueActivities(
   )
 }
 
+// La etiqueta de entrega debe tomar su propia fecha aunque el anuncio muestre otra antes.
 test('relaciona el vencimiento con su etiqueta aunque la publicación tenga otra fecha', () => {
   for (const page of ['stream', 'activity']) {
     const activities = dueActivities(
@@ -523,6 +543,7 @@ test('relaciona el vencimiento con su etiqueta aunque la publicación tenga otra
   }
 })
 
+// Los formatos habituales de entrega deben conservar también su hora cuando se conoce.
 test('acepta las etiquetas de entrega con fecha local, ISO y hora explícita', () => {
   const samples = [
     ['Vencimiento: 10/10/2026 18:30', new Date(2026, 9, 10, 18, 30)],
@@ -540,6 +561,7 @@ test('acepta las etiquetas de entrega con fecha local, ISO y hora explícita', (
   }
 })
 
+// No rellenamos una entrega ausente con la fecha de publicación del mismo bloque.
 test('no reemplaza un vencimiento ausente o inválido con la fecha de publicación', () => {
   for (const label of [
     'Vence: no disponible. Publicado: 5 de octubre de 2026',
@@ -551,6 +573,7 @@ test('no reemplaza un vencimiento ausente o inválido con la fecha de publicaci�
   }
 })
 
+// Los atributos estructurados de vencimiento tienen prioridad sobre otros textos con fechas.
 test('prioriza la fecha estructurada de entrega y analiza el texto del campo correcto', () => {
   const text = 'Publicado: 5 de octubre de 2026. Vence: 10 de octubre de 2026'
   const fromAttribute = dueActivities(text, {

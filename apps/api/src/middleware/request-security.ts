@@ -1,7 +1,12 @@
+// Las escrituras del navegador deben venir de un origen autorizado; los clientes nativos pueden
+// no enviar Origin.
+
 import type { RequestHandler } from 'express'
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
+// Bloqueamos las escrituras de otros sitios sin exigir Origin a clientes nativos que pueden
+// omitirlo.
 export function trustedWriteOrigin(
   allowedOrigins: readonly string[],
 ): RequestHandler {
@@ -14,8 +19,8 @@ export function trustedWriteOrigin(
     }
 
     const origin = request.get('origin')
-    // CLI, mobile and server-to-server clients commonly omit Origin. Browser
-    // writes include it, so reject those that do not belong to Konea.
+    // Los clientes nativos y de servidor pueden omitir Origin. El navegador sí lo
+    // envía en sus escrituras, así que comprobamos que pertenezca a Konea.
     if (!origin || allowed.has(origin)) {
       next()
       return

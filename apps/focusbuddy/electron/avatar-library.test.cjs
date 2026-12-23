@@ -11,6 +11,7 @@ const manifest = JSON.parse(
   readFileSync(path.join(assetDirectory, 'source-manifest.json'), 'utf8'),
 )
 
+// Reunimos dibujos de movimiento y párpados para comprobar sus referencias en el manifiesto.
 function animationSources(animation) {
   return [
     ...animation.frames.map(({ frame }) => frame),
@@ -18,8 +19,9 @@ function animationSources(animation) {
   ]
 }
 
-test('every supplied normal sprite is reachable through a real named animation', () => {
-  assert.equal(manifest.fileCount, 35)
+// Todos los PNG suministrados deben usarse en una escena o en la entrada única.
+test('every supplied sprite is reachable through a named scene or the one-shot entrance', () => {
+  assert.equal(manifest.fileCount, 41)
   assert.equal(manifest.files.length, manifest.fileCount)
   const supplied = new Set(manifest.files.map(({ local }) => local))
   const referenced = new Set()
@@ -36,9 +38,28 @@ test('every supplied normal sprite is reachable through a real named animation',
       referenced.add(path.posix.basename(source))
     }
   }
+  for (const source of avatars.entranceFrames) {
+    assert.equal(path.posix.dirname(source), './assets/avatar-hq')
+    referenced.add(path.posix.basename(source))
+  }
   assert.deepEqual([...referenced].sort(), [...supplied].sort())
 })
 
+// Los seis dibujos de llegada se reservan para la entrada y no se repiten como escena de estudio.
+test('arrival uses the six supplied frames once without entering the looping study scenes', () => {
+  const expected = manifest.animationGroups.entrance.frames
+  assert.deepEqual(
+    avatars.entranceFrames.map((source) => path.posix.basename(source)),
+    expected,
+  )
+  assert.equal(avatars.entranceFrames.length, 6)
+  const looped = new Set(Object.values(avatars.chibi).flatMap(animationSources))
+  for (const source of avatars.entranceFrames)
+    assert.equal(looped.has(source), false)
+  assert.equal(avatars.sceneForSession({ mood: 'idle' }), 'idle')
+})
+
+// Los bytes y tamaños del paquete tienen que coincidir con el manifiesto de los originales.
 test('runtime sprite bytes and canvas dimensions match the artist source manifest', () => {
   for (const file of manifest.files) {
     const png = readFileSync(path.join(assetDirectory, file.local))
@@ -57,6 +78,7 @@ test('runtime sprite bytes and canvas dimensions match the artist source manifes
   }
 })
 
+// La espera conserva ojos abiertos y usa los frames correctos al cerrar y reabrir.
 test('idle keeps an open resting pose and closes/reopens the supplied eyelids briefly', () => {
   const idle = avatars.chibi.idle
   const artwork = manifest.animationGroups.idle
@@ -80,6 +102,7 @@ test('idle keeps an open resting pose and closes/reopens the supplied eyelids br
   assert.ok(idle.blink.maxDelayMs >= idle.blink.minDelayMs)
 })
 
+// Un dibujo dedicado a parpadear no debe mantenerse como pose durante el movimiento.
 test('normal movement never uses the dedicated closed-eye blink images as poses', () => {
   const closed = new Set([
     'idle-3.png',
@@ -104,6 +127,7 @@ test('normal movement never uses the dedicated closed-eye blink images as poses'
   }
 })
 
+// Las escenas de estudio alternan teclado, lectura y cuaderno en los momentos previstos.
 test('active study alternates matching keyboard, reading and notebook poses at minute boundaries', () => {
   const cases = [
     [0, 'typing'],
@@ -134,6 +158,7 @@ test('active study alternates matching keyboard, reading and notebook poses at m
   }
 })
 
+// El método y el cansancio eligen dibujos disponibles sin saltarse sus límites de tiempo.
 test('deep study and elapsed fatigue choose the appropriate available art', () => {
   for (const method of ['deep_work', 'pomodoro_extended']) {
     assert.equal(
@@ -173,6 +198,7 @@ test('deep study and elapsed fatigue choose the appropriate available art', () =
   }
 })
 
+// Pausa, finalización y desconexión no deben fingir que sigue activa una tarea de estudio.
 test('rest, completion and disconnected states do not display an active study task', () => {
   assert.equal(
     avatars.sceneForSession({
@@ -199,6 +225,7 @@ test('rest, completion and disconnected states do not display an active study ta
   )
 })
 
+// Kuco conserva una pose mirando al frente y su propio cierre breve de ojos.
 test('Kuco retains a forward resting frame and a brief independent blink', () => {
   assert.deepEqual(
     avatars.kuco.idle.frames.map(({ frame }) => frame),
@@ -219,6 +246,7 @@ test('Kuco retains a forward resting frame and a brief independent blink', () =>
   }
 })
 
+// La precarga pide solo la escena actual, sin repetir imágenes ni reaccionar a avisos idénticos.
 test('preloader loads only the chosen scene, deduplicates frames, and ignores identical updates', () => {
   const loaded = []
   class FakeImage {
@@ -250,6 +278,7 @@ test('preloader loads only the chosen scene, deduplicates frames, and ignores id
   assert.equal(loaded.length, loadedCount)
 })
 
+// Ocultar una escena libera sus referencias sin cargar idle como sustituto.
 test('preloader clears an inactive scene without loading idle and reloads it when shown again', () => {
   const loaded = []
   class FakeImage {
@@ -271,9 +300,10 @@ test('preloader clears an inactive scene without loading idle and reloads it whe
   assert.equal(loaded.length, sources.length * 2)
 })
 
+// El recolector puede soltar las imágenes de escenas anteriores cuando se cambia o se vacía la precarga.
 test('preloader retains only the active scene and releases all references when cleared', () => {
-  // Run in a separate process with explicit GC, so this memory-lifecycle check
-  // remains deterministic without enabling GC for the rest of the test runner.
+  // La comprobación usa un proceso aparte con recolección explícita para no
+  // cambiar el comportamiento del resto de las pruebas de memoria.
   const modulePath = path.join(__dirname, 'avatar-library.js')
   const script = `
     const assert = require('node:assert/strict');

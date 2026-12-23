@@ -1,9 +1,11 @@
 const path = require('node:path')
 const { FUSE_POLICY } = require('./fuse-policy.cjs')
 
+// Después de empaquetar fijamos los fuses previstos sobre el ejecutable real de Electron.
 module.exports = async function hardenPackagedElectron(context) {
   const { FuseV1Options, FuseVersion, flipFuses } =
     await import('@electron/fuses')
+  // La extensión depende de la plataforma que se está empaquetando, no de la máquina que ejecuta el script.
   const extension = {
     darwin: '.app',
     mas: '.app',
@@ -26,6 +28,7 @@ module.exports = async function hardenPackagedElectron(context) {
     strictlyRequireAllFuses: true,
   }
 
+  // Una opción desconocida hace fallar el proceso para no publicar un endurecimiento incompleto.
   for (const [name, state] of Object.entries(FUSE_POLICY)) {
     const fuse = FuseV1Options[name]
     if (typeof fuse !== 'number') {

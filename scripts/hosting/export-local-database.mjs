@@ -1,3 +1,5 @@
+// Exporta PostgreSQL local junto con sus adjuntos y un manifiesto verificable.
+// La lectura del respaldo usa una instantánea para mantener los conteos y el dump consistentes.
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
@@ -14,6 +16,7 @@ import {
   validateStoredName,
 } from './database-transfer-common.mjs'
 
+// Verificamos el origen local antes de generar el dump y copiar sus adjuntos.
 export async function exportLocalDatabase() {
   const local = await readEnvironment('.env')
   if (!local.DATABASE_URL)
@@ -24,6 +27,7 @@ export async function exportLocalDatabase() {
       'El exportador solo acepta la base PostgreSQL local de este proyecto.',
     )
   }
+  // Relacionamos la conexión local con el contenedor de Compose antes de exportar sus datos.
   const { stdout: idOutput } = await run('docker', [
     'compose',
     'ps',
@@ -66,6 +70,7 @@ export async function exportLocalDatabase() {
   let transactionOpen = false
   try {
     await client.connect()
+    // El dump y los conteos se leen desde la misma instantánea de solo lectura.
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
     transactionOpen = true
     const snapshot = await client.query(
@@ -126,6 +131,7 @@ export async function exportLocalDatabase() {
     ])
     await writeFile(join(directory, 'schema.sql'), schema, { mode: 0o600 })
 
+    // Cada adjunto debe existir, conservar su tamaño y permanecer igual durante la copia.
     const uploadDirectory = resolve(
       projectRoot,
       local.UPLOAD_DIRECTORY || '.local/uploads',
@@ -161,6 +167,7 @@ export async function exportLocalDatabase() {
     await client.query('COMMIT')
     transactionOpen = false
     const archiveStat = await stat(join(directory, 'database.dump'))
+    // El manifiesto permite comprobar que el respaldo quedó completo y que sus archivos no cambiaron.
     const manifest = {
       formatVersion: 1,
       completed: true,

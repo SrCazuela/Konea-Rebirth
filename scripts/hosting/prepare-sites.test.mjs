@@ -1,3 +1,4 @@
+// Simulamos compiladores y un checkout temporal para revisar la preparación de Sites sin publicar.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import {
@@ -15,6 +16,7 @@ import { test } from 'node:test'
 
 const execute = promisify(execFile)
 
+// Comprobamos que el checkout recibe bundles actuales y un build de producción aunque el entorno local sea de desarrollo.
 test('Sites preparation replaces stale bundles and builds for production from a development environment', async () => {
   const temporary = await mkdtemp(join(tmpdir(), 'konea-sites-prepare-'))
   const repository = join(temporary, 'repository')
@@ -52,8 +54,8 @@ test('Sites preparation replaces stale bundles and builds for production from a 
       join(repository, 'hosting/sites-adapter/backend-proxy.mjs'),
       'export function proxyBackend() {}\n',
     )
-    // Compiler fixtures record the environment actually inherited by each
-    // subprocess, without installing dependencies or running a full Vite build.
+    // Los compiladores simulados registran el entorno que recibió cada proceso
+    // sin instalar paquetes ni ejecutar un build completo de Vite.
     await writeFile(
       join(repository, 'node_modules/typescript/bin/tsc'),
       `require('node:fs').writeFileSync('typecheck-environment.json', JSON.stringify({ nodeEnv: process.env.NODE_ENV }));\n`,
@@ -126,7 +128,7 @@ fs.writeFileSync('dist/build-environment.json', JSON.stringify({
       'production-build-fixture',
     )
   } finally {
-    // Delete only the exact disposable fixture created directly under tmpdir.
+    // Borramos únicamente la carpeta temporal exacta que creó este escenario.
     assert.equal(dirname(resolve(temporary)), resolve(tmpdir()))
     await rm(temporary, { recursive: true, force: true })
   }

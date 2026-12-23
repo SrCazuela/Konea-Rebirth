@@ -1,3 +1,5 @@
+// Estas consultas comparten las reglas de participación, historial y presentación de los chats.
+
 import { and, count, desc, eq, gte, inArray, isNull, or } from 'drizzle-orm'
 import { db } from '../db/client.js'
 import {
@@ -27,10 +29,12 @@ export const MESSAGE_TAGS = [
   'poll',
 ] as const
 
+// Ordenamos los identificadores para que una pareja tenga una sola clave de chat directo.
 export function directChatKey(firstUserId: string, secondUserId: string) {
   return [firstUserId, secondUserId].sort().join(':')
 }
 
+// Buscamos la pertenencia activa al chat, no una participación archivada.
 export async function getActiveParticipant(chatId: string, userId: string) {
   const [participant] = await db
     .select()
@@ -47,6 +51,7 @@ export async function getActiveParticipant(chatId: string, userId: string) {
   return participant
 }
 
+// Conocer el chat no basta: la cuenta debe seguir siendo un participante activo.
 export async function requireActiveParticipant(chatId: string, userId: string) {
   const participant = await getActiveParticipant(chatId, userId)
 
@@ -61,6 +66,7 @@ export async function requireActiveParticipant(chatId: string, userId: string) {
   return participant
 }
 
+// Solo el propietario o un administrador del grupo puede gestionar sus miembros y ajustes.
 export async function requireChatManager(chatId: string, userId: string) {
   const participant = await requireActiveParticipant(chatId, userId)
 
@@ -75,6 +81,7 @@ export async function requireChatManager(chatId: string, userId: string) {
   return participant
 }
 
+// Los participantes nuevos deben corresponder a cuentas existentes y activas.
 export async function requireActiveUsers(
   transaction: ChatTransaction,
   userIds: string[],
@@ -94,6 +101,7 @@ export async function requireActiveUsers(
   }
 }
 
+// Creamos o recuperamos el chat de la pareja sin duplicarlo al repetirse una petición.
 export async function createOrRestoreDirectChat(
   transaction: ChatTransaction,
   firstUserId: string,
@@ -156,6 +164,7 @@ export async function createOrRestoreDirectChat(
   return { chatId: chat.id, created: Boolean(insertedChat) }
 }
 
+// Exigimos participación activa y devolvemos el chat junto a esa pertenencia comprobada.
 export async function getChatOrThrow(chatId: string, userId: string) {
   const participant = await requireActiveParticipant(chatId, userId)
   const [chat] = await db
@@ -171,6 +180,7 @@ export async function getChatOrThrow(chatId: string, userId: string) {
   return { chat, participant }
 }
 
+// Presentamos los participantes junto a sus datos públicos y su rol dentro del chat.
 export async function getChatParticipants(chatId: string) {
   return db
     .select({
@@ -194,6 +204,7 @@ export async function getChatParticipants(chatId: string) {
     .orderBy(chatParticipants.joinedAt)
 }
 
+// Contamos los mensajes posteriores a la marca de lectura del participante.
 export async function getUnreadCountForChat(chatId: string, userId: string) {
   const { chat, participant } = await getChatOrThrow(chatId, userId)
   const condition = and(
@@ -213,6 +224,7 @@ export async function getUnreadCountForChat(chatId: string, userId: string) {
   return Number(result?.total ?? 0)
 }
 
+// El listado reúne solo conversaciones del usuario, con último mensaje y contador de no leídos.
 export async function listChatsForUser(userId: string) {
   const memberships = await db
     .select({
@@ -340,6 +352,7 @@ export async function listChatsForUser(userId: string) {
   }))
 }
 
+// Las opciones y votos se agrupan bajo la encuesta del chat al que pertenece el usuario.
 export async function getPollDetails(pollId: string, currentUserId: string) {
   const [row] = await db
     .select({
@@ -405,6 +418,7 @@ export async function getPollDetails(pollId: string, currentUserId: string) {
   }
 }
 
+// Cargamos las encuestas de un lote de mensajes para evitar consultas repetidas al recorrerlos.
 export async function getPollsForMessages(
   messageIds: string[],
   currentUserId: string,

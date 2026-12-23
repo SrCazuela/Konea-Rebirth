@@ -1,3 +1,6 @@
+// Este arranque corresponde a la demo temporal; primero valida el aislamiento y después carga
+// la API y la base.
+
 import { createServer } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +14,8 @@ const repositoryRoot = resolve(
 )
 config({ path: resolve(repositoryRoot, '.env'), quiet: true })
 
-// Validate isolation before importing the application (which initializes the DB).
+// Validamos el aislamiento antes de importar la aplicación, porque ese import inicializa
+// PostgreSQL.
 const configuration = readDemoConfiguration(process.env, repositoryRoot)
 const [{ createApp }, { closeDatabaseConnection }] = await Promise.all([
   import('./app.js'),
@@ -36,6 +40,8 @@ server.on('error', () => {
 })
 
 let stopping = false
+// Dejamos de aceptar peticiones y cerramos PostgreSQL para que la salida del proceso sea
+// ordenada.
 function shutdown() {
   if (stopping) return
   stopping = true

@@ -1,3 +1,5 @@
+// El panel de estudio utiliza el estado de la API para coordinar reloj, controles y progreso.
+
 import {
   useCallback,
   useEffect,
@@ -104,12 +106,14 @@ const dateTimeFormatter = new Intl.DateTimeFormat('es-CL', {
   timeStyle: 'short',
 })
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown) {
   return error instanceof Error && error.message
     ? error.message
     : 'No pudimos completar la acción. Inténtalo nuevamente.'
 }
 
+// El reloj nunca presenta segundos negativos y añade horas cuando el bloque lo necesita.
 function formatTimer(totalSeconds: number) {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds))
   const hours = Math.floor(safeSeconds / 3600)
@@ -120,6 +124,7 @@ function formatTimer(totalSeconds: number) {
     : `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+// Los resúmenes usan minutos u horas para que el progreso se lea de un vistazo.
 function formatDuration(totalSeconds: number) {
   const minutes = Math.max(0, Math.round(totalSeconds / 60))
   if (minutes < 60) return `${minutes} min`
@@ -128,14 +133,17 @@ function formatDuration(totalSeconds: number) {
   return remainder ? `${hours} h ${remainder} min` : `${hours} h`
 }
 
+// Un método desconocido utiliza la primera opción disponible como referencia visual.
 function methodFor(method: StudyMethod): MethodDefinition {
   return METHODS.find((option) => option.id === method) ?? METHODS[0]!
 }
 
+// Las sesiones libres también tienen una etiqueta útil cuando no se vincula una materia.
 function sessionCourseName(session: StudySession) {
   return session.course?.name ?? 'Sin asignatura'
 }
 
+// La sesión confirmada ocupa su lugar en el historial sin duplicarse por otra actualización.
 function upsertRecentSession(
   overview: StudyOverview,
   session: StudySession,
@@ -146,6 +154,7 @@ function upsertRecentSession(
   ].slice(0, 8)
 }
 
+// El panel coordina creación, controles, progreso y avatar a partir de las sesiones de la API.
 export function FocusBuddy() {
   const [overview, setOverview] = useState<StudyOverview | null>(null)
   const [courses, setCourses] = useState<AcademicCourse[]>([])
@@ -173,12 +182,14 @@ export function FocusBuddy() {
   const loadInFlightRef = useRef<number | null>(null)
   const heartbeatInFlightRef = useRef(false)
 
+  // La API agrupa los días de estudio según la zona horaria del navegador.
   const timeZone = useMemo(
     () =>
       Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Santiago',
     [],
   )
 
+  // Las lecturas se coordinan con las mutaciones para no reemplazar una transición recién confirmada.
   const load = useCallback(
     async (allowDuringMutation = false, silent = false) => {
       if (mutationInFlightRef.current && !allowDuringMutation) return
@@ -246,9 +257,11 @@ export function FocusBuddy() {
     [timeZone],
   )
 
+  // La carga inicial y el sondeo se cancelan junto con la vista.
   useEffect(() => {
     mountedRef.current = true
     const initialLoad = window.setTimeout(() => void load(), 0)
+    // Al recuperar la pestaña pedimos el estado real antes de seguir mostrando el reloj.
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') void load(false, true)
     }
@@ -268,24 +281,28 @@ export function FocusBuddy() {
 
   const activeSession = overview?.activeSession ?? null
 
+  // El reloj visible avanza cada segundo; el tiempo persistido sigue siendo responsabilidad del servidor.
   useEffect(() => {
     if (activeSession?.status !== 'active') return
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(timer)
   }, [activeSession?.id, activeSession?.status])
 
+  // La celebración dura un momento y luego devuelve el avatar a su estado habitual.
   useEffect(() => {
     if (!justCompleted) return
     const timer = window.setTimeout(() => setJustCompleted(false), 6_000)
     return () => window.clearTimeout(timer)
   }, [justCompleted])
 
+  // Una sesión activa envía señales periódicas para que el servidor conozca su continuidad.
   useEffect(() => {
     if (activeSession?.status !== 'active') return
     const sessionId = activeSession.id
     let stopped = false
     let queuedHeartbeat = 0
 
+    // La señal de actividad se serializa para no sumar tiempos mediante peticiones superpuestas.
     const heartbeat = async () => {
       if (
         stopped ||
@@ -293,8 +310,8 @@ export function FocusBuddy() {
         heartbeatInFlightRef.current
       )
         return
-      // A slow recurring read must not starve the session's liveness signal.
-      // Queue one retry rather than overlapping requests or dropping every tick.
+      // Una lectura lenta no debe impedir la señal de continuidad de la sesión.
+      // Dejamos un reintento pendiente sin superponer peticiones.
       if (loadInFlightRef.current !== null) {
         if (!queuedHeartbeat) {
           queuedHeartbeat = window.setTimeout(() => {
@@ -364,6 +381,7 @@ export function FocusBuddy() {
     }
   }, [activeSession?.id, activeSession?.status, load])
 
+  // Entre respuestas interpolamos el reloj visible sin inventar tiempo posterior a una pausa.
   const elapsedSeconds = useMemo(() => {
     if (!activeSession) return 0
     const elapsedAtSnapshot = Math.max(
@@ -397,6 +415,7 @@ export function FocusBuddy() {
       ? customBreakMinutes
       : selectedDefinition.breakMinutes
 
+  // El selector de tareas se adapta a la materia elegida sin ocultar los pendientes libres.
   const availableTasks = useMemo(
     () =>
       tasks.filter(
@@ -413,6 +432,7 @@ export function FocusBuddy() {
         ? 'paused'
         : 'idle'
 
+  // Si existe un puente de escritorio, compartimos una fotografía de presentación de la sesión.
   useEffect(() => {
     if (!overview) return
     const bridge = (
@@ -439,6 +459,7 @@ export function FocusBuddy() {
     })
   }, [activeSession, justCompleted, overview, timerFinished, timerValue])
 
+  // Un identificador estable permite reintentar el inicio sin crear dos sesiones distintas.
   const startSession = async (event: FormEvent) => {
     event.preventDefault()
     if (activeSession || mutationInFlightRef.current) return
@@ -512,6 +533,7 @@ export function FocusBuddy() {
     }
   }
 
+  // Pausa, reanudación y cierre esperan la transición confirmada antes de cambiar el panel.
   const runAction = async (
     action: 'pause' | 'resume' | 'complete' | 'cancel',
   ) => {
@@ -721,6 +743,7 @@ export function FocusBuddy() {
                 </p>
               )}
 
+              {/* Pausa, continuación y cierre permanecen agrupados bajo el reloj. */}
               <div className="focus-session-controls">
                 {activeSession.status === 'active' ? (
                   <button
@@ -769,6 +792,7 @@ export function FocusBuddy() {
                 <h2 id="focus-session-title">Elige cómo quieres estudiar</h2>
               </div>
 
+              {/* Los métodos se reparten según el ancho disponible. */}
               <fieldset className="focus-methods">
                 <legend className="sr-only">Método de estudio</legend>
                 {METHODS.map((method) => (
@@ -822,6 +846,7 @@ export function FocusBuddy() {
                 </div>
               )}
 
+              {/* Materia y pendiente se eligen como vínculos opcionales de la sesión. */}
               <div className="focus-session-fields">
                 <label>
                   Asignatura <small>(opcional)</small>
@@ -871,6 +896,7 @@ export function FocusBuddy() {
                 </label>
               </div>
 
+              {/* El resumen anticipa el bloque antes de comenzar. */}
               <div className="focus-session-preview">
                 <div>
                   <span aria-hidden="true">◷</span>
@@ -920,6 +946,7 @@ export function FocusBuddy() {
         </aside>
       </div>
 
+      {/* El progreso agrupa métricas, gráficos e historial. */}
       <section
         className="focus-dashboard"
         aria-labelledby="focus-dashboard-title"
@@ -940,6 +967,7 @@ export function FocusBuddy() {
 
         {overview ? (
           <>
+            {/* Las cifras principales se muestran antes de su desglose. */}
             <div className="focus-metrics">
               <article>
                 <span>Hoy</span>

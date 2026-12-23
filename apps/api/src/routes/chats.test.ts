@@ -1,3 +1,6 @@
+// Las cuentas y agentes separados permiten recorrer grupos, lectura, tareas, encuestas y
+// códigos sin compartir sesiones por accidente.
+
 import { randomUUID } from 'node:crypto'
 import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import request from 'supertest'
@@ -13,6 +16,8 @@ import {
   users,
 } from '../db/schema.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount(label: string) {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -42,6 +47,7 @@ describe.sequential('chat, collaboration and QR API', () => {
   let directChatId = ''
   let groupChatId = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const [first, second, third] = await Promise.all([
       firstAgent.post('/api/v1/auth/register').send(firstAccount),
@@ -64,11 +70,13 @@ describe.sequential('chat, collaboration and QR API', () => {
     await db.insert(connections).values(pairs)
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db.delete(users).where(inArray(users.email, createdEmails))
     await closeDatabaseConnection()
   })
 
+  // El acceso requiere sesión y la pareja debe reutilizar un único chat directo.
   it('protects chat routes and creates one idempotent direct chat', async () => {
     await request(app).get('/api/v1/chats').expect(401)
     await firstAgent
@@ -96,6 +104,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     expect(denied.body.error.code).toBe('CHAT_ACCESS_DENIED')
   })
 
+  // Recorremos la gestión del grupo comprobando los roles en el servidor.
   it('creates and manages a group with server-side role checks', async () => {
     const withoutInvitees = await firstAgent
       .post('/api/v1/chats/groups')
@@ -206,6 +215,8 @@ describe.sequential('chat, collaboration and QR API', () => {
       .expect(200)
   })
 
+  // Los mensajes y adjuntos deben poder encontrarse con sus etiquetas y actualizar los no
+  // leídos.
   it('sends searchable tagged/file messages and tracks unread state', async () => {
     const sent = await firstAgent
       .post(`/api/v1/chats/${directChatId}/messages`)
@@ -319,6 +330,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     expect(notificationRows[0]?.readAt).toBeTruthy()
   })
 
+  // El cursor del historial no debe permitir que una cuenta ajena lea los mensajes.
   it('paginates messages without exposing them to outsiders', async () => {
     for (const number of [1, 2, 3]) {
       await firstAgent
@@ -352,6 +364,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     await thirdAgent.get(`/api/v1/chats/${directChatId}/messages`).expect(403)
   })
 
+  // El estado del grupo debe reflejar los recibos de todos sus destinatarios.
   it('aggregates delivery and read receipts across every group recipient', async () => {
     const content = `Recibos grupales ${randomUUID()}`
     const sent = await firstAgent
@@ -384,6 +397,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     expect(read.body.messages[0].deliveryStatus).toBe('read')
   })
 
+  // Las tareas compartidas deben mantener responsable y permisos del chat durante su recorrido.
   it('creates, assigns and protects chat tasks', async () => {
     const created = await firstAgent
       .post(`/api/v1/chats/${groupChatId}/tasks`)
@@ -443,6 +457,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     expect(taskNotifications).toHaveLength(1)
   })
 
+  // Reemplazar una opción única debe dejar un solo voto válido, sin estados intermedios.
   it('creates polls and replaces a single-choice vote transactionally', async () => {
     const created = await firstAgent
       .post(`/api/v1/chats/${directChatId}/polls`)
@@ -473,6 +488,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     await thirdAgent.get(`/api/v1/polls/${poll.id}`).expect(403)
   })
 
+  // La frontera de historial del grupo también debe cubrir detalle y votos de una encuesta.
   it('applies the group history boundary to poll details and every vote operation', async () => {
     const created = await firstAgent.post('/api/v1/chats/groups').send({
       name: 'Encuestas privadas anteriores',
@@ -489,8 +505,8 @@ describe.sequential('chat, collaboration and QR API', () => {
       })
     expect(createdPoll.status).toBe(201)
     const poll = createdPoll.body.poll
-    // Make the timeline deterministic without sleeping: A/B joined first,
-    // the poll followed, and C joins through the real API below.
+    // Fijamos la cronología sin esperas: A y B entran primero, luego aparece
+    // la encuesta y más abajo C se incorpora mediante la API real.
     await db
       .update(chatParticipants)
       .set({ joinedAt: new Date(Date.now() - 120_000) })
@@ -534,6 +550,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     expect(allowedVote.body.poll.voteCount).toBe(1)
   })
 
+  // El código personal debe vencer y su canje no puede crear relaciones nuevas indefinidamente.
   it('generates short-lived, single-use personal QR codes', async () => {
     const generated = await thirdAgent.post('/api/v1/qr-codes/personal')
     expect(generated.status).toBe(201)
@@ -582,6 +599,8 @@ describe.sequential('chat, collaboration and QR API', () => {
     await thirdAgent.delete('/api/v1/qr-codes/current').expect(204)
   })
 
+  // Un canje consumido y revocado no debe recuperar una relación eliminada, aunque haya
+  // reconexiones posteriores.
   it('never restores a revoked QR relationship, including after expiry or later reconnection', async () => {
     const ownerAccount = testAccount('qrowner')
     const redeemerAccount = testAccount('qrredeemer')
@@ -648,6 +667,7 @@ describe.sequential('chat, collaboration and QR API', () => {
     await owner.get(`/api/v1/chats/${chatId}`).expect(200)
   })
 
+  // El vencimiento y una revocación deben mantenerse incluso ante reintentos simultáneos.
   it('rejects expired unused QR codes and keeps revocation final during a concurrent retry', async () => {
     const ownerAccount = testAccount('qrconcurrent')
     const redeemerAccount = testAccount('qrrepeat')
@@ -692,6 +712,8 @@ describe.sequential('chat, collaboration and QR API', () => {
       .expect(409)
   })
 
+  // Salir del chat debe retirar el acceso al contenido reportado que dependía de esa
+  // participación.
   it('revokes report access after a participant leaves a chat', async () => {
     const fileMessage = await firstAgent
       .post(`/api/v1/chats/${directChatId}/messages`)

@@ -1,3 +1,5 @@
+// La lectura del código sólo mantiene activa la cámara mientras está abierto su diálogo.
+
 import { useEffect, useRef, useState } from 'react'
 import { useModalDialog } from '../hooks/useModalDialog'
 import { releaseCamera } from './qr-camera'
@@ -13,12 +15,14 @@ type BarcodeDetectorConstructor = new (options: { formats: string[] }) => {
   detect(source: HTMLVideoElement): Promise<DetectedBarcode[]>
 }
 
+// Aceptamos el código personal solo o con el prefijo de Konea, siempre con seis caracteres.
 function extractKoneaCode(value: string) {
   const normalized = value.trim().toUpperCase()
   const match = normalized.match(/(?:^|KONEA:)([A-Z0-9]{6})$/)
   return match?.[1] ?? null
 }
 
+// Los fallos de permisos y cámara se explican con un mensaje específico.
 function cameraErrorMessage(error: unknown) {
   if (error instanceof DOMException) {
     if (error.name === 'NotAllowedError') {
@@ -31,6 +35,7 @@ function cameraErrorMessage(error: unknown) {
   return 'No pudimos iniciar la cámara. Puedes ingresar el código manualmente.'
 }
 
+// La lectura QR mantiene la cámara sólo durante el diálogo y entrega un único código válido.
 export function QrScanner({ onDetected, onClose }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -46,13 +51,16 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
     onClose,
   })
 
+  // La referencia mantiene el callback vigente sin reiniciar la cámara por cada render.
   useEffect(() => {
     onDetectedRef.current = onDetected
   }, [onDetected])
 
+  // La apertura y la limpieza de la cámara pertenecen al ciclo de vida de este diálogo.
   useEffect(() => {
     let cancelled = false
 
+    // Se liberan tanto el temporizador de lectura como las pistas de la cámara.
     const stop = () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current)
       timerRef.current = null
@@ -60,6 +68,7 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
       streamRef.current = null
     }
 
+    // La cámara se abre sólo si el navegador ofrece un contexto seguro y un lector compatible.
     const start = async () => {
       const Detector = (
         window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }
@@ -105,6 +114,7 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
         setStatus('scanning')
 
         const detector = new Detector({ formats: ['qr_code'] })
+        // Cada pasada busca un código válido y se detiene antes de notificarlo dos veces.
         const scan = async () => {
           if (cancelled || detectedRef.current) return
           try {
@@ -119,7 +129,7 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
               }
             }
           } catch {
-            // Some browsers throw while the video is warming up; keep scanning.
+            // Algunos navegadores fallan mientras se prepara el vídeo; seguimos intentando la lectura.
           }
           timerRef.current = window.setTimeout(() => void scan(), 350)
         }
@@ -166,6 +176,7 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
           </button>
         </header>
 
+        {/* La cámara mantiene un encuadre previsible durante la lectura. */}
         <div className="qr-scanner-viewport">
           <video
             ref={videoRef}
@@ -195,6 +206,7 @@ export function QrScanner({ onDetected, onClose }: QrScannerProps) {
           )}
         </div>
 
+        {/* La ayuda acompaña el vídeo sin ocultar la zona de lectura. */}
         <p className="qr-scanner-help">
           Centra el código de seis caracteres dentro del recuadro. La cámara se
           apaga automáticamente al cerrar esta ventana.

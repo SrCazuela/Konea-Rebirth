@@ -1,3 +1,4 @@
+// El renderer queda aislado de Node y usa únicamente el preload y la sesión de su canal.
 function createWebPreferences({
   preloadPath,
   isPackaged,
@@ -17,6 +18,7 @@ function createWebPreferences({
     )
   }
 
+  // El aislamiento y el sandbox permanecen activos también en desarrollo; las herramientas de depuración varían por paquete.
   return {
     preload: preloadPath,
     contextIsolation: true,

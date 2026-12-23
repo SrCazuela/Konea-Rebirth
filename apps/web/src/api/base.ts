@@ -1,3 +1,5 @@
+// El transporte común concentra cookies, errores y límites de espera de las peticiones.
+
 export const apiBaseUrl = (import.meta.env.VITE_API_URL || '/api/v1').replace(
   /\/$/,
   '',
@@ -18,6 +20,7 @@ export class ApiClientError extends Error {
   readonly code: string
   readonly fields?: Record<string, string[] | undefined>
 
+  // El error conserva estado, código y campos para que cada formulario pueda explicar lo que falló.
   constructor(
     status: number,
     code: string,
@@ -32,6 +35,7 @@ export class ApiClientError extends Error {
   }
 }
 
+// Todas las pantallas comparten transporte, cookie, plazos de espera y lectura de errores.
 export async function apiRequest<T>(path: string, init?: RequestInit) {
   const hasJsonBody = init?.body && !(init.body instanceof FormData)
   const method = init?.method?.toUpperCase() ?? 'GET'
@@ -42,6 +46,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit) {
         ? 20_000
         : 30_000
   const controller = new AbortController()
+  // La cancelación del formulario se propaga hasta la petición de red.
   const cancel = () => controller.abort(init?.signal?.reason)
   if (init?.signal?.aborted) cancel()
   else init?.signal?.addEventListener('abort', cancel, { once: true })
@@ -58,6 +63,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit) {
       controller.abort()
     }, timeoutMs)
   })
+  // La respuesta se comprueba antes de entregarla; una página HTML no debe parecer un JSON válido.
   const request = async () => {
     const response = await fetch(`${apiBaseUrl}${path}`, {
       ...init,

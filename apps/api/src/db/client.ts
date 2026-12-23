@@ -1,8 +1,13 @@
+// Las consultas comparten un pool de PostgreSQL; Drizzle aporta el esquema tipado sobre esa
+// conexión.
+
 import { drizzle } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 import { env } from '../config/env.js'
 import * as schema from './schema.js'
 
+// Compartimos las conexiones con límites del entorno para evitar abrir un cliente por cada
+// petición.
 const pool = new Pool({
   connectionString: env.DATABASE_URL,
   max: env.NODE_ENV === 'production' ? 10 : 5,
@@ -10,8 +15,10 @@ const pool = new Pool({
   connectionTimeoutMillis: 5_000,
 })
 
+// Drizzle usa el pool y el esquema de Konea para construir consultas tipadas.
 export const db = drizzle({ client: pool, schema })
 
+// Hacemos una consulta breve para medir si PostgreSQL responde, sin recorrer datos de usuarios.
 export async function checkDatabaseConnection() {
   const startedAt = performance.now()
   await pool.query('select 1')
@@ -22,6 +29,7 @@ export async function checkDatabaseConnection() {
   }
 }
 
+// Cerramos el pool cuando termina el proceso o la prueba para no dejar conexiones abiertas.
 export async function closeDatabaseConnection() {
   await pool.end()
 }

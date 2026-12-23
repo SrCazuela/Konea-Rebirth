@@ -1,3 +1,5 @@
+// La espera del arranque consulta salud sin repetir escrituras de autenticación.
+
 import { ApiClientError, apiRequest } from './base'
 
 export const MAX_SERVER_STARTUP_WAIT_MS = 90_000
@@ -9,14 +11,17 @@ export type ServerReadinessOptions = {
   timeoutMs?: number
 }
 
+// Conservamos el motivo original de la cancelación cuando ya es un error reconocible.
 function cancellationReason(signal: AbortSignal) {
   return signal.reason instanceof ApiClientError
     ? signal.reason
     : new DOMException('La espera fue cancelada.', 'AbortError')
 }
 
+// La espera también debe poder terminar si la promesa de red tarda en resolverse.
 function cancellable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
+    // Cancelar también libera la espera y conserva el motivo que debe mostrar el formulario.
     const cancel = () => reject(cancellationReason(signal))
     signal.addEventListener('abort', cancel, { once: true })
     if (signal.aborted) cancel()
@@ -33,8 +38,10 @@ function cancellable<T>(pending: Promise<T>, signal: AbortSignal): Promise<T> {
   })
 }
 
+// Espaciamos las consultas de salud y liberamos el temporizador si el usuario cancela.
 function waitBetweenChecks(signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
+    // Cancelar también libera la espera y conserva el motivo que debe mostrar el formulario.
     const cancel = () => {
       clearTimeout(timer)
       reject(cancellationReason(signal))
@@ -48,6 +55,7 @@ function waitBetweenChecks(signal: AbortSignal) {
   })
 }
 
+// Sólo los fallos transitorios permiten esperar; un error de la aplicación se muestra directamente.
 function canWaitFor(error: unknown) {
   if (error instanceof TypeError) return true
   return (
@@ -62,10 +70,11 @@ function canWaitFor(error: unknown) {
   )
 }
 
-// Only the safe readiness GET is retried. Authentication writes remain outside
-// this loop and are sent once after a valid JSON health response.
+// Sólo repetimos la consulta de salud. Las credenciales se envían una vez,
+// después de comprobar que el servidor devuelve una respuesta válida.
 export async function waitForServerReady(options: ServerReadinessOptions = {}) {
   const controller = new AbortController()
+  // Cerrar el formulario debe interrumpir también la espera por el arranque del servidor.
   const externalCancel = () => controller.abort(options.signal?.reason)
   options.signal?.addEventListener('abort', externalCancel, { once: true })
   if (options.signal?.aborted) externalCancel()

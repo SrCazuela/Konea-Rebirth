@@ -1,4 +1,4 @@
-/** Explicit scroll options must respect both the app and operating-system setting. */
+/** El desplazamiento respeta las preferencias de la app y del sistema operativo. */
 export function navigationScrollBehavior(
   enabled: boolean,
   systemReduced: boolean,
@@ -7,7 +7,7 @@ export function navigationScrollBehavior(
   return enabled && !systemReduced && smoothRequested ? 'smooth' : 'instant'
 }
 
-/** Read the current settings at the moment a delayed or automatic scroll runs. */
+/** La preferencia se lee al desplazar, aunque la acción haya quedado pendiente. */
 export function portalScrollBehavior(): ScrollBehavior {
   return navigationScrollBehavior(
     document.querySelector('.portal-shell')?.getAttribute('data-motion') !==

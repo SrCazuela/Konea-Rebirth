@@ -1,3 +1,4 @@
+/* La configuración separa datos de cuenta, contraseña y sesión. */
 .account-settings {
   display: grid;
   gap: 24px;
@@ -6,6 +7,7 @@
   margin: 0 auto;
 }
 
+/* La introducción explica el alcance privado de estos cambios. */
 .account-settings__intro {
   display: flex;
   align-items: flex-start;
@@ -19,6 +21,7 @@
   background: linear-gradient(115deg, white 55%, #f0e9fa);
 }
 
+/* El rótulo sitúa la sección sin competir con el título. */
 .account-settings__eyebrow {
   color: var(--primary);
   font-size: 0.65rem;
@@ -41,6 +44,7 @@
   line-height: 1.6;
 }
 
+/* La indicación de privacidad acompaña los datos personales. */
 .account-settings__private {
   display: inline-flex;
   align-items: center;
@@ -60,6 +64,7 @@
   flex: 0 0 auto;
 }
 
+/* Las tarjetas se reparten entre columnas cuando hay espacio. */
 .account-settings__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -67,6 +72,7 @@
   gap: 24px;
 }
 
+/* Cada operación de cuenta mantiene su propio bloque. */
 .account-settings__card {
   min-width: 0;
   padding: 26px;
@@ -76,6 +82,7 @@
   box-shadow: var(--portal-shadow);
 }
 
+/* Icono y título explican la operación de la tarjeta. */
 .account-settings__card-heading {
   display: flex;
   align-items: flex-start;
@@ -92,6 +99,7 @@
   letter-spacing: -0.025em;
 }
 
+/* El icono refuerza la categoría de configuración. */
 .account-settings__icon {
   display: grid;
   width: 46px;
@@ -117,6 +125,7 @@
   border: 0;
 }
 
+/* Etiquetas, controles y ayudas conservan una lectura vertical. */
 .account-settings__field {
   display: grid;
   gap: 8px;
@@ -151,10 +160,12 @@
   line-height: 1.55;
 }
 
+/* El error queda junto al campo que necesita corrección. */
 .account-settings__field small.account-settings__field-error {
   color: var(--portal-danger);
 }
 
+/* La clave deja espacio para su control de visibilidad. */
 .account-settings__password {
   position: relative;
   min-width: 0;
@@ -164,6 +175,7 @@
   padding-right: 48px;
 }
 
+/* Mostrar la clave conserva un botón accesible dentro del campo. */
 .account-settings__visibility {
   position: absolute;
   top: 50%;
@@ -185,6 +197,7 @@
   background: var(--portal-purple-soft);
 }
 
+/* Las acciones distinguen reposo, foco y envío pendiente. */
 .account-settings .account-settings__button {
   min-height: 45px;
   display: inline-flex;
@@ -221,6 +234,7 @@
   cursor: default;
 }
 
+/* La ayuda de seguridad acompaña el formulario de contraseña. */
 .account-settings__security-note {
   display: flex;
   align-items: flex-start;
@@ -242,6 +256,7 @@
   color: var(--primary);
 }
 
+/* El resultado del guardado se reconoce dentro de su tarjeta. */
 .account-settings__notice {
   margin: 16px 0 0;
   padding: 12px 14px;
@@ -261,6 +276,7 @@
   background: var(--portal-success-soft);
 }
 
+/* El cierre de sesión mantiene su propia zona de acción. */
 .account-settings__session {
   display: flex;
   align-items: center;
@@ -291,12 +307,14 @@
   background: var(--portal-danger-soft);
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 1050px) {
   .account-settings__grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 560px) {
   .account-settings {
     gap: 18px;

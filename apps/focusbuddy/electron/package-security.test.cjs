@@ -21,6 +21,7 @@ const { verifyRuntimeArchive } = require('../scripts/verify-release.cjs')
 const { createWebPreferences } = require('./window-options.cjs')
 
 describe('FocusBuddy package security', () => {
+  // El instalador incluye recursos de ejecución y deja fuera archivos de pruebas y herramientas de trabajo.
   it('packages only the runtime files required by the desktop shell', () => {
     assert.deepEqual(packageConfig.build.files, [
       'electron/api-url.cjs',
@@ -29,10 +30,12 @@ describe('FocusBuddy package security', () => {
       'electron/assets/branding/konea-logo.svg',
       'electron/assets/branding/konea-mark.svg',
       'electron/avatar-animation.js',
+      'electron/avatar-entrance.js',
       'electron/avatar-library.js',
       'electron/companion.css',
       'electron/companion.html',
       'electron/companion.js',
+      'electron/companion-drop.cjs',
       'electron/companion-preload.cjs',
       'electron/desktop-api.cjs',
       'electron/desktop.css',
@@ -55,6 +58,7 @@ describe('FocusBuddy package security', () => {
     )
   })
 
+  // Los fuses del ejecutable deben coincidir con la política explícita del proyecto.
   it('hardens the packaged Electron runtime with explicit fuses', () => {
     assert.equal(packageConfig.build.afterPack, 'scripts/after-pack.cjs')
     assert.deepEqual(FUSE_POLICY, {
@@ -70,6 +74,7 @@ describe('FocusBuddy package security', () => {
     })
   })
 
+  // La biblioteca de empaquetado debe reconocer todas las opciones que queremos fijar.
   it('uses a fuse library that recognizes the complete Electron policy', async () => {
     const { FuseV1Options } = await import('@electron/fuses')
 
@@ -82,6 +87,7 @@ describe('FocusBuddy package security', () => {
     }
   })
 
+  // El entorno de electron-builder debe poder encontrar PowerShell en Windows.
   it('makes Windows PowerShell discoverable for electron-builder', () => {
     const expectedDirectory = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0'
     const result = environmentForBuilder(
@@ -103,6 +109,7 @@ describe('FocusBuddy package security', () => {
     assert.equal(result.PATH, result.Path)
   })
 
+  // La principal se carga desde el protocolo local y conserva restricciones de contenido.
   it('loads a packaged local interface under a strict CSP', () => {
     const desktopHtml = readFileSync(
       path.join(__dirname, 'desktop.html'),
@@ -122,6 +129,7 @@ describe('FocusBuddy package security', () => {
     assert.match(mainSource, /isTrustedUiPageUrl\(/)
   })
 
+  // El compañero mantiene la misma separación de scripts y estilos bajo una CSP estricta.
   it('keeps the local companion under a strict content security policy', () => {
     const companionHtml = readFileSync(
       path.join(__dirname, 'companion.html'),
@@ -134,7 +142,8 @@ describe('FocusBuddy package security', () => {
     assert.doesNotMatch(companionHtml, /<script[^>]*>[^<]+<\/script>/)
   })
 
-  it('packages Kuco and all 35 intact artist exports referenced by the animation library', () => {
+  // Las escenas y la entrada referencian todos los dibujos originales que se empaquetan.
+  it('packages Kuco and all 41 intact artist exports used by scenes and arrival', () => {
     const companionHtml = readFileSync(
       path.join(__dirname, 'companion.html'),
       'utf8',
@@ -154,9 +163,12 @@ describe('FocusBuddy package security', () => {
     )
     const library = require('./avatar-library.js')
     const referenced = new Set(
-      Object.keys(library.chibi)
-        .flatMap((scene) => library.sourcesForScene(scene))
-        .map((source) => path.basename(source)),
+      [
+        ...Object.keys(library.chibi).flatMap((scene) =>
+          library.sourcesForScene(scene),
+        ),
+        ...library.entranceFrames,
+      ].map((source) => path.basename(source)),
     )
 
     assert.match(companionHtml, /assets\/avatar-hq\/idle-1\.png/)
@@ -169,9 +181,9 @@ describe('FocusBuddy package security', () => {
     assert.match(companionCss, /owl-shimeji-provisional\.png/)
     assert.match(companionHtml, /data-character="chibi"/)
     assert.ok(existsSync(path.join(__dirname, 'owl-shimeji-provisional.png')))
-    assert.equal(manifest.files.length, 35)
-    assert.equal(manifest.fileCount, 35)
-    assert.equal(referenced.size, 35)
+    assert.equal(manifest.files.length, 41)
+    assert.equal(manifest.fileCount, 41)
+    assert.equal(referenced.size, 41)
     assert.deepEqual(manifest.canvas, { width: 2136, height: 3000 })
     for (const asset of manifest.files) {
       const bytes = readFileSync(path.join(runtimeDirectory, asset.local))
@@ -184,14 +196,15 @@ describe('FocusBuddy package security', () => {
         createHash('sha256').update(bytes).digest('hex'),
         asset.sha256,
       )
-      assert.equal(bytes.readUInt32BE(16), manifest.canvas.width)
-      assert.equal(bytes.readUInt32BE(20), manifest.canvas.height)
+      assert.equal(bytes.readUInt32BE(16), asset.width)
+      assert.equal(bytes.readUInt32BE(20), asset.height)
     }
     assert.ok(existsSync(path.join(sourceDirectory, 'source-manifest.json')))
     assert.match(companionCss, /prefers-reduced-motion: reduce/)
     assert.match(companionCss, /\.reduce-motion/)
   })
 
+  // La principal y el compañero reciben preloads distintos según las capacidades que necesitan.
   it('separates local desktop and companion preload capabilities', () => {
     const desktopPreload = readFileSync(
       path.join(__dirname, 'preload.cjs'),
@@ -213,6 +226,7 @@ describe('FocusBuddy package security', () => {
     )
   })
 
+  // La revisión del ASAR debe detectar archivos ausentes o cambios en marca y dibujos.
   it('verifies actual ASAR assets and rejects missing runtimes, changed branding or sprites', async (context) => {
     const temporaryDirectory = mkdtempSync(
       path.join(tmpdir(), 'konea-release-check-'),
@@ -235,6 +249,7 @@ describe('FocusBuddy package security', () => {
       ...packageConfig.build.files.filter((file) => !file.includes('*')),
       ...manifest.files.map((asset) => `${avatarDirectory}/${asset.local}`),
     ]
+    // La copia conserva los bytes reales al preparar un ASAR temporal para la verificación.
     const copyRuntimeFile = (file) => {
       const destination = path.join(stagingDirectory, file)
       mkdirSync(path.dirname(destination), { recursive: true })
@@ -299,6 +314,7 @@ describe('FocusBuddy package security', () => {
     )
   })
 
+  // Las ventanas publicadas conservan desactivadas las capacidades privilegiadas del renderer.
   it('keeps privileged renderer features disabled in packaged windows', () => {
     const preferences = createWebPreferences({
       preloadPath: 'C:\\Konea\\preload.cjs',

@@ -1,3 +1,4 @@
+/* La cámara se presenta sobre un fondo separado del portal. */
 .qr-scanner-backdrop {
   position: fixed;
   z-index: 120;
@@ -9,6 +10,7 @@
   backdrop-filter: blur(7px);
 }
 
+/* El diálogo conserva vídeo, instrucciones y cierre en la misma ventana. */
 .qr-scanner-dialog {
   width: min(440px, 100%);
   overflow: hidden;
@@ -53,6 +55,7 @@
   cursor: pointer;
 }
 
+/* La cámara mantiene un encuadre previsible durante la lectura. */
 .qr-scanner-viewport {
   position: relative;
   min-height: 330px;
@@ -67,6 +70,7 @@
   object-fit: cover;
 }
 
+/* La guía visual orienta dónde colocar el código. */
 .qr-scanner-frame {
   position: absolute;
   width: 210px;
@@ -89,6 +93,7 @@
   animation: qr-scan 1.8s ease-in-out infinite alternate;
 }
 
+/* Permisos, carga y errores se explican dentro del lector. */
 .qr-scanner-state {
   position: absolute;
   inset: 0;
@@ -109,6 +114,7 @@
   line-height: 1.5;
 }
 
+/* La espera de cámara mantiene un indicador propio. */
 .qr-scanner-spinner {
   width: 30px;
   aspect-ratio: 1;
@@ -118,6 +124,7 @@
   animation: qr-spin 700ms linear infinite;
 }
 
+/* La ayuda acompaña el vídeo sin ocultar la zona de lectura. */
 .qr-scanner-help {
   margin: 0;
   padding: 18px 24px 8px;
@@ -126,6 +133,7 @@
   line-height: 1.55;
 }
 
+/* Cancelar permite abandonar la lectura y liberar la cámara. */
 .qr-scanner-cancel {
   width: calc(100% - 48px);
   margin: 10px 24px 24px;
@@ -139,6 +147,7 @@
   cursor: pointer;
 }
 
+/* La guía de lectura recorre el encuadre de la cámara. */
 @keyframes qr-scan {
   from {
     transform: translateY(-76px);
@@ -148,12 +157,14 @@
   }
 }
 
+/* El giro acompaña la espera sin cambiar el tamaño del indicador. */
 @keyframes qr-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 520px) {
   .qr-scanner-backdrop {
     align-items: end;
@@ -165,6 +176,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .qr-scanner-frame span,
   .qr-scanner-spinner {

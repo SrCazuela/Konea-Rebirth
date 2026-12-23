@@ -1,11 +1,16 @@
+// Las pruebas de uploads comprueban el contrato del cliente sin necesitar cuentas ni servicios reales.
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { absoluteUploadUrl, safeExternalUrl } from './uploads'
 
+// Restauramos los cambios de prueba para que no afecten al caso siguiente.
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// Los enlaces de imágenes y proyectos se comprueban antes de renderizarlos.
 describe('URL helpers', () => {
+  // Se rechazan esquemas activos, HTTP externo y credenciales incrustadas.
   it('only accepts credential-free HTTPS links or local HTTP', () => {
     expect(safeExternalUrl('https://example.com/project')).toBe(
       'https://example.com/project',
@@ -17,6 +22,7 @@ describe('URL helpers', () => {
     expect(safeExternalUrl('/relative')).toBeNull()
   })
 
+  // Las rutas locales válidas se resuelven sin permitir salidas a otros archivos.
   it('resolves upload paths while rejecting active or local protocols', () => {
     vi.stubGlobal('window', {
       location: { origin: 'http://localhost:5173' },

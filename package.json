@@ -17,7 +17,7 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present && npm run capstone:test && npm run test:hosting",
+    "test": "npm run test --workspaces --if-present && npm run capstone:test && npm run test:hosting && npm run test:startup",
     "check": "npm run lint && npm run typecheck && npm run db:check && npm run test && npm run build && npm run format:check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -31,6 +31,7 @@
     "db:seed:social": "npm run db:seed:social --workspace @konea/api",
     "db:seed:demo": "npm run db:seed:demo --workspace @konea/api",
     "db:studio": "npm run db:studio --workspace @konea/api",
+    "db:gui": "node --no-maglev scripts/database-ui/start.mjs",
     "branding:sync": "npm run branding:sync --workspace @konea/focusbuddy",
     "capstone:sync": "node scripts/capstone/sync.mjs --once",
     "capstone:preview": "node scripts/capstone/sync.mjs --dry-run",
@@ -39,7 +40,10 @@
     "capstone:stop": "node scripts/capstone/sync.mjs --stop",
     "capstone:test": "node --test scripts/capstone/*.test.mjs",
     "test:hosting": "node --test scripts/hosting/*.test.mjs hosting/sites-adapter/*.test.mjs",
-    "quality:local": "node --no-maglev scripts/quality/validate-local.cjs"
+    "test:startup": "node --no-maglev --test scripts/startup/*.test.mjs scripts/database-ui/*.test.mjs",
+    "quality:local": "node --no-maglev scripts/quality/validate-local.cjs",
+    "defensa": "node --no-maglev scripts/defense/navigator.mjs",
+    "defensa:check": "node --no-maglev --test scripts/defense/navigator.test.mjs && node --no-maglev scripts/defense/navigator.mjs --check"
   },
   "engines": {
     "node": ">=22.12.0",

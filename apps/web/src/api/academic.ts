@@ -1,3 +1,5 @@
+// Contratos y peticiones para materias, pendientes y agenda académica.
+
 import type { AvaCalendarEvent } from './ava-calendar'
 import { apiRequest } from './base'
 
@@ -34,13 +36,16 @@ export type AcademicDashboard = {
   sync: { lastSyncedAt: string; lastEventCount: number } | null
 }
 
+// Concentramos aquí el prefijo académico para no repetirlo en cada operación.
 const academicRequest = <T>(path = '', init?: RequestInit) =>
   apiRequest<T>(`/academic${path}`, init)
 
+// Cargamos materias, pendientes y calendario en la misma fotografía del panel académico.
 export function getAcademicDashboard() {
   return academicRequest<AcademicDashboard>()
 }
 
+// La materia manual se guarda en la cuenta que identifica la sesión.
 export async function createAcademicCourse(input: {
   name: string
   code?: string
@@ -54,6 +59,7 @@ export async function createAcademicCourse(input: {
   return result.course
 }
 
+// Enviamos únicamente los campos editados de la materia seleccionada.
 export async function updateAcademicCourse(
   courseId: string,
   input: {
@@ -70,12 +76,14 @@ export async function updateAcademicCourse(
   return result.course
 }
 
+// Desactivar conserva el historial de la materia y sus tareas anteriores.
 export function deactivateAcademicCourse(courseId: string) {
   return academicRequest<void>(`/courses/${encodeURIComponent(courseId)}`, {
     method: 'DELETE',
   })
 }
 
+// La fecha y la materia pueden quedar vacías cuando el pendiente no las necesita.
 export async function createAcademicTask(input: {
   courseId: string | null
   title: string
@@ -90,6 +98,7 @@ export async function createAcademicTask(input: {
   return result.task
 }
 
+// El mismo contrato permite editar el contenido o cambiar el estado del pendiente.
 export async function updateAcademicTask(
   taskId: string,
   input: Partial<
@@ -106,6 +115,7 @@ export async function updateAcademicTask(
   return result.task
 }
 
+// La eliminación se dirige a una tarea concreta y vuelve a comprobarse en el servidor.
 export function deleteAcademicTask(taskId: string) {
   return academicRequest<void>(`/tasks/${encodeURIComponent(taskId)}`, {
     method: 'DELETE',

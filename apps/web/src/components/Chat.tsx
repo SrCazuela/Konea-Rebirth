@@ -1,3 +1,5 @@
+// La conversación conserva selección, peticiones y herramientas con estados de carga separados.
+
 import {
   createElement,
   useCallback,
@@ -124,15 +126,18 @@ const dayFormatter = new Intl.DateTimeFormat('es-CL', {
   year: 'numeric',
 })
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+// La hora se presenta en formato local; una fecha inválida no rompe el mensaje.
 function formatTime(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : timeFormatter.format(date)
 }
 
+// La fecha de separación se construye en hora local para no desplazar el día por la zona horaria.
 function formatDay(value: string) {
   const localDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   const date = localDate
@@ -147,6 +152,7 @@ function formatDay(value: string) {
     : dayFormatter.format(date)
 }
 
+// El tamaño del adjunto se resume en unidades legibles junto a su nombre.
 function formatBytes(bytes: number | null) {
   if (!bytes || bytes < 1) return ''
   if (bytes < 1024) return `${bytes} B`
@@ -154,6 +160,7 @@ function formatBytes(bytes: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+// Las iniciales sirven de reemplazo cuando el perfil todavía no tiene foto.
 function initials(name: string) {
   return name
     .trim()
@@ -163,6 +170,7 @@ function initials(name: string) {
     .join('')
 }
 
+// Los controles del chat comparten iconos con texto y etiquetas accesibles.
 function ChatIcon({ name }: { name: ChatIconName }) {
   const paths: Record<ChatIconName, ReactNode> = {
     clock: createElement('path', { d: 'M12 7v5l3 2m6-2a9 9 0 1 1-9-9' }),
@@ -284,6 +292,7 @@ const deliveryLabels: Record<MessageDeliveryStatus, string> = {
   read: 'Visto',
 }
 
+// El estado de envío tiene una etiqueta que también puede leer un lector de pantalla.
 function MessageDeliveryIndicator({
   status,
 }: {
@@ -309,6 +318,7 @@ function MessageDeliveryIndicator({
   )
 }
 
+// La conversación utiliza su imagen cuando existe y mantiene una alternativa con iniciales.
 function ChatAvatar({
   name,
   url,
@@ -328,6 +338,7 @@ function ChatAvatar({
   )
 }
 
+// En un chat directo mostramos a la otra persona; en un grupo usamos su nombre e imagen propios.
 function getChatIdentity(
   chat: Pick<ChatSummary, 'type' | 'name' | 'avatarUrl' | 'participants'>,
   currentUserId: string,
@@ -349,6 +360,7 @@ function getChatIdentity(
   }
 }
 
+// La bandeja resume también encuestas y adjuntos cuando no hay texto para anticipar.
 function messagePreview(chat: ChatSummary) {
   const message = chat.lastMessage
   if (!message) return 'Inicia la conversación'
@@ -358,6 +370,7 @@ function messagePreview(chat: ChatSummary) {
   return message.content || 'Mensaje'
 }
 
+// Los valores internos del rol se traducen a etiquetas legibles en la interfaz.
 function roleLabel(role: ChatParticipantRole) {
   return {
     owner: 'Propietario/a',
@@ -366,6 +379,7 @@ function roleLabel(role: ChatParticipantRole) {
   }[role]
 }
 
+// Las etiquetas internas se presentan con los mismos nombres en filtros y mensajes.
 function tagLabel(tag: MessageTag) {
   return {
     important: 'Importante',
@@ -377,16 +391,19 @@ function tagLabel(tag: MessageTag) {
   }[tag]
 }
 
+// La prioridad se expresa con palabras además de su color.
 function priorityLabel(priority: TaskPriority) {
   return { low: 'Baja', medium: 'Media', high: 'Alta' }[priority]
 }
 
+// La presencia reciente se estima con la última actividad disponible, sin prometer conexión permanente.
 function isRecentlyOnline(lastSeenAt?: string) {
   if (!lastSeenAt) return false
   const value = new Date(lastSeenAt).getTime()
   return Number.isFinite(value) && Date.now() - value < 2 * 60 * 1000
 }
 
+// Los formularios del chat comparten cierre por fondo, título y gestión accesible del foco.
 function Dialog({
   title,
   description,
@@ -443,6 +460,7 @@ function Dialog({
   )
 }
 
+// La selección se conserva localmente hasta que el usuario envía o retira su voto.
 function PollCard({
   poll,
   busy,
@@ -459,6 +477,7 @@ function PollCard({
     .map((option) => option.id)
   const [selection, setSelection] = useState<string[]>(votedIds)
 
+  // Una encuesta simple reemplaza la selección; una múltiple permite alternar cada opción.
   const toggle = (optionId: string) => {
     setSelection((current) => {
       if (!poll.allowMultiple) return [optionId]
@@ -533,6 +552,7 @@ function PollCard({
   )
 }
 
+// Lista, conversación y herramientas comparten una selección protegida contra respuestas tardías de otro chat.
 export function Chat({
   currentUser,
   initialChatId = null,
@@ -641,14 +661,17 @@ export function Chat({
     onClose: () => setUtilityPanel(null),
   })
 
+  // El panel lateral se convierte en modal cuando el ancho deja de permitir ambas columnas.
   useEffect(() => {
     const mediaQuery = window.matchMedia('(max-width: 1280px)')
+    // El ancho disponible decide si las herramientas se muestran como panel o diálogo.
     const synchronize = () => setUtilityIsModal(mediaQuery.matches)
     synchronize()
     mediaQuery.addEventListener('change', synchronize)
     return () => mediaQuery.removeEventListener('change', synchronize)
   }, [])
 
+  // La selección recibe una generación nueva para invalidar respuestas pertenecientes al chat anterior.
   useLayoutEffect(() => {
     selectedChatIdRef.current = selectedChatId
     selectionGenerationRef.current += 1
@@ -657,24 +680,29 @@ export function Chat({
     chatTasksRequestRef.current += 1
   }, [selectedChatId])
 
+  // Los callbacks asíncronos leen la lista de mensajes más reciente desde una referencia.
   useLayoutEffect(() => {
     messagesRef.current = messages
   }, [messages])
 
+  // El resumen seleccionado se deriva de la bandeja para mantener nombre y contador alineados.
   const selectedSummary = useMemo(
     () => chats.find((chat) => chat.id === selectedChatId) ?? null,
     [chats, selectedChatId],
   )
 
+  // El total no leído sale de la misma lista utilizada por las tarjetas.
   const totalUnread = useMemo(
     () => chats.reduce((total, chat) => total + chat.unreadCount, 0),
     [chats],
   )
 
+  // El menú principal recibe el contador del chat sin tener que cargar sus mensajes.
   useEffect(() => {
     onUnreadChange?.(totalUnread)
   }, [onUnreadChange, totalUnread])
 
+  // La lectura del chat puede reducir también las notificaciones vinculadas a sus mensajes.
   const reconcileChatRead = useCallback(
     async (chatId: string) => {
       const result = await markChatRead(chatId)
@@ -686,6 +714,7 @@ export function Chat({
     [onNotificationsRead],
   )
 
+  // La búsqueda local filtra las conversaciones que ya puede ver esta cuenta.
   const filteredChats = useMemo(() => {
     const query = listQuery.trim().toLocaleLowerCase('es')
     if (!query) return chats
@@ -699,6 +728,7 @@ export function Chat({
 
   const isManager = detail?.myRole === 'owner' || detail?.myRole === 'admin'
 
+  // La generación permite reconocer una respuesta de una selección que ya se abandonó.
   const isCurrentSelection = useCallback(
     (chatId: string, generation: number) =>
       selectedChatIdRef.current === chatId &&
@@ -706,6 +736,7 @@ export function Chat({
     [],
   )
 
+  // Las lecturas de la bandeja tienen su propia versión para ignorar resultados fuera de orden.
   const refreshChats = useCallback(async (silent = false) => {
     const requestId = ++chatListRequestRef.current
     if (!silent) setListLoading(true)
@@ -725,6 +756,7 @@ export function Chat({
     }
   }, [])
 
+  // El detalle sólo se aplica si coincide con la conversación y la generación vigentes.
   const refreshDetail = useCallback(
     async (chatId: string, generation: number) => {
       const requestId = ++chatDetailRequestRef.current
@@ -754,6 +786,7 @@ export function Chat({
     [isCurrentSelection],
   )
 
+  // Las tareas se cargan por separado y no sustituyen el estado de otra conversación.
   const refreshTasks = useCallback(
     async (chatId: string, generation: number) => {
       const requestId = ++chatTasksRequestRef.current
@@ -782,6 +815,7 @@ export function Chat({
     [isCurrentSelection],
   )
 
+  // Los estados de entrega actualizan mensajes concretos sin reconstruir el historial.
   const refreshHistoricalDeliveryStatuses = useCallback(
     async (chatId: string, latestMessageIds: string[], requestId: number) => {
       const latestIds = new Set(latestMessageIds)
@@ -831,6 +865,7 @@ export function Chat({
     [currentUser.id],
   )
 
+  // El sondeo mezcla novedades con los mensajes existentes y conserva el control de respuestas antiguas.
   const refreshLatestMessages = useCallback(
     async (silent = false) => {
       if (!selectedChatId) return
@@ -927,6 +962,7 @@ export function Chat({
     ],
   )
 
+  // La bandeja se actualiza periódicamente y libera sus temporizadores al salir.
   useEffect(() => {
     const initial = window.setTimeout(() => void refreshChats(false), 0)
     const interval = window.setInterval(() => void refreshChats(true), 8_000)
@@ -936,6 +972,7 @@ export function Chat({
     }
   }, [refreshChats])
 
+  // Los enlaces directos abren el chat pedido sin dejar activas lecturas de la selección anterior.
   useEffect(() => {
     if (!initialChatId) {
       if (initialUserId) return
@@ -1012,6 +1049,7 @@ export function Chat({
     return () => window.clearTimeout(timeout)
   }, [initialChatId, initialUserId])
 
+  // Abrir desde un perfil puede reutilizar un chat directo; no se crea otra conversación en cada render.
   useEffect(() => {
     if (
       !initialUserId ||
@@ -1066,6 +1104,7 @@ export function Chat({
     }
   }, [currentUser.id, initialUserId, onChatChange, refreshChats])
 
+  // Al cambiar búsqueda o etiqueta reiniciamos el cursor del historial anterior.
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       loadedOlderRef.current = false
@@ -1075,6 +1114,7 @@ export function Chat({
     return () => window.clearTimeout(timeout)
   }, [messageSearchInput])
 
+  // El detalle del chat se solicita al cambiar la selección y se invalida al abandonarla.
   useEffect(() => {
     if (!selectedChatId) return
 
@@ -1118,6 +1158,7 @@ export function Chat({
     }
   }, [isCurrentSelection, refreshDetail, refreshTasks, selectedChatId])
 
+  // La primera página de mensajes se carga mediante el mismo flujo que las novedades.
   useEffect(() => {
     const timeout = window.setTimeout(
       () => void refreshLatestMessages(false),
@@ -1126,6 +1167,7 @@ export function Chat({
     return () => window.clearTimeout(timeout)
   }, [refreshLatestMessages])
 
+  // El sondeo de mensajes se limita a la pestaña visible y al chat seleccionado.
   useEffect(() => {
     if (!selectedChatId) return
     const interval = window.setInterval(() => {
@@ -1136,6 +1178,7 @@ export function Chat({
     return () => window.clearInterval(interval)
   }, [refreshLatestMessages, selectedChatId])
 
+  // Las tareas se refrescan cuando se abre su herramienta, sin consultar un panel cerrado.
   useEffect(() => {
     if (!selectedChatId || utilityPanel !== 'tasks') return
     const generation = selectionGenerationRef.current
@@ -1147,11 +1190,13 @@ export function Chat({
     return () => window.clearInterval(interval)
   }, [refreshTasks, selectedChatId, utilityPanel])
 
+  // Llegar a mensajes recientes no debe sacar al usuario del historial que está leyendo hacia atrás.
   useEffect(() => {
     if (!messages.length || loadedOlder) return
     messageEndRef.current?.scrollIntoView({ block: 'end' })
   }, [loadedOlder, messages.length, selectedChatId])
 
+  // La creación de chats busca personas permitidas y cancela la lectura al cerrar el diálogo.
   useEffect(() => {
     if (!showNewChat) return
     let cancelled = false
@@ -1186,6 +1231,7 @@ export function Chat({
     }
   }, [newChatQuery, newChatSearchNonce, showNewChat])
 
+  // La administración de participantes sólo carga candidatos cuando el grupo y el rol permiten hacerlo.
   useEffect(() => {
     if (utilityPanel !== 'info' || detail?.type !== 'group' || !isManager) {
       return
@@ -1218,6 +1264,7 @@ export function Chat({
     }
   }, [detail, infoQuery, isManager, utilityPanel])
 
+  // Abrir la herramienta QR recupera el código vigente y su error de lectura independiente.
   useEffect(() => {
     if (utilityPanel !== 'qr') return
     getCurrentQrCode()
@@ -1228,8 +1275,10 @@ export function Chat({
       .finally(() => setQrLoading(false))
   }, [utilityPanel])
 
+  // El contador de caducidad se detiene al dejar de mostrar ese QR.
   useEffect(() => {
     if (!qrCode) return
+    // La caducidad del QR se recalcula desde su fecha real, no desde el número de renders.
     const calculate = () => {
       const remaining = Math.max(
         0,
@@ -1246,6 +1295,7 @@ export function Chat({
     }
   }, [qrCode])
 
+  // La imagen del QR se genera a partir del código autorizado y se descarta si cambia antes de terminar.
   useEffect(() => {
     let cancelled = false
     if (!qrCode) return
@@ -1266,6 +1316,7 @@ export function Chat({
     }
   }, [qrCode])
 
+  // Cambiar de conversación invalida las lecturas pendientes y limpia los formularios del chat anterior.
   const selectChat = (chatId: string) => {
     selectedChatIdRef.current = chatId
     selectionGenerationRef.current += 1
@@ -1303,6 +1354,7 @@ export function Chat({
     onChatChange?.(chatId)
   }
 
+  // La vista móvil puede volver a la lista sin conservar el detalle como conversación activa.
   const closeSelectedChat = () => {
     selectedChatIdRef.current = null
     selectionGenerationRef.current += 1
@@ -1334,6 +1386,7 @@ export function Chat({
     onChatChange?.(null)
   }
 
+  // El detalle se vuelve a pedir para la selección actual, sin reutilizar una referencia que ya cambió.
   const retryDetail = async () => {
     const chatId = selectedChatIdRef.current
     if (!chatId) return
@@ -1356,6 +1409,7 @@ export function Chat({
     }
   }
 
+  // Las tareas tienen reintento propio para que un fallo en ellas no bloquee los mensajes.
   const retryTasks = async () => {
     const chatId = selectedChatIdRef.current
     if (!chatId) return
@@ -1375,6 +1429,7 @@ export function Chat({
     }
   }
 
+  // El cursor añade mensajes anteriores y descarta el resultado si entretanto se abre otro chat.
   const loadOlderMessages = async () => {
     if (!selectedChatId || !nextBefore || olderLoading) return
     const chatId = selectedChatId
@@ -1417,6 +1472,7 @@ export function Chat({
     }
   }
 
+  // Al cerrar la creación se limpian personas, búsqueda y borradores del grupo.
   const resetNewChat = () => {
     setShowNewChat(false)
     setNewChatMode('direct')
@@ -1428,6 +1484,7 @@ export function Chat({
     setGroupName('')
   }
 
+  // La respuesta puede abrir un chat existente; la interfaz utiliza el identificador que devuelve la API.
   const handleCreateDirect = async (userId: string) => {
     setCreatingChat(true)
     setNewChatCreateError('')
@@ -1445,6 +1502,7 @@ export function Chat({
     }
   }
 
+  // El grupo se crea con las personas seleccionadas y se abre sólo después de confirmarse.
   const handleCreateGroup = async (event: FormEvent) => {
     event.preventDefault()
     if (!groupName.trim() || selectedPeopleIds.length === 0) return
@@ -1467,6 +1525,7 @@ export function Chat({
     }
   }
 
+  // Las etiquetas del próximo mensaje cambian sin editar los mensajes ya enviados.
   const toggleComposerTag = (tag: MessageTag) => {
     setComposerTags((current) =>
       current.includes(tag)
@@ -1475,6 +1534,7 @@ export function Chat({
     )
   }
 
+  // El mensaje sale con estado provisional y se sustituye por el resultado del servidor.
   const sendText = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedChatId || !composer.trim() || sending) return
@@ -1543,6 +1603,7 @@ export function Chat({
     }
   }
 
+  // Validamos el adjunto y lo subimos antes de crear el mensaje que lo referencia.
   const sendFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -1584,6 +1645,7 @@ export function Chat({
     }
   }
 
+  // La edición conserva el mensaje original hasta recibir el contenido actualizado.
   const saveMessageEdit = async (message: ChatMessage) => {
     if (!selectedChatId || !editingMessageText.trim()) return
     setBusyMessageId(message.id)
@@ -1600,6 +1662,7 @@ export function Chat({
     }
   }
 
+  // La eliminación se confirma antes de quitar el mensaje y recomponer la vista del chat.
   const removeMessage = async (message: ChatMessage) => {
     if (
       !selectedChatId ||
@@ -1619,6 +1682,7 @@ export function Chat({
     }
   }
 
+  // Los resultados actualizados reemplazan la encuesta dentro de su mensaje, sin recargar todo el historial.
   const patchPoll = (updated: ChatPoll) => {
     setMessages((current) =>
       current.map((message) =>
@@ -1629,6 +1693,7 @@ export function Chat({
     )
   }
 
+  // Sólo una votación se envía a la vez para evitar selecciones duplicadas.
   const submitVote = async (poll: ChatPoll, optionIds: string[]) => {
     setBusyPollId(poll.id)
     try {
@@ -1640,6 +1705,7 @@ export function Chat({
     }
   }
 
+  // Retirar el voto utiliza el resultado actualizado que devuelve la API.
   const clearVote = async (poll: ChatPoll) => {
     setBusyPollId(poll.id)
     try {
@@ -1651,6 +1717,7 @@ export function Chat({
     }
   }
 
+  // Quitamos opciones vacías antes de crear la encuesta y dejamos la validación final al servidor.
   const submitPoll = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedChatId) return
@@ -1679,12 +1746,14 @@ export function Chat({
     }
   }
 
+  // Cerrar la edición restablece el borrador de tarea y su identificador.
   const resetTaskForm = () => {
     setTaskDraft(emptyTaskDraft)
     setEditingTaskId(null)
     setTaskFormOpen(false)
   }
 
+  // La tarea se copia al formulario sin modificar la tarjeta mientras el usuario escribe.
   const startTaskEdit = (task: ChatTask) => {
     setEditingTaskId(task.id)
     setTaskDraft({
@@ -1697,6 +1766,7 @@ export function Chat({
     setTaskFormOpen(true)
   }
 
+  // Crear y editar comparten formulario, pero conservan su operación y referencia correspondientes.
   const submitTask = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedChatId || !taskDraft.title.trim()) return
@@ -1727,6 +1797,7 @@ export function Chat({
     }
   }
 
+  // La respuesta se aplica sólo si seguimos en la conversación donde se pidió el cambio.
   const changeTaskStatus = async (task: ChatTask, status: TaskStatus) => {
     if (!selectedChatId) return
     const chatId = selectedChatId
@@ -1744,6 +1815,7 @@ export function Chat({
     }
   }
 
+  // El borrado requiere confirmación y no debe retirar una tarea de otra conversación abierta después.
   const removeTask = async (task: ChatTask) => {
     if (
       !selectedChatId ||
@@ -1768,6 +1840,7 @@ export function Chat({
     }
   }
 
+  // El nombre se guarda antes de actualizar la cabecera y la bandeja de conversaciones.
   const saveGroupName = async (event: FormEvent) => {
     event.preventDefault()
     if (!selectedChatId || !groupNameDraft.trim()) return
@@ -1789,6 +1862,7 @@ export function Chat({
     }
   }
 
+  // La incorporación utiliza el chat que estaba seleccionado al iniciar la acción.
   const addParticipant = async (person: PublicUser) => {
     if (!selectedChatId) return
     const chatId = selectedChatId
@@ -1813,6 +1887,7 @@ export function Chat({
     }
   }
 
+  // Los cambios de rol esperan la lista autorizada que devuelve el servidor.
   const changeParticipantRole = async (
     participant: ChatPerson,
     role: ChatParticipantRole,
@@ -1849,6 +1924,7 @@ export function Chat({
     }
   }
 
+  // Retirar a alguien requiere confirmación y conserva la protección contra cambios de conversación.
   const removeParticipant = async (participant: ChatPerson) => {
     if (
       !selectedChatId ||
@@ -1873,6 +1949,7 @@ export function Chat({
     }
   }
 
+  // Salir archiva la conversación para el usuario y devuelve la interfaz a una selección válida.
   const leaveChat = async () => {
     if (
       !selectedChatId ||
@@ -1896,6 +1973,7 @@ export function Chat({
     }
   }
 
+  // Crear un QR nuevo también reinicia la indicación de copia del anterior.
   const generateQr = async () => {
     setQrBusy(true)
     setCopied(false)
@@ -1909,6 +1987,7 @@ export function Chat({
     }
   }
 
+  // Si el portapapeles no está disponible se muestra un error sin invalidar el código.
   const copyQr = async () => {
     if (!qrCode) return
     try {
@@ -1920,6 +1999,7 @@ export function Chat({
     }
   }
 
+  // El panel deja de mostrar el QR cuando el servidor confirma su revocación.
   const invalidateQr = async () => {
     setQrBusy(true)
     try {
@@ -1932,6 +2012,7 @@ export function Chat({
     }
   }
 
+  // El canje abre la conversación que autoriza la API, sin decidir la conexión desde la web.
   const redeemQr = async (event: FormEvent) => {
     event.preventDefault()
     if (redeemCode.length !== 6) return
@@ -1950,6 +2031,7 @@ export function Chat({
     }
   }
 
+  // Cerrar el reporte limpia su destino y su texto para no reutilizarlos por accidente.
   const closeReport = () => {
     setReportTarget(null)
     setReportReason('')
@@ -1957,6 +2039,7 @@ export function Chat({
     setReportSubmitError('')
   }
 
+  // El reporte se envía por separado del mensaje y sólo se cierra al confirmarse.
   const submitReport = async (event: FormEvent) => {
     event.preventDefault()
     if (!reportTarget || reportReason.trim().length < 3) return
@@ -1986,6 +2069,7 @@ export function Chat({
       ? getChatIdentity(selectedSummary, currentUser.id)
       : null
 
+  // La herramienta elegida alterna su panel y prepara la carga cuando se trata del QR.
   const openUtility = (panel: UtilityPanel) => {
     if (panel === 'qr') setQrLoading(true)
     setUtilityPanel((current) => (current === panel ? null : panel))
@@ -1998,7 +2082,9 @@ export function Chat({
         utilityPanel ? ' chat-shell--utility-open' : ''
       }`}
     >
+      {/* La bandeja separa cabecera, búsqueda y conversaciones. */}
       <section className="chat-list-panel" aria-label="Conversaciones">
+        {/* El título y la creación de chat comparten la cabecera. */}
         <header className="chat-list-header">
           <div>
             <span>Comunidad</span>
@@ -2242,6 +2328,7 @@ export function Chat({
           </div>
         ) : (
           <>
+            {/* La identidad del chat comparte espacio con sus herramientas. */}
             <header className="chat-conversation-header">
               <button
                 className="chat-icon-button chat-mobile-back"
@@ -2313,6 +2400,7 @@ export function Chat({
               </div>
             </header>
 
+            {/* Búsqueda y etiquetas filtran el historial sin invadir el compositor. */}
             <div className="chat-message-tools">
               <label className="chat-search chat-search--messages">
                 <span className="chat-sr-only">Buscar en los mensajes</span>
@@ -2380,6 +2468,7 @@ export function Chat({
               </div>
             )}
 
+            {/* El historial tiene su propio desplazamiento dentro de la conversación. */}
             <div className="chat-message-scroll" aria-live="polite">
               {hasMoreMessages && (
                 <button
@@ -2689,6 +2778,7 @@ export function Chat({
               )}
             </div>
 
+            {/* Adjuntos, texto y envío permanecen juntos al pie del chat. */}
             <form
               className="chat-composer"
               onSubmit={(event) => void sendText(event)}
@@ -2862,6 +2952,7 @@ export function Chat({
                     <h3>{detail.participants.length} participantes</h3>
                   </div>
                 </header>
+                {/* La lista alinea identidad, rol y acciones de cada participante. */}
                 <div className="chat-participant-list">
                   {detail.participants.map((participant) => (
                     <article className="chat-participant" key={participant.id}>
@@ -3180,6 +3271,7 @@ export function Chat({
                 </form>
               )}
 
+              {/* Las tareas se agrupan dentro de la herramienta de colaboración. */}
               <div className="chat-task-list">
                 {tasks.length === 0 && !tasksLoading && !tasksLoadError ? (
                   <div className="chat-state chat-state--compact">
@@ -3375,6 +3467,7 @@ export function Chat({
               <div className="chat-utility-divider">
                 <span>o usa el de otra persona</span>
               </div>
+              {/* El código recibido se introduce junto a su acción de conexión. */}
               <form className="chat-redeem-form" onSubmit={redeemQr}>
                 <button
                   className="chat-button chat-button--primary chat-button--full"
@@ -3435,6 +3528,7 @@ export function Chat({
           onClose={resetNewChat}
           closeDisabled={creatingChat}
         >
+          {/* La creación permite distinguir conversación directa y grupo. */}
           <div className="chat-dialog-tabs" role="tablist">
             <button
               type="button"
@@ -3507,6 +3601,7 @@ export function Chat({
               </button>
             </div>
           )}
+          {/* Las personas seleccionables mantienen identidad y estado de selección. */}
           <div className="chat-person-picker">
             {newChatLoading ? (
               <div className="chat-state chat-state--compact" role="status">
@@ -3610,6 +3705,7 @@ export function Chat({
           }}
           closeDisabled={creatingPoll}
         >
+          {/* Las opciones se editan debajo de la pregunta de la encuesta. */}
           <form className="chat-poll-form" onSubmit={submitPoll}>
             {pollSubmitError && (
               <div
@@ -3717,6 +3813,7 @@ export function Chat({
           onClose={closeReport}
           closeDisabled={reportBusy}
         >
+          {/* Motivo y detalles del reporte permanecen separados del chat público. */}
           <form className="chat-report-form" onSubmit={submitReport}>
             {reportSubmitError && (
               <div

@@ -1,3 +1,6 @@
+// La cuenta de demostración solo se prepara contra PostgreSQL local y dentro del entorno de
+// desarrollo.
+
 import { eq } from 'drizzle-orm'
 import { env } from '../config/env.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
@@ -13,6 +16,7 @@ const DEMO_ADMIN = {
 
 const LOCAL_DATABASE_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 
+// Este seed se detiene si el entorno o el host no corresponden al desarrollo local.
 function assertLocalDevelopmentDatabase() {
   if (env.NODE_ENV !== 'development') {
     throw new Error(
@@ -42,6 +46,8 @@ function assertLocalDevelopmentDatabase() {
   }
 }
 
+// Creamos o preparamos la cuenta administrativa de demostración sin llevar esas credenciales al
+// alojamiento.
 async function ensureDevelopmentAdmin() {
   assertLocalDevelopmentDatabase()
   const passwordHash = await hashPassword(DEMO_ADMIN.password)

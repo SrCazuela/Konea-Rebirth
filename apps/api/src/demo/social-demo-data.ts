@@ -1,3 +1,6 @@
+// El escenario social reúne perfiles ficticios, actividad y referencias a imágenes del
+// repositorio para dar contexto a la demostración.
+
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +10,8 @@ import type {
   ProfileProject,
 } from '../db/schema.js'
 
+// Los identificadores del escenario son reproducibles para reconocer sus propios registros en
+// cada arranque.
 const stableId = (namespace: string, sequence: number) =>
   `${namespace}000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`
 
@@ -36,6 +41,8 @@ const demoMedia = (
   candidates,
 })
 
+// Cada imagen de demostración mantiene su nombre, procedencia y atribución junto a sus
+// referencias.
 export const SOCIAL_DEMO_MEDIA = {
   avatarOrangeCat: {
     id: stableId('d2', 1),
@@ -234,6 +241,8 @@ const mimeTypes = {
   '.webp': 'image/webp',
 } as const
 
+// Contrastamos la cabecera binaria con el tipo anunciado para no aceptar un archivo solo por su
+// extensión.
 function hasExpectedSignature(
   header: Buffer,
   mimeType: ResolvedSocialDemoAsset['mimeType'],
@@ -361,6 +370,7 @@ type SocialDemoProfile = {
   achievements: SocialDemoAchievement[]
 }
 
+// Construimos la formación de ejemplo con las mismas claves que acepta el perfil editable.
 const currentEducation = (
   sequence: number,
   program: string,
@@ -375,6 +385,8 @@ const currentEducation = (
   },
 ]
 
+// Los perfiles ficticios incluyen portafolio y medios para recorrer las funciones de la
+// presentación.
 export const SOCIAL_DEMO_PROFILES: SocialDemoProfile[] = [
   {
     id: SOCIAL_DEMO_USER_IDS.vale,
@@ -924,8 +936,12 @@ export type SocialDemoPost = {
   sourceUrl?: string
 }
 
+// Las publicaciones reciben una identidad estable que permite enlazar comentarios y reacciones
+// del escenario.
 const postId = (sequence: number) => stableId('d3', sequence)
 
+// Las publicaciones de ejemplo mezclan comunidad y avisos atribuidos para mostrar el
+// funcionamiento del feed.
 export const SOCIAL_DEMO_POSTS: SocialDemoPost[] = [
   {
     id: postId(1),
@@ -1204,8 +1220,12 @@ export type SocialDemoComment = {
   minutesAfterPost: number
 }
 
+// Cada comentario del escenario conserva un identificador reproducible para que el seed pueda
+// reconocerlo.
 const commentId = (sequence: number) => stableId('d4', sequence)
 
+// Los comentarios se enlazan a publicaciones y autores del escenario para conservar una
+// conversación coherente.
 export const SOCIAL_DEMO_COMMENTS: SocialDemoComment[] = [
   {
     id: commentId(1),
@@ -1532,6 +1552,7 @@ const studentIds = SOCIAL_DEMO_PROFILES.filter(
   (profile) => profile.role === 'student',
 ).map((profile) => profile.id)
 
+// Las reacciones utilizan las mismas parejas únicas de usuario y publicación que la API normal.
 export const SOCIAL_DEMO_LIKES = SOCIAL_DEMO_POSTS.flatMap(
   (post, postIndex) => {
     const candidates = Array.from(
@@ -1548,6 +1569,8 @@ export const SOCIAL_DEMO_LIKES = SOCIAL_DEMO_POSTS.flatMap(
   },
 )
 
+// Reunimos valores repetidos para detectar cruces accidentales de identificadores en los datos
+// de ejemplo.
 function duplicateValues(values: string[]) {
   const seen = new Set<string>()
   const duplicates = new Set<string>()
@@ -1558,6 +1581,8 @@ function duplicateValues(values: string[]) {
   return [...duplicates]
 }
 
+// Revisamos referencias, identificadores y contenido del escenario antes de escribirlo en
+// PostgreSQL.
 export function validateSocialDemoData() {
   const errors: string[] = []
   const userIds = new Set(SOCIAL_DEMO_PROFILES.map((profile) => profile.id))
@@ -1803,6 +1828,7 @@ export function validateSocialDemoData() {
   return errors
 }
 
+// Un escenario inconsistente debe detener el seed, en lugar de dejar relaciones incompletas.
 export function assertValidSocialDemoData() {
   const errors = validateSocialDemoData()
   if (errors.length) {

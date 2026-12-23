@@ -1,3 +1,6 @@
+// Institución, sede y carrera se resuelven contra el mismo catálogo para que una búsqueda no
+// guarde variantes arbitrarias.
+
 export const profileCatalog = {
   institutions: ['Duoc UC'],
   campuses: [
@@ -113,6 +116,8 @@ export const profileCatalog = {
   },
 } as const
 
+// Las comparaciones del catálogo ignoran variaciones de escritura; el valor devuelto sigue
+// siendo el oficial.
 const normalize = (value: string) =>
   value
     .normalize('NFD')
@@ -120,6 +125,8 @@ const normalize = (value: string) =>
     .trim()
     .toLocaleLowerCase('es-CL')
 
+// La búsqueda puede ser flexible al escribir, pero el valor guardado debe existir en el
+// catálogo.
 export function canonicalCatalogValue(
   value: string | null | undefined,
   options: readonly string[],

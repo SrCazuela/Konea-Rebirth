@@ -10,6 +10,7 @@ const SESSION_ID = '11111111-1111-4111-8111-111111111111'
 const COURSE_ID = '22222222-2222-4222-8222-222222222222'
 const REQUEST_ID = '33333333-3333-4333-8333-333333333333'
 
+// Las respuestas simuladas conservan el contrato JSON que usa el cliente real.
 function jsonResponse(body, init = {}) {
   return new Response(JSON.stringify(body), {
     status: init.status ?? 200,
@@ -17,11 +18,13 @@ function jsonResponse(body, init = {}) {
   })
 }
 
+// Cada caso decide qué devuelve fetch sin usar cookies o conexiones de una cuenta real.
 function clientWith(fetchImpl) {
   return createDesktopApiClient({ apiBaseUrl: API_BASE_URL, fetchImpl })
 }
 
 describe('FocusBuddy desktop API client', () => {
+  // El cliente expone solo operaciones previstas y devuelve sobres aptos para IPC.
   it('exposes only an immutable operation allowlist and an IPC-safe invoke method', () => {
     const client = clientWith(async () => jsonResponse({}))
     assert.deepEqual(client.operations, DESKTOP_API_OPERATIONS)
@@ -30,6 +33,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.deepEqual(Object.keys(client).sort(), ['invoke', 'operations'])
   })
 
+  // El ingreso normaliza el identificador y usa el fetch asociado a las cookies de sesión.
   it('logs in with normalized input and credentialed JSON fetch', async () => {
     const calls = []
     const client = clientWith(async (...args) => {
@@ -65,6 +69,7 @@ describe('FocusBuddy desktop API client', () => {
     })
   })
 
+  // Una operación desconocida o datos inválidos deben fallar sin tocar la red.
   it('rejects unknown operations and strict invalid login data before fetch', async () => {
     let calls = 0
     const client = clientWith(async () => {
@@ -89,6 +94,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.doesNotMatch(JSON.stringify(invalid), /secret|malicious/i)
   })
 
+  // El inicio conserva el identificador de reintento y valida método y tiempos.
   it('validates and normalizes idempotent study starts', async () => {
     const calls = []
     const client = clientWith(async (...args) => {
@@ -134,6 +140,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.equal(calls.length, 1)
   })
 
+  // Las transiciones mandan solo una acción permitida, sin segundos calculados por el cliente.
   it('allowlists transitions and places only a validated action in the body', async () => {
     const calls = []
     const client = clientWith(async (...args) => {
@@ -159,6 +166,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.equal(calls.length, 1)
   })
 
+  // Los filtros de lectura tienen límites y no permiten convertir el puente en un proxy de rutas.
   it('builds bounded read queries without exposing a generic path', async () => {
     const calls = []
     const client = clientWith(async (...args) => {
@@ -192,6 +200,7 @@ describe('FocusBuddy desktop API client', () => {
     )
   })
 
+  // Los fallos de API y red se serializan sin filtrar detalles internos.
   it('returns serializable sanitized API and network failures', async () => {
     const apiClient = clientWith(async () =>
       jsonResponse(
@@ -240,6 +249,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.doesNotMatch(JSON.stringify(networkFailure), /password|secret|host/i)
   })
 
+  // Una salida sin cuerpo y una respuesta de éxito mal formada tienen resultados estables y distintos.
   it('maps logout 204 and malformed successes to stable IPC envelopes', async () => {
     const logoutClient = clientWith(
       async () => new Response(null, { status: 204 }),
@@ -262,6 +272,7 @@ describe('FocusBuddy desktop API client', () => {
     })
   })
 
+  // El tiempo límite cubre fetch y lectura del cuerpo, y no repite escrituras automáticamente.
   it('bounds stalled fetch and body decoding without retrying writes', async () => {
     let calls = 0
     let signal
@@ -297,6 +308,7 @@ describe('FocusBuddy desktop API client', () => {
     )
   })
 
+  // Cambiar la cuenta usa campos concretos y exige los datos necesarios para esa operación.
   it('validates account changes with named operations and no arbitrary fields', async () => {
     const calls = []
     const client = clientWith(async (...args) => {
@@ -346,6 +358,7 @@ describe('FocusBuddy desktop API client', () => {
     assert.equal(calls.length, 1)
   })
 
+  // El escritorio modifica el estado de una tarea mediante una operación con referencia validada.
   it('updates only an owned task status through a bounded named operation', async () => {
     const calls = []
     const client = clientWith(async (...args) => {

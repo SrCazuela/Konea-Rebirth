@@ -2,6 +2,7 @@ const { existsSync } = require('node:fs')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
 
+// Aseguramos que electron-builder pueda encontrar PowerShell cuando lo necesite en Windows.
 function environmentForBuilder(
   environment = process.env,
   { platform = process.platform, fileExists = existsSync } = {},
@@ -48,6 +49,7 @@ function environmentForBuilder(
   return nextEnvironment
 }
 
+// Ejecutamos la herramienta con el entorno corregido y conservamos su resultado para detectar fallos.
 function runBuilder(argumentsFromCommandLine = process.argv.slice(2)) {
   const electronBuilderCli = require.resolve('electron-builder/out/cli/cli.js')
   const result = spawnSync(
@@ -66,6 +68,7 @@ function runBuilder(argumentsFromCommandLine = process.argv.slice(2)) {
   process.exitCode = result.status ?? 1
 }
 
+// La herramienta conserva el código de salida de electron-builder para detener una publicación fallida.
 if (require.main === module) {
   runBuilder()
 }

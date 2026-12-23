@@ -1,9 +1,13 @@
+// Una ruta local de archivo solo puede reutilizarse cuando el registro de carga pertenece al
+// usuario que está editando.
+
 import { eq } from 'drizzle-orm'
 import { db } from '../db/client.js'
 import { uploadedFiles } from '../db/schema.js'
 import { ApiError } from '../errors/api-error.js'
 import { localUploadPathPattern } from '../http/url-schemas.js'
 
+// Extraemos únicamente nombres que siguen la ruta controlada de archivos de Konea.
 export function getLocalUploadName(value: string) {
   if (!value.startsWith('/api/v1/uploads/files/')) return null
 
@@ -19,6 +23,8 @@ export function getLocalUploadName(value: string) {
   return match[1]
 }
 
+// Si el formulario usa una carga de Konea, comprobamos que pertenezca a esta cuenta y tenga un
+// tipo permitido.
 export async function requireOwnedLocalUpload(
   ownerId: string,
   value: string | null | undefined,

@@ -1,3 +1,4 @@
+/* La estructura común reparte navegación y contenido del portal. */
 .portal-shell :where(button, a, input, select, textarea) {
   transition:
     background-color 160ms ease,
@@ -11,6 +12,7 @@
   transform: scale(0.97);
 }
 
+/* La preferencia de animación conserva un control accesible en la navegación. */
 .portal-motion-toggle {
   width: 40px;
   height: 40px;
@@ -29,6 +31,7 @@
   background: var(--portal-surface-muted);
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 780px) {
   .portal-motion-toggle {
     width: 44px;
@@ -36,6 +39,7 @@
   }
 }
 
+/* Los efectos de puntero se reservan para dispositivos que realmente permiten hover. */
 @media (hover: hover) and (pointer: fine) {
   .portal-shell
     :is(.portal-primary-button, .portal-secondary-button):not(:disabled):hover {
@@ -49,6 +53,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .portal-shell *,
   .portal-shell *::before,

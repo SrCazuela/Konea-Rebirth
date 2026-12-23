@@ -14,6 +14,7 @@ const {
 } = require('node:fs')
 const path = require('node:path')
 
+// Las fuentes de la web se copian a los recursos locales que usarán escritorio y extensión.
 const applicationDirectory = path.resolve(__dirname, '..')
 const repositoryDirectory = path.resolve(applicationDirectory, '../..')
 const sourceDirectory = path.resolve(applicationDirectory, '../web/public')
@@ -45,10 +46,12 @@ const iconFiles = [
   ]),
 ]
 
+// La huella evita volver a renderizar iconos cuyos archivos de entrada no cambiaron.
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+// Si no existe una caché válida, la identidad se prepara de nuevo desde sus fuentes.
 function readManifest() {
   try {
     return JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -57,6 +60,7 @@ function readManifest() {
   }
 }
 
+// Antes de copiar un icono comprobamos que sea un PNG del tamaño solicitado.
 function verifyPng(bytes, size = 512) {
   assert.ok(bytes.length > 24, 'El icono PNG no contiene una imagen válida.')
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
@@ -72,6 +76,7 @@ function verifyPng(bytes, size = 512) {
   )
 }
 
+// La captura debe contener dibujo y transparencia; un frame inicial vacío u opaco no sirve.
 function isReadyBrandingFrame(bitmap, sourceDecoded) {
   return (
     sourceDecoded === true &&
@@ -82,9 +87,10 @@ function isReadyBrandingFrame(bitmap, sourceDecoded) {
   )
 }
 
+// La limpieza solo puede borrar el directorio temporal que pertenece a este renderizado.
 function removeOwnedRenderDirectory(directory) {
   if (!existsSync(directory)) return
-  // Verify the real absolute target before recursively removing our own profile.
+  // Comprobamos la ruta absoluta real antes de borrar recursivamente nuestro perfil temporal.
   const root = realpathSync(stateDirectory)
   const target = realpathSync(directory)
   assert.equal(path.dirname(target).toLowerCase(), root.toLowerCase())
@@ -92,6 +98,7 @@ function removeOwnedRenderDirectory(directory) {
   rmSync(target, { recursive: true, force: true })
 }
 
+// La web es la fuente del logo y la marca que reciben FocusBuddy y la extensión.
 function synchronizeBranding() {
   mkdirSync(brandingDirectory, { recursive: true })
   mkdirSync(connectorDirectory, { recursive: true })
@@ -114,6 +121,7 @@ function synchronizeBranding() {
     writeFileSync(connectorMark, markBytes)
   }
 
+  // La caché depende del SVG, del HTML de renderizado y de estas reglas de generación.
   const inputHash = sha256(
     Buffer.concat([
       readFileSync(path.join(sourceDirectory, 'favicon.svg')),
@@ -137,6 +145,7 @@ function synchronizeBranding() {
     return
   }
 
+  // El renderizado usa su propio perfil temporal y lo limpia aunque falle la captura.
   const renderDirectory = mkdtempSync(path.join(stateDirectory, 'render-'))
   try {
     const environment = { ...process.env }
@@ -179,6 +188,7 @@ function synchronizeBranding() {
   }
 }
 
+// Renderizamos el SVG en una sesión temporal aislada y esperamos a que su imagen esté lista.
 async function renderIcon() {
   const { app, BrowserWindow } = require('electron')
   const flag = process.argv.indexOf('--render-branding')
@@ -202,6 +212,7 @@ async function renderIcon() {
   app.commandLine.appendSwitch('force-device-scale-factor', '1')
   app.commandLine.appendSwitch('force-color-profile', 'srgb')
   await app.whenReady()
+  // La ventana de renderizado queda oculta y sin acceso de Node desde el documento del icono.
   const window = new BrowserWindow({
     width: 512,
     height: 512,
@@ -234,8 +245,8 @@ async function renderIcon() {
     await window.webContents.executeJavaScript(
       'Promise.all(Array.from(document.images, image => image.decode()))',
     )
-    // Chromium can paint an opaque initial surface before loading the SVG.
-    // Only wait for a new, decoded frame requested by this invalidation.
+    // Chromium puede dibujar una superficie opaca antes de cargar el SVG.
+    // Esperamos un frame nuevo y decodificado de esta solicitud de captura.
     const ready = new Promise((resolve) => {
       finishPaint = resolve
     })

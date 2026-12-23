@@ -8,6 +8,7 @@ const {
   protocol,
   screen,
   session,
+  systemPreferences,
   Tray,
 } = require('electron')
 const {
@@ -26,12 +27,14 @@ const {
   DEFAULT_PREFERENCES,
   mergePreferences,
   normalizePreferences,
+  resolveMotionPolicy,
 } = require('./preferences.cjs')
 const {
   DEFAULT_SESSION_STATE,
   normalizeSessionState,
 } = require('./session-state.cjs')
 const { createWebPreferences } = require('./window-options.cjs')
+const { createCompanionDrop } = require('./companion-drop.cjs')
 const {
   UI_SCHEME_REGISTRATION,
   uiPageUrl,
@@ -39,8 +42,10 @@ const {
   registerUiProtocolForSession,
 } = require('./ui-protocol.cjs')
 
+// El protocolo interno se declara antes de crear sesiones o ventanas de Electron.
 protocol.registerSchemesAsPrivileged([UI_SCHEME_REGISTRATION])
 
+// Los tamaños de ventana y compañero se mantienen dentro de las variantes previstas por la interfaz.
 const NORMAL_MINIMUM_SIZE = [980, 680]
 const COMPACT_SIZE = { width: 460, height: 720 }
 const COMPACT_MINIMUM_SIZE = [390, 560]
@@ -50,6 +55,7 @@ const COMPANION_SIZES = {
   large: { width: 290, height: 350 },
 }
 
+// El proceso principal es dueño de ventanas, sesión, bandeja y preferencias del dispositivo.
 let mainWindow = null
 let companionWindow = null
 let tray = null
@@ -60,13 +66,18 @@ let normalWindowBounds = null
 let preferences = { ...DEFAULT_PREFERENCES }
 let sessionState = { ...DEFAULT_SESSION_STATE }
 let companionMoveTimer = null
+let companionDrop = null
+let companionDropHasPlayed = false
+let companionDropIgnoreMovesUntil = 0
 const notifiedSessions = new Set()
 
+// Resolvemos el canal antes del bloqueo de instancia para separar los perfiles Local y Oficial.
 let releaseContext
 let startupError
 try {
   let packagedConfigSource
   let packagedMetadata
+  // Un paquete necesita su configuración y metadatos incorporados; el entorno no decide su API.
   if (app.isPackaged) {
     try {
       packagedConfigSource = readFileSync(
@@ -106,10 +117,12 @@ try {
   startupError = error
 }
 
+// Los ajustes de cada canal se guardan dentro de su propio perfil de Electron.
 function preferencesPath() {
   return path.join(app.getPath('userData'), 'desktop-preferences.json')
 }
 
+// Un archivo ausente o dañado recupera valores seguros para que el cliente pueda abrirse.
 function readPreferences() {
   try {
     return normalizePreferences(
@@ -120,6 +133,7 @@ function readPreferences() {
   }
 }
 
+// Escribimos primero un archivo temporal para no dejar preferencias incompletas si falla el guardado.
 function persistPreferences() {
   const target = preferencesPath()
   const temporary = `${target}.tmp`
@@ -131,6 +145,7 @@ function persistPreferences() {
   renameSync(temporary, target)
 }
 
+// La vista puede identificar el entorno y la versión sin recibir credenciales de conexión.
 function connectionInfo() {
   const endpoint = new URL(apiBaseUrl)
   return {
@@ -144,6 +159,7 @@ function connectionInfo() {
   }
 }
 
+// Comprobamos la ventana emisora y su página interna exacta antes de aceptar un mensaje IPC.
 function isWindowSender(event, window) {
   return Boolean(
     event?.sender?.id &&
@@ -157,12 +173,14 @@ function isWindowSender(event, window) {
   )
 }
 
+// No enviamos eventos a una ventana cerrada ni a una página que todavía está cargando.
 function sendToCompanion(channel, value) {
   if (!companionWindow || companionWindow.isDestroyed()) return
   if (companionWindow.webContents.isLoading()) return
   companionWindow.webContents.send(channel, value)
 }
 
+// La ventana principal y el compañero reciben los mismos ajustes locales normalizados.
 function broadcastPreferences() {
   for (const window of [mainWindow, companionWindow]) {
     if (!window || window.isDestroyed() || window.webContents.isLoading())
@@ -171,6 +189,7 @@ function broadcastPreferences() {
   }
 }
 
+// Reutilizamos la ventana existente y la restauramos si estaba minimizada.
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createMainWindow()
@@ -181,6 +200,7 @@ function showMainWindow() {
   mainWindow.focus()
 }
 
+// La vista compacta se calcula dentro del área utilizable del monitor de la ventana principal.
 function compactBounds() {
   const currentDisplay = screen.getDisplayMatching(
     mainWindow?.getBounds() ?? screen.getPrimaryDisplay().workArea,
@@ -196,6 +216,7 @@ function compactBounds() {
   }
 }
 
+// Guardamos el tamaño normal para recuperarlo al salir del modo compacto.
 function applyCompactMode() {
   if (!mainWindow || mainWindow.isDestroyed()) return
 
@@ -220,10 +241,12 @@ function applyCompactMode() {
   mainWindow.setTitle(releaseContext.productName)
 }
 
+// El tamaño visible del compañero sale de las tres opciones permitidas.
 function companionSize() {
   return COMPANION_SIZES[preferences.companionScale] ?? COMPANION_SIZES.medium
 }
 
+// Respetamos la posición guardada y la limitamos al monitor para no perder la ventana.
 function companionBounds() {
   const size = companionSize()
   const display = preferences.companionPosition
@@ -248,8 +271,12 @@ function companionBounds() {
   }
 }
 
+// Aplicamos tamaño, prioridad y visibilidad después de detener cualquier caída en curso.
 function applyCompanionPreferences() {
   if (!companionWindow || companionWindow.isDestroyed()) return
+  // Antes de cambiar tamaño, posición, visibilidad o accesibilidad,
+  // dejamos la ventana asentada y sin una caída pendiente.
+  companionDrop?.cancel()
   companionWindow.setAlwaysOnTop(
     preferences.companionAlwaysOnTop,
     preferences.companionAlwaysOnTop ? 'floating' : 'normal',
@@ -262,6 +289,25 @@ function applyCompanionPreferences() {
   else companionWindow.hide()
 }
 
+// La caída solo corresponde al chibi visible y respeta la preferencia de movimiento del sistema.
+function companionDropAllowed() {
+  let systemReduced = true
+  try {
+    systemReduced =
+      systemPreferences.getAnimationSettings().prefersReducedMotion
+  } catch {
+    // Si Windows no informa su preferencia, reducimos el movimiento salvo
+    // que el usuario haya elegido expresamente la animación completa.
+  }
+  return (
+    !isQuitting &&
+    preferences.companionEnabled &&
+    preferences.companionCharacter === 'chibi' &&
+    !resolveMotionPolicy(preferences, systemReduced)
+  )
+}
+
+// La bandeja resume el bloque activo, pausado o terminado sin abrir la ventana.
 function statusLabel() {
   if (sessionState.status === 'active')
     return `En curso · ${sessionState.timerLabel}`
@@ -272,12 +318,14 @@ function statusLabel() {
   return 'Listo para estudiar'
 }
 
+// El instalador y el desarrollo resuelven el mismo icono desde ubicaciones distintas.
 function iconPath() {
   return app.isPackaged
     ? path.join(process.resourcesPath, 'focusbuddy-icon.png')
     : path.join(__dirname, '../build/icon.png')
 }
 
+// La bandeja permite recuperar las ventanas y cambiar ajustes aunque la principal esté oculta.
 function buildTrayMenu() {
   if (!tray) return
   tray.setToolTip(`${releaseContext.productName} · ${statusLabel()}`)
@@ -370,6 +418,7 @@ function buildTrayMenu() {
   )
 }
 
+// El arranque con Windows se configura solo en un instalador compatible.
 function updateLoginSetting() {
   if (!app.isPackaged || process.platform !== 'win32') return
   app.setLoginItemSettings({
@@ -378,6 +427,7 @@ function updateLoginSetting() {
   })
 }
 
+// Cada cambio se normaliza, se guarda y se refleja tanto en ventanas como en la bandeja.
 function updatePreferences(patch) {
   preferences = mergePreferences(preferences, patch)
   try {
@@ -396,6 +446,7 @@ function updatePreferences(patch) {
   return preferences
 }
 
+// El aviso se emite una vez por bloque y no completa la sesión por cuenta del usuario.
 function notifyCompletedBlock(previousState, nextState) {
   if (
     !preferences.notificationsEnabled ||
@@ -422,6 +473,7 @@ function notifyCompletedBlock(previousState, nextState) {
   notification.show()
 }
 
+// Solo conservamos el resumen de presentación necesario para el compañero y los avisos.
 function updateSessionState(value) {
   const nextState = normalizeSessionState(value)
   const statusChanged = nextState.status !== sessionState.status
@@ -431,6 +483,7 @@ function updateSessionState(value) {
   if (statusChanged) buildTrayMenu()
 }
 
+// Bloqueamos permisos y accesos de la página que no necesita la interfaz local.
 function secureLocalWindow(window) {
   const appSession = window.webContents.session
   appSession.setPermissionCheckHandler(() => false)
@@ -445,6 +498,7 @@ function secureLocalWindow(window) {
   window.webContents.on('will-navigate', (event) => event.preventDefault())
 }
 
+// La interfaz propia se carga desde el paquete con su sesión y preload limitados.
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1360,
@@ -520,7 +574,9 @@ function createMainWindow() {
     )
 }
 
+// El compañero usa una ventana pequeña y transparente que puede moverse sin tapar toda la pantalla.
 function createCompanionWindow() {
+  companionDropHasPlayed = false
   companionWindow = new BrowserWindow({
     ...companionBounds(),
     minWidth: COMPANION_SIZES.small.width,
@@ -543,6 +599,20 @@ function createCompanionWindow() {
     }),
   })
 
+  companionDrop = createCompanionDrop({
+    getWindow: () => companionWindow,
+    getTargetBounds: companionBounds,
+    getDisplayBounds: (target) => screen.getDisplayMatching(target).bounds,
+    isAllowed: companionDropAllowed,
+    onFinish({ reason }) {
+      // Los avisos de movimiento pueden llegar después del último paso.
+      // Son parte de la animación y no una posición arrastrada que debamos guardar.
+      companionDropIgnoreMovesUntil = Date.now() + 250
+      sendToCompanion('focusbuddy:companion-drop-ended', { reason })
+    },
+  })
+
+  // El compañero permanece en su página local y no puede abrir nuevas ventanas ni webviews.
   companionWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   companionWindow.webContents.on('will-attach-webview', (event) =>
     event.preventDefault(),
@@ -550,33 +620,58 @@ function createCompanionWindow() {
   companionWindow.webContents.on('will-navigate', (event) =>
     event.preventDefault(),
   )
+  // Esperamos a que la página esté lista antes de enviarle sesión y ajustes.
   companionWindow.webContents.on('did-finish-load', () => {
     sendToCompanion('focusbuddy:session-state-changed', sessionState)
     sendToCompanion('focusbuddy:preferences-changed', preferences)
     applyCompanionPreferences()
   })
+  // Solo un movimiento del usuario se guarda; los pasos de la caída se ignoran incluso si llegan tarde.
   companionWindow.on('moved', () => {
     if (companionMoveTimer) clearTimeout(companionMoveTimer)
+    if (companionDrop?.isActive() || Date.now() < companionDropIgnoreMovesUntil)
+      return
     companionMoveTimer = setTimeout(() => {
       if (!companionWindow || companionWindow.isDestroyed()) return
+      if (
+        companionDrop?.isActive() ||
+        Date.now() < companionDropIgnoreMovesUntil
+      )
+        return
       const [x, y] = companionWindow.getPosition()
       const current = preferences.companionPosition
       if (current?.x === x && current?.y === y) return
       updatePreferences({ companionPosition: { x, y } })
     }, 180)
   })
+  companionWindow.on('will-move', () => {
+    // Este evento corresponde al arrastre del usuario, no a los pasos programados de la caída.
+    companionDrop?.cancel({ snapToTarget: false })
+    companionDropIgnoreMovesUntil = 0
+  })
+  // Ocultar detiene el movimiento y permite una nueva entrada cuando se vuelva a mostrar.
+  companionWindow.on('hide', () => {
+    companionDrop?.cancel()
+    companionDropHasPlayed = false
+  })
+  // Cerrar el compañero desde su ventana lo oculta sin terminar todo el cliente.
   companionWindow.on('close', (event) => {
     if (isQuitting) return
     event.preventDefault()
     updatePreferences({ companionEnabled: false })
   })
+  // Una ventana destruida deja de tener temporizadores o referencias pendientes.
   companionWindow.on('closed', () => {
+    companionDrop?.dispose()
+    companionDrop = null
+    if (companionMoveTimer) clearTimeout(companionMoveTimer)
     companionWindow = null
   })
 
   void companionWindow.loadURL(uiPageUrl('companion'))
 }
 
+// El icono de la bandeja mantiene accesible el programa cuando se cierran sus ventanas.
 function createTray() {
   let icon = nativeImage.createFromPath(iconPath())
   if (!icon.isEmpty()) icon = icon.resize({ width: 24, height: 24 })
@@ -585,7 +680,27 @@ function createTray() {
   buildTrayMenu()
 }
 
+// Cada capacidad del puente vuelve a comprobar qué ventana la solicita.
 function registerIpcHandlers() {
+  // Solo el compañero autorizado puede pedir una caída, una vez por aparición y sin aportar coordenadas.
+  ipcMain.handle('focusbuddy:start-companion-drop', (event) => {
+    if (!isWindowSender(event, companionWindow) || companionDropHasPlayed)
+      return { started: false }
+    if (companionMoveTimer) clearTimeout(companionMoveTimer)
+    const result = companionDrop?.start() ?? { started: false }
+    if (result.started) {
+      companionDropHasPlayed = true
+      companionWindow.showInactive()
+    }
+    return result
+  })
+  // La misma ventana puede cancelar su movimiento, pero no controlar otras ventanas.
+  ipcMain.handle('focusbuddy:cancel-companion-drop', (event) => {
+    if (!isWindowSender(event, companionWindow)) return false
+    companionDrop?.cancel()
+    return true
+  })
+  // Las operaciones de cuenta y estudio solo corresponden a la ventana principal verificada por su página interna.
   ipcMain.handle('focusbuddy:api', async (event, operation, payload) => {
     if (!isWindowSender(event, mainWindow) || !desktopApi) {
       return {
@@ -603,22 +718,26 @@ function registerIpcHandlers() {
     }
     return result
   })
+  // El compañero puede recuperar la ventana principal desde su botón Abrir.
   ipcMain.handle('focusbuddy:open-main', (event) => {
     if (!isWindowSender(event, companionWindow)) return false
     showMainWindow()
     return true
   })
+  // Mini cambia un ajuste local y trae la ventana principal para que el alumno pueda usarla.
   ipcMain.handle('focusbuddy:toggle-compact', (event) => {
     if (!isWindowSender(event, companionWindow)) return preferences.compactMode
     updatePreferences({ compactMode: !preferences.compactMode })
     showMainWindow()
     return preferences.compactMode
   })
+  // Ocultar cambia la preferencia de visibilidad del compañero y mantiene el programa abierto.
   ipcMain.handle('focusbuddy:hide-companion', (event) => {
     if (!isWindowSender(event, companionWindow)) return false
     updatePreferences({ companionEnabled: false })
     return true
   })
+  // Ambas ventanas pueden leer ajustes; solo la principal tiene la capacidad de modificarlos.
   ipcMain.handle('focusbuddy:get-preferences', (event) =>
     isWindowSender(event, mainWindow) || isWindowSender(event, companionWindow)
       ? preferences
@@ -627,18 +746,22 @@ function registerIpcHandlers() {
   ipcMain.handle('focusbuddy:update-preferences', (event, patch) =>
     isWindowSender(event, mainWindow) ? updatePreferences(patch) : null,
   )
+  // La información del entorno se entrega a la ventana de cuenta, no al compañero.
   ipcMain.handle('focusbuddy:get-connection-info', (event) =>
     isWindowSender(event, mainWindow) ? connectionInfo() : null,
   )
+  // La ventana flotante recibe el resumen de presentación, sin acceso general a datos de la cuenta.
   ipcMain.handle('focusbuddy:get-session-state', (event) =>
     isWindowSender(event, companionWindow) ? sessionState : null,
   )
+  // La principal publica el resumen que el compañero puede mostrar en su burbuja.
   ipcMain.on('focusbuddy:update-session-state', (event, value) => {
     if (!isWindowSender(event, mainWindow)) return
     updateSessionState(value)
   })
 }
 
+// Una segunda apertura recupera la instancia del mismo canal en vez de duplicar ventanas y heartbeats.
 const hasLock = !startupError && app.requestSingleInstanceLock()
 
 if (!hasLock) {
@@ -647,6 +770,7 @@ if (!hasLock) {
   app.quit()
 } else {
   app.on('second-instance', showMainWindow)
+  // El protocolo de apertura solo acepta la acción conocida y no lleva credenciales de ingreso.
   app.on('open-url', (event, url) => {
     event.preventDefault()
     if (
@@ -656,8 +780,10 @@ if (!hasLock) {
       if (app.isReady()) showMainWindow()
     }
   })
+  // La salida real detiene el movimiento antes de destruir las ventanas.
   app.on('before-quit', () => {
     isQuitting = true
+    companionDrop?.dispose()
   })
 
   app
@@ -676,12 +802,21 @@ if (!hasLock) {
           error,
         )
       }
+      // Con el perfil y las preferencias listos, registramos el puente y abrimos la interfaz del canal.
       registerIpcHandlers()
       await registerUiProtocolForSession(
         session.fromPartition(releaseContext.partition),
       )
       createMainWindow()
       createCompanionWindow()
+      // Si cambian los monitores, detenemos la caída y recuperamos una posición visible.
+      const settleCompanionDisplay = () => {
+        companionDrop?.cancel()
+        if (companionMoveTimer) clearTimeout(companionMoveTimer)
+        applyCompanionPreferences()
+      }
+      screen.on('display-removed', settleCompanionDisplay)
+      screen.on('display-metrics-changed', settleCompanionDisplay)
       createTray()
       updateLoginSetting()
 

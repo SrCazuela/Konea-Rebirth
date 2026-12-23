@@ -1,3 +1,6 @@
+// Estos casos recorren el portal social, el portafolio y la moderación con sus comprobaciones
+// de acceso y archivos.
+
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -16,6 +19,8 @@ import {
 } from '../db/schema.js'
 import { UPLOAD_DIRECTORY } from './uploads.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount(label: string) {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -39,6 +44,7 @@ describe.sequential('authenticated portal API', () => {
   let projectUploadName = ''
   let achievementUploadName = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const firstRegistration = await firstAgent
       .post('/api/v1/auth/register')
@@ -70,6 +76,7 @@ describe.sequential('authenticated portal API', () => {
     ])
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db.delete(users).where(inArray(users.email, createdEmails))
     if (projectUploadName) {
@@ -81,12 +88,15 @@ describe.sequential('authenticated portal API', () => {
     await closeDatabaseConnection()
   })
 
+  // El feed debe rechazar una lectura sin sesión antes de devolver publicaciones.
   it('requires authentication for the feed', async () => {
     const response = await request(app).get('/api/v1/posts')
     expect(response.status).toBe(401)
     expect(response.body.error.code).toBe('AUTHENTICATION_REQUIRED')
   })
 
+  // Guardamos el perfil y volvemos a leerlo para comprobar la persistencia de los campos
+  // editados.
   it('updates and returns the current student profile', async () => {
     const catalog = await firstAgent.get('/api/v1/profile/catalog')
     expect(catalog.status).toBe(200)
@@ -166,6 +176,7 @@ describe.sequential('authenticated portal API', () => {
     expect(conflict.body.error.code).toBe('ACCOUNT_SETTINGS_REQUIRED')
   })
 
+  // Recorremos publicación, reacciones y comentarios manteniendo las comprobaciones de autoría.
   it('creates a post and supports likes, comments and ownership checks', async () => {
     const unsafeImage = await firstAgent.post('/api/v1/posts').send({
       content: 'No se debe aceptar un protocolo ejecutable.',
@@ -271,6 +282,8 @@ describe.sequential('authenticated portal API', () => {
     ).toHaveLength(0)
   })
 
+  // El rol necesario para anunciar y la audiencia de conexiones deben aplicarse también en la
+  // API.
   it('enforces announcement roles and connections visibility', async () => {
     const forbiddenAnnouncement = await secondAgent.post('/api/v1/posts').send({
       content: 'Anuncio que un estudiante no puede publicar.',
@@ -303,6 +316,8 @@ describe.sequential('authenticated portal API', () => {
     ).toContain(privatePost.body.post.id)
   })
 
+  // Los medios del portafolio deben pertenecer al autor, poder leerse desde el perfil
+  // autorizado y respetar la cuota total.
   it('validates portfolio image ownership, serves project and achievement images to visitors, and enforces the total quota', async () => {
     const png = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -420,6 +435,8 @@ describe.sequential('authenticated portal API', () => {
     expect(quotaExceeded.body.error.code).toBe('UPLOAD_QUOTA_EXCEEDED')
   })
 
+  // Solo moderación puede aprobar y una publicación aprobada debe aparecer en su audiencia
+  // prevista.
   it('restricts moderation to roles and publishes an approved item', async () => {
     const studentAttempt = await secondAgent.get('/api/v1/moderation/posts')
     expect(studentAttempt.status).toBe(403)

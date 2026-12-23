@@ -1,3 +1,5 @@
+// El acceso de escritorio distingue el instalador y protocolo de cada canal.
+
 import {
   focusBuddyDownloadUrl,
   getFocusBuddyDesktopChannel,
@@ -6,6 +8,7 @@ import {
 } from '../config/focusbuddy-download'
 import './FocusBuddyDesktopDownload.css'
 
+// En el navegador ofrecemos el instalador y el enlace de apertura del canal correspondiente.
 export function FocusBuddyDesktopDownload() {
   const desktopBridge = (window as Window & { focusBuddyDesktop?: unknown })
     .focusBuddyDesktop

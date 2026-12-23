@@ -1,3 +1,6 @@
+// Las capturas sintéticas permiten probar reimportaciones, selecciones y datos faltantes sin
+// acceder al campus virtual.
+
 import { randomUUID } from 'node:crypto'
 import { and, count, eq } from 'drizzle-orm'
 import request from 'supertest'
@@ -11,6 +14,8 @@ import {
   users,
 } from '../db/schema.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount() {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -21,6 +26,8 @@ function testAccount() {
   }
 }
 
+// Construimos una captura de AVA sintética y dejamos que cada caso cambie solo el dato que
+// quiere comprobar.
 function capture(suffix = 'one') {
   return {
     version: 1,
@@ -57,6 +64,7 @@ describe.sequential('AVA DOM import API', () => {
   const account = testAccount()
   let userId = ''
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const registration = await studentAgent
       .post('/api/v1/auth/register')
@@ -65,11 +73,13 @@ describe.sequential('AVA DOM import API', () => {
     userId = registration.body.user.id
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db.delete(users).where(eq(users.id, userId))
     await closeDatabaseConnection()
   })
 
+  // La captura de AVA no debe importar datos sin una sesión de Konea.
   it('requires an authenticated Konea session', async () => {
     await request(app)
       .post('/api/v1/ava-imports/previews')
@@ -77,6 +87,7 @@ describe.sequential('AVA DOM import API', () => {
       .expect(401)
   })
 
+  // Rechazamos capturas y enlaces que intenten introducir otro host en la importación.
   it('rejects captures and links outside campusvirtual.duoc.cl', async () => {
     const invalidPage = capture('invalid-page')
     invalidPage.source.pageUrl = 'https://campusvirtual.duoc.cl.evil.test/'
@@ -93,6 +104,8 @@ describe.sequential('AVA DOM import API', () => {
       .expect(400)
   })
 
+  // La vista previa, confirmación y repetición del mismo archivo deben mantener una sola copia
+  // de los datos.
   it('previews, confirms and repeats one capture without duplicating data', async () => {
     const payload = capture()
     const preview = await studentAgent
@@ -182,6 +195,8 @@ describe.sequential('AVA DOM import API', () => {
     expect(taskTotal!.value).toBe(1)
   })
 
+  // Reimportar una materia de la extensión debe permitir reactivarla cuando la selección lo
+  // indica.
   it('reactivates an archived AVA extension course when importing the same capture again', async () => {
     const payload = capture('reactivate')
     const firstPreview = await studentAgent
@@ -277,6 +292,8 @@ describe.sequential('AVA DOM import API', () => {
     ])
   })
 
+  // La coincidencia de nombre no autoriza a sobrescribir o reactivar una materia de origen
+  // manual.
   it('does not reactivate or overwrite an archived manual course with the same name', async () => {
     const payload = capture('manual-conflict')
     const [manualCourse] = await db
@@ -342,10 +359,12 @@ describe.sequential('AVA DOM import API', () => {
     })
   })
 
+  // La vista previa debe mostrar diferencias y guardar solo las elegidas, sin duplicarlas al
+  // reintentar.
   it('previews metadata changes and updates only selected active AVA courses idempotently', async () => {
     const payload = capture('metadata-update')
-    // Isolate course-update idempotence: an unselected new activity would
-    // correctly make the capture actionable again on the next preview.
+    // Aislamos el reintento de la materia: una actividad nueva sin seleccionar
+    // haría que la captura volviera a ofrecer cambios, y eso sería correcto.
     payload.activities = []
     const firstPreview = await studentAgent
       .post('/api/v1/ava-imports/previews')
@@ -451,6 +470,8 @@ describe.sequential('AVA DOM import API', () => {
     })
   })
 
+  // Una actividad que quedó fuera de la selección debe seguir disponible en una importación
+  // posterior.
   it('reopens a capture when an activity was intentionally left unselected', async () => {
     const payload = capture('partial-selection')
     const preview = await studentAgent
@@ -494,6 +515,8 @@ describe.sequential('AVA DOM import API', () => {
     expect(complete.body.activities[0].existing).toBe(true)
   })
 
+  // Los campos omitidos o desmarcados no deben borrar metadatos útiles que ya estaban
+  // guardados.
   it('preserves useful metadata when AVA omits fields and leaves unselected changes untouched', async () => {
     const payload = capture('metadata-omitted')
     const first = await studentAgent
@@ -569,6 +592,7 @@ describe.sequential('AVA DOM import API', () => {
     })
   })
 
+  // La importación no debe apropiarse de una materia manual activa por compartir su nombre.
   it('never overwrites an active manual course with metadata from AVA', async () => {
     const payload = capture('active-manual-conflict')
     const [manual] = await db
@@ -614,6 +638,8 @@ describe.sequential('AVA DOM import API', () => {
     })
   })
 
+  // Una captura parcial no demuestra que una materia haya terminado; no debe archivarla por
+  // ausencia.
   it('never deactivates courses missing from a later capture', async () => {
     const secondPayload = capture('two')
     const preview = await studentAgent
@@ -651,6 +677,7 @@ describe.sequential('AVA DOM import API', () => {
     )
   })
 
+  // Descartar la vista previa debe retirar los datos capturados que ya no se necesitan.
   it('discards a draft and removes its captured academic contents', async () => {
     const preview = await studentAgent
       .post('/api/v1/ava-imports/previews')
@@ -668,6 +695,7 @@ describe.sequential('AVA DOM import API', () => {
     expect(stored!.payload.activities).toEqual([])
   })
 
+  // Al preparar otra captura, también deben minimizarse los borradores vencidos.
   it('opportunistically minimizes expired drafts before a new preview', async () => {
     const expiredPreview = await studentAgent
       .post('/api/v1/ava-imports/previews')

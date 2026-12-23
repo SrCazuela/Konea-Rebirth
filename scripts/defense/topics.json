@@ -1,0 +1,3990 @@
+{
+  "meta": {
+    "reviewDate": "2026-11-30",
+    "scope": "Defensa Capstone con demostración local. No presupone que la nube sea un requisito.",
+    "audit": {
+      "date": "2026-11-30",
+      "runtime": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "all": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "note": "npm audit de solo lectura. Cero avisos conocidos no demuestra seguridad absoluta."
+    },
+    "pdfSource": "Preguntas Tipo para Defensa.pdf",
+    "pdfPages": 4,
+    "pdfNote": "El documento coloca la sección 8 antes de la 7. Se conservó ese orden.",
+    "testsNote": "Se muestran pruebas existentes, no se afirma haberlas vuelto a ejecutar todas hoy."
+  },
+  "topics": [
+    {
+      "id": "seg-hash",
+      "title": "Contraseñas: hash con scrypt, no cifrado reversible",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "hash",
+        "scrypt",
+        "sal",
+        "cifrar",
+        "cifran",
+        "encriptar",
+        "encriptan",
+        "contraseñas",
+        "claves",
+        "password",
+        "Contraseñas: hash con scrypt, no cifrado reversible",
+        "seg-hash"
+      ],
+      "question": "¿En qué parte se protege una contraseña y cómo la comparan al ingresar?",
+      "answer": "El servidor deriva un hash con scrypt y una sal aleatoria por contraseña. Guarda la sal, los parámetros y el resultado. Al iniciar sesión repite la derivación y compara los bytes con timingSafeEqual; no necesita recuperar la contraseña original.",
+      "steps": [],
+      "avoid": [
+        "No decir que las contraseñas se desencriptan, que SHA-256 protege las contraseñas, ni que todos los datos están cifrados."
+      ],
+      "limits": [
+        "Un hash no impide que una contraseña débil sea adivinada. Los parámetros deben revisarse según amenazas y capacidad del servidor; no es MFA."
+      ],
+      "mitigation": "Reduce el daño de una filtración de la tabla de cuentas y el uso de tablas precalculadas. Scrypt añade coste a cada intento de adivinación.",
+      "refs": [
+        {
+          "path": "apps/api/src/security/password.ts",
+          "anchor": "export async function hashPassword(password: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 16
+        },
+        {
+          "path": "apps/api/src/security/password.ts",
+          "anchor": "export async function verifyPassword(password: string, encodedHash: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 42
+        },
+        {
+          "path": "apps/api/src/security/password.test.ts",
+          "anchor": "hashes and verifies a password without storing the original value",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/security/password.test.ts",
+          "anchor": "rejects an incorrect password and malformed hashes",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-sesiones",
+      "title": "Sesiones opacas, hash del token y cookie HttpOnly",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "cookie",
+        "cookies",
+        "sesión",
+        "sesiones",
+        "token",
+        "tokens",
+        "JWT",
+        "OAuth",
+        "HttpOnly",
+        "Sesiones opacas, hash del token y cookie HttpOnly",
+        "seg-sesiones"
+      ],
+      "question": "¿Usan JWT? ¿Dónde se guarda la sesión y qué protege HttpOnly?",
+      "answer": "No usamos JWT: creamos 32 bytes aleatorios y entregamos el token opaco en una cookie. PostgreSQL conserva su SHA-256 y su vencimiento. El servidor consulta esa sesión en cada acceso privado. HttpOnly evita que JavaScript lea la cookie; SameSite=Lax limita su envío entre sitios.",
+      "steps": [],
+      "avoid": [
+        "No llamar cifrado al hash del token ni decir que HttpOnly cifra la cookie o elimina todo XSS."
+      ],
+      "limits": [
+        "Secure solo se activa en producción. La demostración local por HTTP no tiene cifrado TLS. Si alguien obtiene un token vigente puede intentar reutilizarlo hasta su revocación o expiración."
+      ],
+      "mitigation": "El token completo no queda almacenado en la base. La expiración, el estado activo de la cuenta y la revocación se comprueban en el servidor.",
+      "refs": [
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "export async function createSession(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 20
+        },
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "export function setSessionCookie(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 18
+        },
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "export async function findUserBySession(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 70
+        },
+        {
+          "path": "apps/api/src/routes/auth.test.ts",
+          "anchor": "registers a student and maintains a revocable cookie session",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "logout invalidates the server session, including replay of its old cookie",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-autenticacion",
+      "title": "Autenticación antes de rutas privadas",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Autenticación antes de rutas privadas",
+        "seg-autenticacion"
+      ],
+      "question": "¿Qué ocurre si alguien llama directamente una ruta sin usar la pantalla de login?",
+      "answer": "La pantalla no concede el acceso. requireAuthentication lee la cookie y busca una sesión vigente de una cuenta activa. Si falta o no es válida, devuelve 401 antes de continuar la ruta. La identidad verificada queda en response.locals.",
+      "steps": [],
+      "avoid": [
+        "No decir que ocultar un botón protege una API ni confiar en un userId enviado por el cliente."
+      ],
+      "limits": [
+        "Autenticarse no concede permiso sobre cualquier recurso: la ruta también debe comprobar rol y propiedad o pertenencia."
+      ],
+      "mitigation": "Impide ejecutar rutas privadas sin una identidad comprobada en el servidor.",
+      "refs": [
+        {
+          "path": "apps/api/src/middleware/authentication.ts",
+          "anchor": "export const requireAuthentication: RequestHandler = async (",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/portal.test.ts",
+          "anchor": "requires authentication for the feed",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "requires authentication for both settings operations",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-roles",
+      "title": "Autorización por rol del servidor",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "rol",
+        "roles",
+        "permisos",
+        "autorización",
+        "administrador",
+        "403",
+        "Autorización por rol del servidor",
+        "seg-roles"
+      ],
+      "question": "¿Puede un alumno cambiar su rol en el navegador o llamar una ruta de moderación?",
+      "answer": "El rol se obtiene de la cuenta asociada a la sesión. requireModerator permite moderator y admin; los demás reciben 403. El formulario de registro usa un esquema estricto y no concede privilegios enviados por el cliente.",
+      "steps": [],
+      "avoid": [
+        "No confundir el administrador global con un administrador de un grupo de chat."
+      ],
+      "limits": [
+        "Los roles globales no sustituyen los permisos por recurso. Debe mantenerse este control en cada nueva ruta privilegiada."
+      ],
+      "mitigation": "La autorización se realiza en el backend aunque el cliente cambie su interfaz o construya una petición manual.",
+      "refs": [
+        {
+          "path": "apps/api/src/middleware/authentication.ts",
+          "anchor": "export const requireModerator: RequestHandler = (_request, response, next) => {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 24
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "const registrationSchema = z.strictObject({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 9
+        },
+        {
+          "path": "apps/api/src/routes/portal.test.ts",
+          "anchor": "restricts moderation to roles and publishes an approved item",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "requires the current password and refuses privilege or user-id fields",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-idor",
+      "title": "Propiedad y pertenencia: prevenir acceso a recursos ajenos",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "IDOR",
+        "propiedad",
+        "ajeno",
+        "ajenos",
+        "datos",
+        "pertenencia",
+        "Propiedad y pertenencia: prevenir acceso a recursos ajenos",
+        "seg-idor"
+      ],
+      "question": "¿Qué pasa si cambio en la URL el UUID de un chat por el de otra persona?",
+      "answer": "Un UUID no es una contraseña. requireActiveParticipant comprueba que el usuario de la sesión siga perteneciendo activamente al chat. Para cambiar miembros y ajustes, requireChatManager exige además ser propietario o administrador de ese grupo.",
+      "steps": [],
+      "avoid": [
+        "No responder que es seguro solo porque los IDs son difíciles de adivinar."
+      ],
+      "limits": [
+        "Cada ruta y cada relación indirecta necesita conservar esa comprobación. Un único filtro global de login no alcanza."
+      ],
+      "mitigation": "Comprueba autorización sobre el objeto solicitado y no solo que exista una cuenta autenticada.",
+      "refs": [
+        {
+          "path": "apps/api/src/services/chat-service.ts",
+          "anchor": "export async function requireActiveParticipant(chatId: string, userId: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 16
+        },
+        {
+          "path": "apps/api/src/services/chat-service.ts",
+          "anchor": "export async function requireChatManager(chatId: string, userId: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 18
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "paginates messages without exposing them to outsiders",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "creates and manages a group with server-side role checks",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-zod",
+      "title": "Zod: validación del cuerpo e identificadores",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Zod",
+        "validar",
+        "validación",
+        "validaciones",
+        "esquema",
+        "schema",
+        "parseBody",
+        "Zod: validación del cuerpo e identificadores",
+        "seg-zod"
+      ],
+      "question": "¿Para qué sirve Zod si ya usamos TypeScript y validamos el formulario?",
+      "answer": "TypeScript ayuda durante el desarrollo, pero una petición externa llega como datos no confiables. parseBody ejecuta safeParse en tiempo de ejecución. Zod verifica tipos, longitudes, formatos y campos permitidos. Ante un fallo devuelve 400 con errores de campo.",
+      "steps": [],
+      "avoid": [
+        "No decir que TypeScript valida automáticamente los datos que llegan por HTTP ni que Zod demuestra quién es el usuario."
+      ],
+      "limits": [
+        "Que un cuerpo cumpla el esquema no lo autoriza. La sesión, la propiedad y las reglas de negocio se verifican aparte."
+      ],
+      "mitigation": "Rechaza entradas mal formadas y, con strictObject, campos extra como rol o userId en operaciones que no los admiten.",
+      "refs": [
+        {
+          "path": "apps/api/src/http/validation.ts",
+          "anchor": "export function parseBody<TSchema extends z.ZodType>(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 26
+        },
+        {
+          "path": "apps/api/src/http/validation.ts",
+          "anchor": "export function parseId(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 14
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "const accountSchema = z.strictObject({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 18
+        },
+        {
+          "path": "apps/api/src/routes/auth.test.ts",
+          "anchor": "rejects duplicate accounts and malformed registration data",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "requires the current password and refuses privilege or user-id fields",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-cambio-clave",
+      "title": "Cambio de contraseña: confirmación, transacción y revocación",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Cambio de contraseña: confirmación, transacción y revocación",
+        "seg-cambio-clave"
+      ],
+      "question": "¿Cómo evitan cambiar la clave de otra cuenta o que queden sesiones viejas activas?",
+      "answer": "La cuenta sale de la sesión. verifyAccountChange bloquea la fila, vuelve a comprobar la sesión y valida la contraseña actual. El cambio y la revocación de las sesiones anteriores ocurren dentro de una transacción; se crea una sesión nueva para continuar.",
+      "steps": [],
+      "avoid": [
+        "No presentar un simple UPDATE de contraseña como el flujo completo ni afirmar que basta enviar la clave nueva."
+      ],
+      "limits": [
+        "No es un mecanismo de recuperación por correo ni MFA. Es la operación de cambio mientras existe acceso autenticado y se conoce la contraseña actual."
+      ],
+      "mitigation": "Evita cambios sin confirmación y estados parciales. El bloqueo y la nueva validación de sesión atienden solicitudes concurrentes.",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "async function verifyAccountChange(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 51
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "async function rotateAccountSessions(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 11
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "authRouter.post(\n  '/password',",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 65
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "changes the password atomically, revokes old sessions, and permits the new credentials",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "allows only one concurrent password change from the same session",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-origen",
+      "title": "CORS, origen de escrituras y CSRF: controles distintos",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "CSRF",
+        "CORS",
+        "origen",
+        "falsificación",
+        "Origin",
+        "CORS, origen de escrituras y CSRF: controles distintos",
+        "seg-origen"
+      ],
+      "question": "¿CORS impide que cualquier programa haga peticiones? ¿Cómo mitigan CSRF?",
+      "answer": "CORS limita qué orígenes pueden leer respuestas desde el navegador. Además, trustedWriteOrigin rechaza escrituras con un Origin ajeno a los permitidos y la cookie usa SameSite=Lax. Los clientes nativos pueden omitir Origin y por eso siguen necesitando sesión y permisos.",
+      "steps": [],
+      "avoid": [
+        "No decir que CORS autentica al cliente, que bloquea curl o que aquí existe un token CSRF dedicado."
+      ],
+      "limits": [
+        "El middleware permite solicitudes sin Origin por compatibilidad con clientes nativos. No hay un token CSRF dedicado en estas fuentes; deben revisarse siempre los supuestos de navegadores y de SameSite al cambiar el despliegue."
+      ],
+      "mitigation": "Combina verificación de origen para escrituras del navegador y una restricción de envío de cookies entre sitios.",
+      "refs": [
+        {
+          "path": "apps/api/src/middleware/request-security.ts",
+          "anchor": "export function trustedWriteOrigin(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 31
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "cors({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 8
+        },
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "response.cookie(SESSION_COOKIE_NAME, session.token, {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 12
+        },
+        {
+          "path": "apps/api/src/middleware/request-security.test.ts",
+          "anchor": "rejects browser writes from an untrusted origin",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/middleware/request-security.test.ts",
+          "anchor": "allows reads and trusted browser writes",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-limites",
+      "title": "Rate limiting y límites de abuso",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": ["Rate limiting y límites de abuso", "seg-limites"],
+      "question": "¿Cómo frenan intentos repetidos de acceso o cargas masivas?",
+      "answer": "Express aplica un límite general a escrituras. El login y el registro admiten 20 intentos por ventana de 15 minutos; los cambios de cuenta usan un límite por usuario. Las subidas tienen límites por IP y por cuenta, además de tamaño y cuota.",
+      "steps": [],
+      "avoid": [
+        "No afirmar que elimina un ataque DDoS o que el contador sobrevive reinicios y se comparte automáticamente entre servidores."
+      ],
+      "limits": [
+        "En esta configuración se usa el almacenamiento predeterminado del limitador, por proceso. No encontré una prueba específica del 429 del login de la API principal en las pruebas revisadas; la prueba 429 de demo/app.test.ts corresponde a otra aplicación y no debe confundirse."
+      ],
+      "mitigation": "Reduce ráfagas de intentos, fuerza bruta y consumo accidental o abusivo de recursos.",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "const authWriteLimiter = rateLimit({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 15
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "const accountWriteLimiter = rateLimit({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 16
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "limit: env.WRITE_RATE_LIMIT_PER_15_MIN,",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 12
+        },
+        {
+          "path": "apps/api/src/routes/uploads.ts",
+          "anchor": "const uploadUserLimiter = rateLimit({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 16
+        }
+      ]
+    },
+    {
+      "id": "seg-sql",
+      "title": "Drizzle y consultas parametrizadas",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": ["Drizzle y consultas parametrizadas", "seg-sql"],
+      "question": "¿Dónde se evita concatenar la entrada del usuario dentro de SQL?",
+      "answer": "Las consultas se construyen con Drizzle y sus operadores, por ejemplo eq, separando valores de la estructura de la consulta. Las plantillas sql interpolan parámetros. No se arma una sentencia pegando directamente el texto de una petición.",
+      "steps": [],
+      "avoid": [
+        "No decir que usar un ORM vuelve imposible la inyección SQL ni que Zod por sí solo reemplaza la parametrización."
+      ],
+      "limits": [
+        "Una futura concatenación insegura o sql.raw con entrada no confiable rompería este supuesto. Las pruebas funcionales de consulta y permisos no equivalen a una campaña completa de inyección SQL."
+      ],
+      "mitigation": "Reduce el riesgo de que una entrada sea interpretada como parte de la sintaxis SQL. Zod y los permisos complementan el control.",
+      "refs": [
+        {
+          "path": "apps/api/src/db/client.ts",
+          "anchor": "export const db = drizzle({ client: pool, schema })",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 6
+        },
+        {
+          "path": "apps/api/src/services/chat-service.ts",
+          "anchor": "export async function getActiveParticipant(chatId: string, userId: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 19
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "sql`select 1 from ${kucoDrafts} where ${kucoDrafts.id} = ${draftId} for update`",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 6
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "paginates messages without exposing them to outsiders",
+          "label": "Comprueba aislamiento funcional, no es una prueba dedicada de inyección SQL.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-errores",
+      "title": "Express: middleware, límites de JSON y errores públicos",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Express: middleware, límites de JSON y errores públicos",
+        "seg-errores"
+      ],
+      "question": "¿Qué hace Express y cómo evitan mostrar detalles internos ante una falla?",
+      "answer": "Express recibe solicitudes, encadena middleware y despacha a los routers. createApp instala Helmet, lectura de JSON acotada a 1 MB, cookies, filtros y límites antes de las rutas. Los errores previstos conservan su código público; los inesperados devuelven un 500 genérico.",
+      "steps": [],
+      "avoid": [
+        "No decir que Express valida los campos por sí solo ni que Helmet es un antivirus. Helmet se instala en la API, no demuestra por sí solo la CSP de toda la SPA."
+      ],
+      "limits": [
+        "Las cabeceras son una capa adicional y no sustituyen validación, permisos o revisión del frontend."
+      ],
+      "mitigation": "Reduce cargas excesivas y evita devolver trazas o diagnósticos internos como respuesta pública. Los registros sirven para investigar el detalle.",
+      "refs": [
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "export function createApp()",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 48
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "const errorHandler: ErrorRequestHandler = (",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 82
+        },
+        {
+          "path": "apps/api/src/app.test.ts",
+          "anchor": "reports malformed JSON as a client error",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/app.test.ts",
+          "anchor": "rejects JSON bodies over the configured limit",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/app.test.ts",
+          "anchor": "returns a structured response for unknown routes",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-subidas",
+      "title": "Subidas: tipo, firma, tamaño y cuota",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": ["Subidas: tipo, firma, tamaño y cuota", "seg-subidas"],
+      "question": "¿Qué impide subir un ejecutable renombrado como PNG o saturar el disco?",
+      "answer": "Multer admite un solo archivo de hasta 5 MB y tipos concretos. El servidor contrasta la firma binaria con el MIME declarado, genera un nombre UUID y controla una cuota total de 100 MB por usuario. Un bloqueo transaccional serializa el cálculo de cuota.",
+      "steps": [],
+      "avoid": [
+        "No decir que basta la extensión ni que la firma binaria garantiza que el archivo sea inocuo."
+      ],
+      "limits": [
+        "No hay análisis antivirus ni inspección profunda del contenido en este flujo. Un PDF o imagen con firma válida todavía puede contener contenido hostil o explotar un visor vulnerable."
+      ],
+      "mitigation": "Rechaza MIME falsos evidentes, rutas arbitrarias y exceso de tamaño o cuota. Si falla el registro en la base se intenta limpiar el archivo ya guardado.",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/uploads.ts",
+          "anchor": "function hasExpectedSignature(buffer: Buffer, signature: FileSignature)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 27
+        },
+        {
+          "path": "apps/api/src/routes/uploads.ts",
+          "anchor": "const upload = multer({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/uploads.ts",
+          "anchor": "async function finishUpload(request: Request, response: Response)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 75
+        },
+        {
+          "path": "apps/api/src/routes/uploads-storage.test.ts",
+          "anchor": "does not persist a file with a false MIME signature",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "stores and serves only size-limited files with valid MIME signatures",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-archivos-privados",
+      "title": "Archivos privados: autorizar antes de leer bytes",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Archivos privados: autorizar antes de leer bytes",
+        "seg-archivos-privados"
+      ],
+      "question": "¿Si copio la URL de un adjunto puedo abrirlo desde otra cuenta?",
+      "answer": "La ruta interpreta un nombre generado y llama a canAccessUpload antes de leer el archivo. La autorización considera propietario y el contexto permitido de uso. Para reutilizar una carga propia en un formulario, requireOwnedLocalUpload comprueba al propietario y el tipo.",
+      "steps": [],
+      "avoid": [
+        "No afirmar que todos los archivos son solo visibles para el dueño: imágenes de publicaciones y perfiles pueden tener visibilidad legítima para otros usuarios según su contexto."
+      ],
+      "limits": [
+        "La privacidad depende de las reglas de cada contexto y de la seguridad del sistema de archivos local. Control de acceso no es cifrado de archivos."
+      ],
+      "mitigation": "Evita convertir el almacenamiento en una carpeta pública sin controles, y evita usar un archivo ajeno como propio.",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/uploads.ts",
+          "anchor": "uploadsRouter.get('/files/:fileName', async (request, response) => {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 25
+        },
+        {
+          "path": "apps/api/src/services/upload-service.ts",
+          "anchor": "export async function requireOwnedLocalUpload(",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 45
+        },
+        {
+          "path": "apps/api/src/routes/uploads-storage.test.ts",
+          "anchor": "never reads the private bucket when there is no authorized file record",
+          "label": "La prueba simula almacenamiento privado; el orden de autorización corresponde al router compartido.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/portal.test.ts",
+          "anchor": "validates portfolio image ownership, serves project and achievement images to visitors, and enforces the total quota",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-urls",
+      "title": "URLs seguras y alcance real frente a XSS",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": ["URLs seguras y alcance real frente a XSS", "seg-urls"],
+      "question": "¿Cómo evitan que un enlace del perfil ejecute javascript: o abra archivos locales?",
+      "answer": "El backend interpreta la URL y solo admite HTTPS o HTTP de localhost, sin usuario ni contraseña dentro de la dirección. Las rutas de subidas deben seguir un patrón exacto con UUID y extensiones permitidas. Se rechazan javascript:, data:, file: y recorridos de carpetas.",
+      "steps": [],
+      "avoid": [
+        "No decir que esta validación demuestra ausencia total de XSS en todas las pantallas. Tampoco confundir datos HTML con una URL."
+      ],
+      "limits": [
+        "Hace falta conservar el escape de texto y el uso seguro de componentes en el frontend. Una URL HTTPS válida no garantiza que el sitio de destino sea confiable."
+      ],
+      "mitigation": "Cierra esquemas y rutas que no deben usarse como enlaces o medios.",
+      "refs": [
+        {
+          "path": "apps/api/src/http/url-schemas.ts",
+          "anchor": "function isHttpUrl(value: string)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 22
+        },
+        {
+          "path": "apps/api/src/http/url-schemas.ts",
+          "anchor": "export const localUploadPathPattern =",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 3
+        },
+        {
+          "path": "apps/api/src/http/url-schemas.test.ts",
+          "anchor": "rejects unsafe external URL %s",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/http/url-schemas.test.ts",
+          "anchor": "rejects malformed local upload path %s",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-electron",
+      "title": "Electron: renderer aislado y puente IPC permitido",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Electron: renderer aislado y puente IPC permitido",
+        "seg-electron"
+      ],
+      "question": "¿Por qué la interfaz de escritorio no puede ejecutar cualquier comando de Node?",
+      "answer": "Las ventanas tienen contextIsolation y sandbox activos, nodeIntegration desactivado y webSecurity activo. El preload expone capacidades con nombre, como iniciar sesión o estudiar. desktop-api valida una lista cerrada de operaciones; no ofrece una ruta HTTP o un fetch arbitrarios al renderer.",
+      "steps": [],
+      "avoid": [
+        "No afirmar que un instalador vuelve el cliente invulnerable o que los permisos de Electron reemplazan los de la API."
+      ],
+      "limits": [
+        "Electron y sus dependencias requieren actualizaciones. Un equipo local comprometido todavía puede afectar al cliente. Las pruebas de contrato no sustituyen pruebas manuales en sistemas reales."
+      ],
+      "mitigation": "Reduce el impacto de código no confiable en la interfaz y limita los privilegios que puede solicitar al proceso principal.",
+      "refs": [
+        {
+          "path": "apps/focusbuddy/electron/window-options.cjs",
+          "anchor": "function createWebPreferences({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 38
+        },
+        {
+          "path": "apps/focusbuddy/electron/preload.cjs",
+          "anchor": "const api = Object.freeze({",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 34
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop-api.cjs",
+          "anchor": "const DESKTOP_API_OPERATIONS = Object.freeze([",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 18
+        },
+        {
+          "path": "apps/focusbuddy/electron/package-security.test.cjs",
+          "anchor": "keeps privileged renderer features disabled in packaged windows",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/electron/preload-contract.test.cjs",
+          "anchor": "exposes frozen named capabilities and serializable successful API envelopes",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop-api.test.cjs",
+          "anchor": "rejects unknown operations and strict invalid login data before fetch",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-logs",
+      "title": "Registros redactados: no duplicar cookies ni credenciales",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "Registros redactados: no duplicar cookies ni credenciales",
+        "seg-logs"
+      ],
+      "question": "¿No se filtran tokens cuando imprimen las peticiones o los errores en consola?",
+      "answer": "Pino usa una lista de redacción para Authorization, Cookie y Set-Cookie, además de cabeceras de integración. La prueba captura el texto que realmente emite el logger y verifica que los secretos ficticios no aparezcan incluso en un 500.",
+      "steps": [],
+      "avoid": [
+        "No decir que se puede imprimir libremente cualquier objeto porque el logger borra todos los secretos automáticamente."
+      ],
+      "limits": [
+        "La redacción cubre campos concretos. Una nueva llamada a log con datos sensibles en otra ruta o propiedad podría filtrarlos; requiere disciplina y ampliar las pruebas."
+      ],
+      "mitigation": "Reduce filtraciones accidentales de credenciales en registros de peticiones y respuestas.",
+      "refs": [
+        {
+          "path": "apps/api/src/config/request-logger.ts",
+          "anchor": "export const requestLoggerOptions: Options = {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 13
+        },
+        {
+          "path": "apps/api/src/config/request-logger.test.ts",
+          "anchor": "redacts credentials on a real HTTP response with status %i",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-kuco",
+      "title": "KUCO: propuesta supervisada, propiedad e idempotencia",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "KUCO: propuesta supervisada, propiedad e idempotencia",
+        "seg-kuco"
+      ],
+      "question": "¿Puede la IA crear o enviar cosas sin permiso? ¿Qué pasa con un doble clic?",
+      "answer": "La IA propone un borrador; la creación se ejecuta en una ruta explícita de confirmación. Esa ruta toma al usuario de la sesión, valida los campos, la propiedad, la vigencia y el estado del borrador. Una transacción y bloqueos evitan confirmar de nuevo un borrador ya usado.",
+      "steps": [],
+      "avoid": [
+        "No afirmar que la IA modifica directamente la base ni que decir «sí» en el chat equivale por sí solo a enviar una solicitud."
+      ],
+      "limits": [
+        "Los controles reducen operaciones indebidas, pero no garantizan que la sugerencia de la IA sea correcta. El alumno debe revisar datos y contexto antes de confirmar."
+      ],
+      "mitigation": "Separa la sugerencia del modelo de la autorización y la persistencia. El segundo intento de confirmar una tarea ya creada se rechaza con 409.",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "kucoRouter.post('/tasks', async (request, response) => {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 122
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "kucoRouter.post('/requests', async (request, response) => {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 78
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "keeps one KUCO task draft after clearing history and confirms it only once",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "lets KUCO suggest and create an editable academic pending item once",
+          "label": "Prueba existente en el repositorio; esta revisión no la ejecutó.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "seg-cifrado-limites",
+      "title": "Qué se cifra y qué no en la demostración local",
+      "category": "Seguridad",
+      "priority": 1,
+      "keywords": [
+        "encriptación",
+        "cifrado",
+        "datos",
+        "HTTPS",
+        "HTTP",
+        "TLS",
+        "Qué se cifra y qué no en la demostración local",
+        "seg-cifrado-limites"
+      ],
+      "question": "¿Cada dato está cifrado? ¿Dónde queda una clave de IA?",
+      "answer": "No sería correcto decir que cada dato está cifrado. Contraseñas y tokens se almacenan como hashes con propósitos distintos. Correo, perfil, mensajes y tareas son datos relacionales normales protegidos por acceso y permisos. El HTTP de localhost no usa TLS. Si se utiliza un proveedor de IA, la clave se usa desde el servidor, no desde React o el renderer.",
+      "steps": [],
+      "avoid": [
+        "No presentar hashes como cifrado reversible, ni permisos como cifrado de datos en reposo, ni ocultar archivos .env como garantía absoluta de secreto."
+      ],
+      "limits": [
+        "No encontré cifrado de aplicación de los campos relacionales ordinarios en estas fuentes. El cifrado de disco o de backups, si existe en el equipo, es otra capa que esta revisión no verificó. No se verificó aquí el estado actual de vulnerabilidades de dependencias."
+      ],
+      "mitigation": "Separar secretos de los clientes y limitar quién puede leer datos, archivos de configuración y registros. Para una exposición local, no mostrar .env ni hacer un SELECT * de tablas sensibles.",
+      "refs": [
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "passwordHash: text('password_hash').notNull(),",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 18
+        },
+        {
+          "path": "apps/api/src/routes/users.ts",
+          "anchor": "const publicUserSelection = {",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 22
+        },
+        {
+          "path": "apps/api/src/services/kuco-ai-service.ts",
+          "anchor": "async function queryOpenAi(input: BuildKucoReplyInput)",
+          "label": "Implementación",
+          "kind": "code",
+          "context": 24
+        },
+        {
+          "path": "apps/api/src/routes/auth.test.ts",
+          "anchor": "registers a student and maintains a revocable cookie session",
+          "label": "Comprueba que el hash no se expone en respuesta y los atributos de cookie; no acredita cifrado de todos los datos.",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/users.test.ts",
+          "anchor": "publishes a bounded academic portfolio without private account fields",
+          "label": "Comprueba exposición de campos, no cifrado en reposo.",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "flujo-arquitectura",
+      "title": "Cómo entra una petición y llega a PostgreSQL",
+      "category": "Arquitectura y flujo",
+      "priority": 2,
+      "keywords": [
+        "express",
+        "node",
+        "api",
+        "monolito",
+        "router",
+        "drizzle",
+        "postgresql",
+        "capas",
+        "stack",
+        "Express",
+        "backend",
+        "frontend",
+        "lenguajes",
+        "Cómo entra una petición y llega a PostgreSQL",
+        "flujo-arquitectura"
+      ],
+      "question": "Muéstrame cómo se conecta la interfaz con el backend y con la base de datos.",
+      "answer": "La interfaz llama a funciones de cliente que usan un transporte HTTP común. Express recibe la petición, ejecuta los controles comunes y la deriva al router del módulo. Ese router aplica sus reglas y utiliza Drizzle sobre un pool de PostgreSQL. Es un backend único organizado en módulos.",
+      "steps": [
+        "La función apiRequest arma la URL, adjunta la cookie y controla errores y tiempo de espera.",
+        "createApp instala middlewares antes de montar los routers bajo /api/v1.",
+        "El router valida datos y permisos y ejecuta la operación de negocio.",
+        "Drizzle utiliza un pool pg compartido y devuelve datos que la API serializa como JSON."
+      ],
+      "avoid": [
+        "React accede directamente a PostgreSQL.",
+        "Cada router es un microservicio.",
+        "CORS sustituye la autenticación."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/base.ts",
+          "anchor": "export async function apiRequest<T>",
+          "label": "Transporte común: fetch, cookie, plazos y errores.",
+          "kind": "code",
+          "context": 45
+        },
+        {
+          "path": "apps/api/src/server.ts",
+          "anchor": "const app = createApp()",
+          "label": "Crea la aplicación HTTP y escucha en el puerto local configurado.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "export function createApp()",
+          "label": "Orden de los controles comunes y composición del backend.",
+          "kind": "code",
+          "context": 65
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.ts",
+          "anchor": "auxiliaryRouter.use('/academic'",
+          "label": "Los módulos complementarios se montan en la misma API.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/db/client.ts",
+          "anchor": "export const db = drizzle",
+          "label": "Drizzle sobre el pool pg y esquema tipado.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/app.test.ts",
+          "anchor": "it('returns a structured response for unknown routes'",
+          "label": "Prueba de integración de la respuesta 404 estructurada.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-login",
+      "title": "Inicio de sesión, desde el formulario hasta la cookie",
+      "category": "Cuenta",
+      "priority": 2,
+      "keywords": [
+        "login",
+        "sesion",
+        "cookie",
+        "credenciales",
+        "autenticacion",
+        "identidad",
+        "Inicio de sesión, desde el formulario hasta la cookie",
+        "flujo-login"
+      ],
+      "question": "¿Dónde compruebas el usuario y la contraseña y cómo mantienes la sesión?",
+      "answer": "El cliente envía identificador y contraseña al endpoint de login. El servidor valida la estructura, busca la cuenta, verifica el hash y crea una sesión. La cookie se utiliza en las peticiones siguientes; el cliente no recibe el hash de la contraseña.",
+      "steps": [
+        "login llama POST /auth/login mediante apiRequest.",
+        "El backend usa loginSchema y parseBody antes de consultar la cuenta por correo o usuario.",
+        "Lee las credenciales con bloqueo de fila, verifica estado activo y verifyPassword.",
+        "Crea la sesión dentro de la transacción y la entrega mediante setSessionCookie.",
+        "Devuelve el usuario y el cliente actualiza el estado de la interfaz."
+      ],
+      "avoid": [
+        "La contraseña se desencripta para compararla.",
+        "La cookie contiene todos los datos del usuario.",
+        "El login de navegador se copia automáticamente a FocusBuddy."
+      ],
+      "limits": [
+        "En el registro, usuario y perfil se crean en una transacción; la llamada createSession está después. No describir todo el registro y la emisión de sesión como una única transacción."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/auth.ts",
+          "anchor": "export async function login(",
+          "label": "Punto de entrada del contrato HTTP de acceso.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "authRouter.post('/login'",
+          "label": "Búsqueda y comprobación de credenciales, bloqueo y sesión.",
+          "kind": "code",
+          "context": 70
+        },
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "export async function createSession(",
+          "label": "Persistencia y emisión del token de sesión.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/auth.test.ts",
+          "anchor": "it('logs in with valid credentials and rejects an incorrect password'",
+          "label": "Prueba de credenciales válidas e inválidas.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-perfil-cuenta",
+      "title": "Guardar perfil y cambiar datos de cuenta son flujos distintos",
+      "category": "Cuenta",
+      "priority": 2,
+      "keywords": [
+        "perfil",
+        "portafolio",
+        "catalogo",
+        "institucion",
+        "campus",
+        "carrera",
+        "contraseña",
+        "correo",
+        "Guardar perfil y cambiar datos de cuenta son flujos distintos",
+        "flujo-perfil-cuenta"
+      ],
+      "question": "Señala dónde se guardan el perfil y las modificaciones de cuenta.",
+      "answer": "El perfil modifica datos académicos, presentación y portafolio del usuario autenticado. Correo, usuario y contraseña pasan por Configuración de cuenta y requieren la contraseña actual. El backend obtiene la identidad de la sesión, no de un userId enviado por el navegador.",
+      "steps": [
+        "updateProfile envía PATCH /profile y el router usa getAuthenticatedUser.",
+        "Valida los catálogos de institución, campus y carrera y verifica la propiedad de las imágenes.",
+        "Actualiza únicamente profiles.userId igual al usuario de la sesión y devuelve la vista actualizada.",
+        "updateAccount y changePassword usan endpoints separados con contraseña actual.",
+        "El cambio de cuenta o clave rota sesiones dentro de una transacción."
+      ],
+      "avoid": [
+        "Cambiar la foto de perfil siempre exige introducir la contraseña actual.",
+        "El formulario decide qué userId se modifica.",
+        "El catálogo impide toda incoherencia académica con registros oficiales."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/portal.ts",
+          "anchor": "export async function updateProfile(",
+          "label": "Cliente de edición de perfil.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/profile.ts",
+          "anchor": "profileRouter.patch('/',",
+          "label": "Valida catálogo, portafolio y archivos propios.",
+          "kind": "code",
+          "context": 70
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "async function verifyAccountChange(",
+          "label": "Revalidación de sesión y contraseña actual bajo bloqueo.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "authRouter.patch(",
+          "label": "Separación del cambio de identidad respecto del perfil.",
+          "kind": "code",
+          "context": 55
+        },
+        {
+          "path": "apps/api/src/routes/portal.test.ts",
+          "anchor": "it('updates and returns the current student profile'",
+          "label": "Persistencia y devolución del perfil actualizado.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "it('updates only the authenticated account and preserves its role and profile data'",
+          "label": "Aislamiento de la cuenta y conservación de privilegios.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-conexiones",
+      "title": "Conexión consentida por reciprocidad",
+      "category": "Comunidad",
+      "priority": 2,
+      "keywords": [
+        "conexion",
+        "reciprocidad",
+        "intencion",
+        "privacidad",
+        "consentimiento",
+        "concurrencia",
+        "Conexión consentida por reciprocidad",
+        "flujo-conexiones"
+      ],
+      "question": "¿Dónde evitas que una solicitud unilateral cree una conexión?",
+      "answer": "La ruta registra una intención privada de conectar. El servicio confirma la relación solamente si encuentra la intención inversa aún vigente. Usa una pareja de usuarios ordenada y un bloqueo transaccional para coordinar solicitudes simultáneas.",
+      "steps": [
+        "POST /users/:userId/connection-request obtiene al solicitante desde su sesión.",
+        "sendPrivateConnectionRequest normaliza la pareja y toma un bloqueo por esa pareja.",
+        "Retira intenciones vencidas y crea o renueva la intención actual.",
+        "Busca la intención inversa vigente; si no existe devuelve requested.",
+        "Si existe, createConfirmedConnection registra la relación compartida y devuelve connected."
+      ],
+      "avoid": [
+        "Cualquier usuario puede agregar unilateralmente a otra persona.",
+        "Ordenar la pareja equivale a cifrar sus identidades.",
+        "Una intención pendiente es una conexión confirmada."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/users.ts",
+          "anchor": "usersRouter.post('/:userId/connection-request'",
+          "label": "Endpoint de solicitud privada.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/services/connection-service.ts",
+          "anchor": "export async function sendPrivateConnectionRequest(",
+          "label": "Regla de reciprocidad con transacción y bloqueo.",
+          "kind": "code",
+          "context": 85
+        },
+        {
+          "path": "apps/api/src/services/connection-service.ts",
+          "anchor": "export async function createConfirmedConnection(",
+          "label": "Inserta la relación confirmada sin duplicarla.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/users.test.ts",
+          "anchor": "it('keeps a one-sided request private and connects only after reciprocity'",
+          "label": "Prueba de la regla de consentimiento recíproco.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-chat",
+      "title": "Enviar un mensaje sin permitir acceso a personas ajenas",
+      "category": "Colaboración",
+      "priority": 2,
+      "keywords": [
+        "chat",
+        "mensaje",
+        "archivo",
+        "participante",
+        "recibos",
+        "notificaciones",
+        "transaccion",
+        "Enviar un mensaje sin permitir acceso a personas ajenas",
+        "flujo-chat"
+      ],
+      "question": "¿Qué ocurre al enviar un mensaje y quién puede hacerlo?",
+      "answer": "El backend comprueba que el emisor sea participante activo del chat y que el adjunto le pertenezca. Guarda el mensaje y sus recibos junto con la actividad del chat en una transacción. Después prepara las notificaciones y responde con el mensaje creado.",
+      "steps": [
+        "sendMessage envía el cuerpo a POST /chats/:chatId/messages.",
+        "El router valida el cuerpo, la participación activa y la propiedad del adjunto.",
+        "La transacción inserta mensaje, marca de lectura del emisor y recibos para los demás participantes.",
+        "Actualiza la fecha del chat y prepara las notificaciones.",
+        "La interfaz recibe el mensaje creado y vuelve a consultar las novedades."
+      ],
+      "avoid": [
+        "Conocer el UUID del chat concede acceso.",
+        "Un adjunto se acepta solamente porque su URL luce local.",
+        "Las notificaciones forman parte de la misma transacción de escritura del mensaje."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/chat.ts",
+          "anchor": "export async function sendMessage(",
+          "label": "Contrato del cliente para enviar mensajes.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/chats.ts",
+          "anchor": "chatsRouter.post('/:chatId/messages',",
+          "label": "Participación, adjuntos y escritura del mensaje.",
+          "kind": "code",
+          "context": 75
+        },
+        {
+          "path": "apps/api/src/services/chat-service.ts",
+          "anchor": "export async function requireActiveParticipant(",
+          "label": "Frontera de pertenencia activa al chat.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "it('sends searchable tagged/file messages and tracks unread state'",
+          "label": "Prueba de mensajes, búsqueda y no leídos.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "it('paginates messages without exposing them to outsiders'",
+          "label": "Prueba de aislamiento del historial.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-colaboracion",
+      "title": "Tareas compartidas y encuestas con permisos",
+      "category": "Colaboración",
+      "priority": 2,
+      "keywords": [
+        "tareas",
+        "encuesta",
+        "voto",
+        "asignado",
+        "grupo",
+        "owner",
+        "permisos",
+        "Tareas compartidas y encuestas con permisos",
+        "flujo-colaboracion"
+      ],
+      "question": "¿Todos los participantes pueden editar cualquier tarea o votar cualquier opción?",
+      "answer": "No. Las tareas verifican el chat, su creador, el responsable y los gestores. El asignado puede cambiar su estado, mientras que otros cambios necesitan permiso. Las encuestas también heredan el acceso al chat y solo admiten opciones de la propia encuesta.",
+      "steps": [
+        "createChatTask o createChatPoll llaman a las rutas del chat.",
+        "Crear una tarea comprueba que creador y responsable sean participantes activos.",
+        "Editarla distingue creador, gestores del grupo y responsable con cambios solo de estado.",
+        "Crear encuesta guarda mensaje, encuesta y opciones juntos.",
+        "Votar valida el tipo de encuesta y sus opciones y reemplaza los votos en una transacción."
+      ],
+      "avoid": [
+        "El administrador del grupo y el administrador global son el mismo rol.",
+        "Cualquier participante puede reasignar la tarea de otro.",
+        "Un voto se valida solo porque el optionId tenga formato UUID."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/chat.ts",
+          "anchor": "export async function createChatTask(",
+          "label": "Cliente de tareas colaborativas.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/chats.ts",
+          "anchor": "chatsRouter.patch('/:chatId/tasks/:taskId',",
+          "label": "Regla de edición del creador, gestor o asignado.",
+          "kind": "code",
+          "context": 45
+        },
+        {
+          "path": "apps/api/src/routes/chats.ts",
+          "anchor": "chatsRouter.post('/:chatId/polls',",
+          "label": "Persistencia transaccional de encuesta y opciones.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/polls.ts",
+          "anchor": "pollsRouter.post('/:pollId/votes',",
+          "label": "Valida opciones y sustituye votos bajo bloqueo.",
+          "kind": "code",
+          "context": 50
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "it('creates, assigns and protects chat tasks'",
+          "label": "Prueba de protección de tareas.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/chats.test.ts",
+          "anchor": "it('creates polls and replaces a single-choice vote transactionally'",
+          "label": "Prueba de votación coherente.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-academico",
+      "title": "Crear y editar un pendiente propio",
+      "category": "Organización académica",
+      "priority": 2,
+      "keywords": [
+        "materia",
+        "pendiente",
+        "courseId",
+        "academic",
+        "propiedad",
+        "editar",
+        "completar",
+        "Crear y editar un pendiente propio",
+        "flujo-academico"
+      ],
+      "question": "Muéstrame dónde se impide vincular un pendiente a la materia de otro estudiante.",
+      "answer": "El cliente envía los datos del pendiente, pero el servidor impone el usuario desde la sesión. Antes de guardar valida que la materia vinculada le pertenezca. Para editar o eliminar vuelve a filtrar por identificador del pendiente y propietario.",
+      "steps": [
+        "createAcademicTask envía título, descripción, prioridad, fecha y materia opcional.",
+        "taskCreateSchema valida el contrato y ensureOwnedCourse comprueba la materia.",
+        "La inserción asigna userId desde getAuthenticatedUser, no desde el cuerpo.",
+        "PATCH comprueba el pendiente propio y vuelve a validar un cambio de materia.",
+        "La API devuelve el registro guardado y el dashboard se refresca."
+      ],
+      "avoid": [
+        "Basta con esconder materias ajenas en el selector.",
+        "El alumno puede elegir libremente cualquier courseId válido.",
+        "Completar una sesión de estudio marca automáticamente todos sus pendientes."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/academic.ts",
+          "anchor": "export async function createAcademicTask(",
+          "label": "Envío del pendiente desde el cliente.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "async function ensureOwnedCourse(",
+          "label": "Validación de la materia propia.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "academicRouter.post('/tasks',",
+          "label": "Inserción con propietario obtenido de la sesión.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "academicRouter.patch('/tasks/:taskId',",
+          "label": "Actualización del recurso propio conservando su identidad.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/academic.test.ts",
+          "anchor": "it('supports a complete task edit while preserving its identity'",
+          "label": "Prueba de edición y persistencia de identidad.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-ava",
+      "title": "Importar AVA mediante vista previa y confirmación",
+      "category": "Organización académica",
+      "priority": 2,
+      "keywords": [
+        "ava",
+        "blackboard",
+        "json",
+        "importar",
+        "preview",
+        "confirmacion",
+        "duplicados",
+        "ics",
+        "Importar AVA mediante vista previa y confirmación",
+        "flujo-ava"
+      ],
+      "question": "¿Dónde se revisa la información de AVA antes de guardarla y cómo evitas duplicados?",
+      "answer": "La extensión exporta datos visibles y la web solicita una vista previa de importación. Confirmar es otra petición: el backend verifica que la vista previa pertenezca al usuario, siga vigente y que la selección sea válida. Solo entonces importa en una transacción; repetir una confirmación devuelve el resultado ya registrado.",
+      "steps": [
+        "createAvaImportPreview envía el JSON exportado y obtiene una selección revisable.",
+        "buildPreview compara cursos y actividades capturados con los datos propios existentes.",
+        "confirmAvaImport envía el identificador de la vista previa y la selección del alumno.",
+        "La confirmación bloquea las importaciones del usuario y valida propiedad, estado, expiración y selección.",
+        "Importa lo elegido y conserva el resultado para resolver reintentos sin duplicar."
+      ],
+      "avoid": [
+        "Es acceso oficial a la matrícula o SSO institucional.",
+        "La extensión extrae contraseñas o cookies.",
+        "Calendario ICS y JSON usan exactamente el mismo proceso de confirmación."
+      ],
+      "limits": [
+        "El calendario ICS es un flujo separado que aporta eventos. No garantiza el listado completo de asignaturas ni matrícula oficial."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/ava-imports.ts",
+          "anchor": "export function createAvaImportPreview(",
+          "label": "Paso de revisión antes de persistir.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/web/src/api/ava-imports.ts",
+          "anchor": "export function confirmAvaImport(",
+          "label": "Paso de confirmación explícita.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/ava-imports.ts",
+          "anchor": "async function buildPreview(",
+          "label": "Comparación con datos existentes.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/ava-imports.ts",
+          "anchor": "'/previews/:importId/confirm',",
+          "label": "Confirmación con propiedad, vigencia y bloqueo.",
+          "kind": "code",
+          "context": 80
+        },
+        {
+          "path": "apps/api/src/routes/ava-imports.test.ts",
+          "anchor": "it('previews, confirms and repeats one capture without duplicating data'",
+          "label": "Prueba de vista previa, confirmación y repetición.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-kuco-pendiente",
+      "title": "De una conversación con KUCO a un pendiente confirmado",
+      "category": "KUCO",
+      "priority": 2,
+      "keywords": [
+        "kuco",
+        "ia",
+        "borrador",
+        "confirmar",
+        "idempotencia",
+        "doble click",
+        "tarea",
+        "tareas",
+        "KUCO",
+        "pendiente",
+        "crear",
+        "De una conversación con KUCO a un pendiente confirmado",
+        "flujo-kuco-pendiente"
+      ],
+      "question": "¿La IA puede crear tareas por sí sola? Muéstrame dónde confirmas y evitas duplicarlas.",
+      "answer": "La conversación puede preparar un borrador editable. Crear el pendiente es un endpoint separado que exige un borrador propio, válido y listo para revisión. El servidor bloquea ese borrador y comprueba si ya fue confirmado antes de crear el recurso.",
+      "steps": [
+        "sendKucoMessage solicita una respuesta que puede traer una acción y un borrador.",
+        "El alumno abre el formulario y puede revisar o modificar sus datos.",
+        "createKucoTask confirma mediante POST /kuco/tasks, separado del chat.",
+        "El backend valida propiedad, tipo, estado, vigencia y confirmación previa bajo bloqueo.",
+        "Guarda el pendiente y actualiza el borrador y su historial dentro de la transacción."
+      ],
+      "avoid": [
+        "El modelo escribe directamente en PostgreSQL.",
+        "Decir «sí» en la conversación ya ejecuta el envío.",
+        "Dos clics concurrentes necesariamente crean dos tareas."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/kuco.ts",
+          "anchor": "export async function sendKucoMessage(",
+          "label": "Conversación con el asistente.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/web/src/api/kuco.ts",
+          "anchor": "export async function createKucoTask(",
+          "label": "Confirmación separada del borrador.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "kucoRouter.post('/tasks',",
+          "label": "Validación y bloqueo del borrador antes de crear una tarea.",
+          "kind": "code",
+          "context": 100
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "it('keeps one KUCO task draft after clearing history and confirms it only once'",
+          "label": "Prueba de borrador persistente y confirmación única.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-solicitudes",
+      "title": "Enviar una solicitud y responderla desde moderación",
+      "category": "KUCO",
+      "priority": 2,
+      "keywords": [
+        "solicitud",
+        "administrador",
+        "moderador",
+        "respuesta",
+        "estado",
+        "historial",
+        "confirmacion",
+        "Enviar una solicitud y responderla desde moderación",
+        "flujo-solicitudes"
+      ],
+      "question": "¿Cómo pasa un borrador del alumno a una solicitud que el equipo puede atender?",
+      "answer": "El usuario confirma un formulario basado en un mensaje propio de KUCO que permite gestionar la solicitud. El servidor comprueba ese origen y evita enviarlo dos veces. El alumno consulta sus solicitudes; moderadores y administradores tienen una bandeja separada para responder y cambiar estados válidos, conservando eventos de seguimiento.",
+      "steps": [
+        "createKucoSupportRequest envía el formulario y sourceMessageId.",
+        "El backend bloquea el mensaje, valida propietario y acción manage_request y comprueba si ya se envió.",
+        "Inserta solicitud y primer evento de seguimiento en una transacción.",
+        "El usuario consulta /requests filtrado por su cuenta; la bandeja /requests/all exige moderación.",
+        "La actualización valida la transición de estado y guarda el evento administrativo."
+      ],
+      "avoid": [
+        "El modelo envía solicitudes sin confirmación.",
+        "Todos los estudiantes pueden consultar la bandeja completa.",
+        "Los moderadores solo eliminan solicitudes: también pueden atenderlas."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/kuco.ts",
+          "anchor": "export async function createKucoSupportRequest(",
+          "label": "Formulario del alumno con confirmación explícita.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "kucoRouter.post('/requests',",
+          "label": "Origen válido, bloqueo y envío único.",
+          "kind": "code",
+          "context": 90
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "'/requests/all',",
+          "label": "Bandeja protegida por requireModerator.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "'/requests/:requestId',",
+          "label": "Cambios de estado con evento de seguimiento.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/web/src/api/support-requests.ts",
+          "anchor": "export async function updateManagedSupportRequest(",
+          "label": "Contrato del cliente administrativo.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "it('lets KUCO prepare an editable request and only sends it after confirmation'",
+          "label": "Prueba del borrador y envío confirmado.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "it('isolates a request draft and serializes simultaneous confirmations'",
+          "label": "Prueba de aislamiento y concurrencia.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-estudio",
+      "title": "Sesión de estudio: una activa, tiempo del servidor y transiciones",
+      "category": "FocusBuddy",
+      "priority": 2,
+      "keywords": [
+        "pomodoro",
+        "sesion",
+        "temporizador",
+        "heartbeat",
+        "pausar",
+        "reanudar",
+        "finalizar",
+        "tiempo",
+        "sesión",
+        "pausa",
+        "cancelar",
+        "concurrencia",
+        "Sesión de estudio: una activa, tiempo del servidor y transiciones",
+        "flujo-estudio"
+      ],
+      "question": "¿Cómo evitas contar tiempo inventado o dos sesiones activas para el mismo usuario?",
+      "answer": "El inicio utiliza un identificador de petición para reconocer reintentos y la base de datos impide más de una sesión actual por cuenta. Las transiciones se validan bajo bloqueo y el servidor calcula el tiempo enfocado. Los heartbeats permiten pausar una sesión abandonada para no seguir sumando indefinidamente.",
+      "steps": [
+        "createStudySession manda método, duraciones, vínculos opcionales y clientRequestId.",
+        "El backend busca una repetición de esa petición y comprueba que materia y tarea sean propias.",
+        "Guarda la sesión y su evento start; un conflicto de sesión actual devuelve 409.",
+        "PATCH bloquea la sesión propia y comprueba si la transición es válida o ya se aplicó.",
+        "effectiveFocusedSeconds calcula el tiempo con el reloj del servidor; una sesión sin heartbeat vigente se pausa."
+      ],
+      "avoid": [
+        "El cliente decide cuántos segundos se guardan en las estadísticas.",
+        "La API crea otra sesión cada vez que se reintenta por red.",
+        "Cerrar o esconder una ventana implica automáticamente finalizar el estudio."
+      ],
+      "limits": [],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/api/study.ts",
+          "anchor": "export function createStudySession(",
+          "label": "Contrato de inicio con clientRequestId.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "studyRouter.post('/sessions',",
+          "label": "Inicio idempotente, vínculo propio y evento de inicio.",
+          "kind": "code",
+          "context": 75
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "studyRouter.patch('/sessions/:sessionId',",
+          "label": "Bloqueo y validación de transiciones.",
+          "kind": "code",
+          "context": 90
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "function effectiveFocusedSeconds(",
+          "label": "Cálculo del tiempo enfocado desde el servidor.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/study.test.ts",
+          "anchor": "it('creates one current session and makes client retries idempotent'",
+          "label": "Prueba de una sesión actual y reintentos.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/api/src/routes/study.test.ts",
+          "anchor": "it('persists heartbeats and pauses an abandoned session without inflating time'",
+          "label": "Prueba de pausa por abandono.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "flujo-electron-sync",
+      "title": "FocusBuddy usa IPC y consulta la misma API local",
+      "category": "FocusBuddy",
+      "priority": 2,
+      "keywords": [
+        "electron",
+        "ipc",
+        "preload",
+        "main",
+        "renderer",
+        "sincronizacion",
+        "polling",
+        "websocket",
+        "local",
+        "FocusBuddy usa IPC y consulta la misma API local",
+        "flujo-electron-sync"
+      ],
+      "question": "¿Cómo se comunica el programa de escritorio con la web y con la base de datos?",
+      "answer": "La vista de Electron no se conecta directamente a la base de datos ni recibe un fetch genérico. Usa métodos permitidos del preload que cruzan IPC hacia el proceso principal. Ese proceso llama a la misma API del entorno y ambos clientes refrescan datos mediante consultas periódicas. El login es independiente en cada cliente.",
+      "steps": [
+        "El renderer llama, por ejemplo, a focusBuddyDesktop.api.startSession.",
+        "preload traduce el método a una operación nombrada y devuelve un sobre serializable.",
+        "main verifica que el emisor sea la ventana principal y delega al cliente HTTP con su sesión Electron.",
+        "desktop-api valida la operación y construye solo rutas permitidas.",
+        "Web y escritorio consultan periódicamente el estado canónico de cuenta, tareas y sesiones."
+      ],
+      "avoid": [
+        "Usamos WebSockets para sincronización instantánea.",
+        "El navegador entrega su cookie al programa al abrirlo.",
+        "La interfaz de Electron tiene acceso libre a ipcRenderer, Node o PostgreSQL.",
+        "La base local se combina automáticamente con otra instalación o entorno."
+      ],
+      "limits": [
+        "Las pruebas del renderer y puente que usan API simulada no sustituyen una prueba manual de instalación y uso en un PC real."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/focusbuddy/electron/preload.cjs",
+          "anchor": "const api = Object.freeze({",
+          "label": "API limitada para el renderer; métodos nombrados.",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/focusbuddy/electron/main.cjs",
+          "anchor": "ipcMain.handle('focusbuddy:api',",
+          "label": "Comprueba el emisor antes de permitir la operación.",
+          "kind": "code",
+          "context": 20
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop-api.cjs",
+          "anchor": "const DESKTOP_API_OPERATIONS = Object.freeze([",
+          "label": "Lista cerrada de operaciones permitidas.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop.js",
+          "anchor": "async function refreshEverything(options = {})",
+          "label": "Refresco canónico de cuenta, sesiones y académico.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/web/src/components/FocusBuddy.tsx",
+          "anchor": "const syncTimer = window.setInterval(handleVisibility, 10_000)",
+          "label": "Consulta periódica de estado en la web.",
+          "kind": "code",
+          "context": 30
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop-sync.test.cjs",
+          "anchor": "it('reconciles sessions, tasks and account changes independently of local heartbeat status'",
+          "label": "Prueba de reconciliación con estado de API simulado.",
+          "kind": "test",
+          "context": 30
+        },
+        {
+          "path": "apps/focusbuddy/electron/preload-contract.test.cjs",
+          "anchor": "it('maps renderer-friendly arguments onto allowlisted operations'",
+          "label": "Prueba del contrato permitido de IPC.",
+          "kind": "test",
+          "context": 30
+        }
+      ]
+    },
+    {
+      "id": "tipos-pruebas",
+      "title": "Tipos de pruebas y qué significa que estén aprobadas",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "tests",
+        "pruebas",
+        "tipos",
+        "493",
+        "442",
+        "unitarias",
+        "integración",
+        "cobertura",
+        "automatizadas",
+        "Tipos de pruebas y qué significa que estén aprobadas",
+        "tipos-pruebas"
+      ],
+      "question": "¿Qué pruebas hicieron, por qué automatizarlas y qué califica como aprobado?",
+      "answer": "Comparamos una salida concreta con un resultado esperado mediante aserciones. Las unitarias aíslan una función; las de integración comprueban varias piezas juntas, como una ruta HTTP y PostgreSQL; las de contrato revisan qué envía y recibe un cliente. Automatizarlas permite repetir los mismos escenarios al cambiar el código. Un caso aprueba cuando cumple todas sus aserciones; no se califica por cuánto código tiene ni porque la pantalla se vea bien.",
+      "steps": [
+        "Tipo: Mapa general de unitarias, integración, contratos y recorridos de navegador",
+        "Resultados positivos, entradas inválidas, accesos rechazados, persistencia e idempotencia en casos seleccionados.",
+        "Regresión técnica repetible a través de npm run check."
+      ],
+      "avoid": [
+        "No decir «todo está probado», «no hay errores» ni «100 % de cobertura». No confundir lint, TypeScript o compilación con pruebas funcionales."
+      ],
+      "limits": [
+        "493 casos aprobados no significan 493 funciones ni 100 % de cobertura.",
+        "No se midió cobertura porcentual en la ejecución histórica citada.",
+        "Los tests del frontend en Node no sustituyen recorridos en un navegador real.",
+        "Resultado histórico del 27/11/2026: 493 casos aprobados del repositorio completo; 442 de API/web/FocusBuddy/AVA y 51 de utilidades. No se ejecutó de nuevo esa suite completa para elaborar esta guía."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "package.json",
+          "anchor": "\"check\": \"npm run lint",
+          "label": "Cadena de controles técnicos",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/vitest.config.ts",
+          "anchor": "environment: 'node'",
+          "label": "Vitest de API en Node",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/web/vitest.config.ts",
+          "anchor": "environment: 'node'",
+          "label": "Vitest web en Node, no DOM real",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/package.json",
+          "anchor": "\"test\": \"node --test electron/*.test.cjs\"",
+          "label": "Runner nativo de Node para Electron",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "base-pruebas",
+      "title": "Datos de prueba, aislamiento y repetición segura",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Datos de prueba, aislamiento y repetición segura",
+        "base-pruebas"
+      ],
+      "question": "¿Con qué datos probaron y cómo evitan afectar la información de usuarios?",
+      "answer": "Los recorridos de API usan cuentas y registros sintéticos. El ejecutor reproducible crea un PostgreSQL temporal en Docker, con nombre y credenciales aleatorias, expuesto solo por loopback. Aplica migraciones, ejecuta las comprobaciones y retira sus propios procesos y contenedor al terminar. KUCO usa modo local durante esta validación. Así observamos persistencia real sin utilizar la base personal para esa ejecución.",
+      "steps": [
+        "Tipo: Preparación de fixtures e integración con PostgreSQL desechable",
+        "Migraciones aplicables e idempotentes; datos de las rutas guardados y consultados realmente.",
+        "Limpieza y registro de exit codes, commit base y hashes de fuentes seleccionadas."
+      ],
+      "avoid": [
+        "No presentar fixtures como estudiantes reales ni afirmar que las credenciales de prueba son de producción."
+      ],
+      "limits": [
+        "El aislamiento depende de usar el ejecutor con su entorno temporal.",
+        "Ejecutar directamente las suites de API usa DATABASE_URL del entorno; no asumir que siempre crean una base temporal por sí solas.",
+        "La validación local no prueba un proveedor externo de IA."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "scripts/quality/validate-local.cjs",
+          "anchor": "const suffix = randomUUID().replaceAll('-', '').slice(0, 12)",
+          "label": "Identidad independiente del entorno QA",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "scripts/quality/validate-local.cjs",
+          "anchor": "'127.0.0.1::5432'",
+          "label": "PostgreSQL QA limitado a loopback",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "scripts/quality/validate-local.cjs",
+          "anchor": "KUCO_AI_PROVIDER: 'local'",
+          "label": "KUCO local sin IA remota durante QA",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "async function fixture() {",
+          "label": "Cuenta sintética de prueba",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "kuco-confirmacion-prueba",
+      "title": "Prueba de confirmación e idempotencia de KUCO",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Prueba de confirmación e idempotencia de KUCO",
+        "kuco-confirmacion-prueba"
+      ],
+      "question": "¿Cómo demuestran que KUCO no crea una tarea automáticamente ni la duplica?",
+      "answer": "La prueba conversa con KUCO, comprueba que existe un borrador listo para revisión y que todavía no hay tarea. Luego confirma por la ruta de creación: obtiene 201. Al enviar de nuevo ese mismo borrador, espera 409 y verifica que solo quedó una tarea. La mitigación combina estado del borrador, pertenencia al usuario y transacción para crear y marcarlo confirmado.",
+      "steps": [
+        "Preparar hechos de una tarea y obtener el borrador.",
+        "Comprobar estado ready_for_review y task:null.",
+        "Confirmar por POST /api/v1/kuco/tasks y esperar 201.",
+        "Reintentar y esperar 409 KUCO_TASK_ALREADY_CREATED.",
+        "Consultar tareas y exigir longitud 1 para el título creado.",
+        "Tipo: Integración de flujo HTTP, dominio, borrador y persistencia",
+        "Un borrador confirmado no debe generar otra tarea.",
+        "Borrar historial de conversación conserva el borrador pendiente de revisión."
+      ],
+      "avoid": [
+        "No decir que la IA tiene permiso libre para escribir en la base."
+      ],
+      "limits": [
+        "El test usa KUCO local y no mide la calidad general de razonamiento de OpenAI/Ollama.",
+        "Una conversación con «sí» no constituye por sí sola el envío automático del formulario."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "it('keeps one KUCO task draft after clearing history and confirms it only once'",
+          "label": "Caso completo y aserciones",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/kuco.ts",
+          "anchor": "kucoRouter.post('/tasks',",
+          "label": "Ruta que ejecuta la creación bajo validación",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/services/kuco-ai-service.test.ts",
+          "anchor": "function stubOpenAiOutput(",
+          "label": "En otras pruebas, la respuesta de OpenAI es un mock",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "logout-prueba",
+      "title": "Prueba de logout y reutilización de cookie",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Prueba de logout y reutilización de cookie",
+        "logout-prueba"
+      ],
+      "question": "¿Cerrar sesión solo borra la pantalla o también invalida el acceso en el servidor?",
+      "answer": "La prueba crea una sesión, cierra con POST /auth/logout y recibe 204. Después reutiliza la cookie antigua para pedir /auth/me: debe recibir 401. Además consulta la tabla de sesiones y exige que no queden registros para esa cuenta. Eso demuestra que no basta con conservar la cookie para seguir accediendo tras el cierre.",
+      "steps": [
+        "Crear cuenta sintética y sesión.",
+        "Cerrar sesión y comprobar la cookie expirada.",
+        "Repetir /auth/me con la cookie anterior: 401.",
+        "Comprobar cero filas de sesión para ese usuario.",
+        "Tipo: Integración de autenticación HTTP y PostgreSQL",
+        "Revocación de sesión en servidor y rechazo de replay en el escenario probado."
+      ],
+      "avoid": [
+        "No describir la cookie HttpOnly como cifrado de todos los datos."
+      ],
+      "limits": [
+        "No implica que un atacante nunca pueda robar una sesión antes de revocarla.",
+        "La prueba automatizada del navegador sobre un error 503 de logout es un escenario separado; no equivale a una caída completa del backend."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "it('logout invalidates the server session, including replay of its old cookie'",
+          "label": "Prueba de replay y consulta a sesiones",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "authRouter.post('/logout',",
+          "label": "Ruta de cierre de sesión",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/security/session.ts",
+          "anchor": "export async function deleteSession(",
+          "label": "Eliminación de la sesión por hash de token",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "sesion-idempotente",
+      "title": "Pruebas de FocusBuddy: una sesión y tiempo del servidor",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Pruebas de FocusBuddy: una sesión y tiempo del servidor",
+        "sesion-idempotente"
+      ],
+      "question": "¿Qué ocurre si pulso iniciar dos veces o manipulo el tiempo desde el cliente?",
+      "answer": "Cada inicio lleva un clientRequestId. La prueba envía la misma solicitud dos veces y comprueba que recupera la misma sesión, en vez de crear otra. Si reutiliza esa clave con datos distintos o intenta abrir otra sesión mientras hay una actual, espera 409. El tiempo concentrado se calcula con transiciones y marcas del servidor, no aceptando sin más un total enviado por el cliente.",
+      "steps": [
+        "Primer inicio: 201 y sesión activa.",
+        "Misma petición y clave: 200, idempotent:true y mismo id.",
+        "Misma clave con distinta duración: 409.",
+        "Otra clave mientras hay sesión actual: 409.",
+        "Otros casos alteran el reloj de fixture y contrastan acumulación, pausa y eventos.",
+        "Tipo: Integración de reglas de negocio, idempotencia y persistencia",
+        "Reintentos de red no duplican sesiones.",
+        "Propiedad de materias/tareas, coherencia entre enlaces y aislamiento del historial."
+      ],
+      "avoid": [
+        "No afirmar que el temporizador visible es la autoridad final del tiempo."
+      ],
+      "limits": [
+        "No mide concentración psicológica real ni detecta si el alumno está estudiando.",
+        "No sustituye pruebas de suspensión del PC o funcionamiento prolongado en todos los equipos."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/study.test.ts",
+          "anchor": "it('creates one current session and makes client retries idempotent'",
+          "label": "Prueba de reintento y conflicto",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/study.test.ts",
+          "anchor": "it('accounts focused time on the server and records immutable transitions'",
+          "label": "Cálculo temporal del servidor",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "function ensureIdempotentSessionRequest(",
+          "label": "Comparación del cuerpo reutilizado",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "function effectiveFocusedSeconds(",
+          "label": "Tiempo efectivo calculado por servidor",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "ava-fechas-prueba",
+      "title": "Pruebas de importación AVA y fechas",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": ["Pruebas de importación AVA y fechas", "ava-fechas-prueba"],
+      "question": "¿Cómo verifican que una noticia publicada no se convierte en una entrega y que no hay duplicados?",
+      "answer": "El parser se prueba con estructuras de texto y elementos simulados que representan tarjetas de Blackboard. Un caso comprueba que una fecha de publicación no sustituya una fecha de entrega ausente o inválida. Las pruebas de la API verifican una captura con vista previa, confirmación y repetición sin duplicar datos. Son niveles distintos: extraer correctamente y persistir correctamente.",
+      "steps": [
+        "Tipo: Unitarias de parser con elementos simulados e integración del importador HTTP",
+        "Vencimientos explícitos, normalización, deduplicación y fuentes permitidas.",
+        "Reimportar no debe sobrescribir cursos manuales ni duplicar cursos/tareas en los casos probados."
+      ],
+      "avoid": [
+        "No afirmar que hay una integración SSO oficial con Blackboard."
+      ],
+      "limits": [
+        "El test del parser no es una conexión en vivo con AVA ni prueba todas sus futuras versiones de HTML.",
+        "El feed ICS no garantiza matrícula oficial ni todas las materias."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/ava-connector/parser.test.cjs",
+          "anchor": "test('no reemplaza un vencimiento ausente o inválido con la fecha de publicación'",
+          "label": "Caso negativo de fecha de entrega",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/ava-connector/parser.js",
+          "anchor": "function activityDate(container)",
+          "label": "Extracción semántica de fechas",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/ava-imports.test.ts",
+          "anchor": "it('previews, confirms and repeats one capture without duplicating data'",
+          "label": "Prueba de vista previa y confirmación sin duplicación",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/api/src/routes/ava-imports.test.ts",
+          "anchor": "it('never overwrites an active manual course with metadata from AVA'",
+          "label": "Protección de materias manuales",
+          "kind": "test",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "electron-puente-prueba",
+      "title": "Pruebas del puente seguro de Electron",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Pruebas del puente seguro de Electron",
+        "electron-puente-prueba"
+      ],
+      "question": "¿Cómo prueban que la interfaz de FocusBuddy no puede pedir cualquier operación privilegiada?",
+      "answer": "El cliente de escritorio expone un conjunto cerrado de operaciones. Las pruebas intentan una operación desconocida y datos de login inválidos: se rechazan antes de llamar a fetch. Otras sustituyen Electron por un mock para comprobar el contrato del preload y que no expone ipcRenderer genérico. También inspeccionan opciones de ventana y empaquetado. Es evidencia de contrato y configuración, complementada por pruebas reales del programa.",
+      "steps": [
+        "Tipo: Unitarias y contratos IPC con mocks de Electron; inspección de configuración/paquete",
+        "Allowlist inmutable, validación de payload y errores serializables.",
+        "contextIsolation, sandbox y nodeIntegration:false en la política de ventanas.",
+        "Exclusión de archivos de desarrollo y comprobaciones de ASAR en pruebas específicas."
+      ],
+      "avoid": [
+        "No llamar a toda la suite de Electron «end to end en un PC real»."
+      ],
+      "limits": [
+        "Un mock no abre una ventana Electron real ni demuestra la instalación en todo Windows 10/11.",
+        "No convierte Electron en invulnerable ni elimina la necesidad de actualizarlo."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/focusbuddy/electron/desktop-api.test.cjs",
+          "anchor": "it('rejects unknown operations and strict invalid login data before fetch'",
+          "label": "Prueba de rechazo antes de red",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/electron/desktop-api.cjs",
+          "anchor": "const DESKTOP_API_OPERATIONS = Object.freeze([",
+          "label": "Operaciones permitidas",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/electron/preload-contract.test.cjs",
+          "anchor": "Module._load = function loadWithElectronMock",
+          "label": "Dónde se sustituye Electron",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/focusbuddy/electron/window-options.cjs",
+          "anchor": "function createWebPreferences({",
+          "label": "Política de seguridad del renderer",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "web-contratos-prueba",
+      "title": "Pruebas del cliente web y transporte HTTP",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Pruebas del cliente web y transporte HTTP",
+        "web-contratos-prueba"
+      ],
+      "question": "¿Sus 82 pruebas web revisan botones y pantallas completas?",
+      "answer": "Las suites web de Vitest se ejecutan en Node. Revisan lógica de cliente y contratos HTTP usando fetch simulado: respuestas JSON, errores, cancelación y envío de cookies. Por ejemplo, verificamos que un 204 de logout sea válido y que una respuesta HTML inesperada no se trate como JSON exitoso. Las pantallas reales se comprueban por otro ejecutor con navegador.",
+      "steps": [
+        "Tipo: Unitarias y contratos de cliente con fetch mock; no UI E2E",
+        "Interpretación de códigos y mensajes, cookies, plazos y cancelación.",
+        "No reintentar automáticamente escrituras de autenticación ante respuestas inesperadas."
+      ],
+      "avoid": ["No describir environment:'node' como navegador o DOM real."],
+      "limits": [
+        "No prueba por sí solo layout, clics reales, navegación visual ni un teléfono.",
+        "No valida el servicio de red externo cuando fetch está sustituido."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/vitest.config.ts",
+          "anchor": "environment: 'node'",
+          "label": "Entorno de ejecución web unitario",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "apps/web/src/api/base.test.ts",
+          "anchor": "it('keeps successful JSON and the session cookie transport'",
+          "label": "Contrato de cookies con fetch mock",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/web/src/api/base.test.ts",
+          "anchor": "it('accepts an empty 204 logout and retains explicit caller cancellation'",
+          "label": "Contrato de logout y cancelación",
+          "kind": "test",
+          "context": 40
+        },
+        {
+          "path": "apps/web/src/api/base.ts",
+          "anchor": "export async function apiRequest<T>(",
+          "label": "Cliente HTTP común probado",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "navegador-accesibilidad",
+      "title": "Navegador real, accesibilidad y verificaciones pendientes",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "Navegador real, accesibilidad y verificaciones pendientes",
+        "navegador-accesibilidad"
+      ],
+      "question": "¿Qué probaron en móvil, zoom, teclado y accesibilidad? ¿Qué falta?",
+      "answer": "Un ejecutor separado usa Edge real con Playwright, API local y PostgreSQL aislado. El expediente del 17 de noviembre registra T07 a T16: cuenta, contraseñas, logout, teclado, resoluciones móviles, zoom al 200 % y análisis semántico con axe. Eso es distinto de las unitarias. La emulación de tamaño no acredita un Android físico, y axe no reemplaza usar NVDA o TalkBack.",
+      "steps": [
+        "Tipo: Recorridos funcionales automatizados en navegador y análisis semántico; verificación humana separada",
+        "Flujos reales de registro y cuenta contra API y base desechables.",
+        "Resoluciones CSS, zoom de navegador, foco/teclado y preferencia de movimiento reducido.",
+        "Cero infracciones confirmadas de axe en cinco estados revisados el 17/11."
+      ],
+      "avoid": [
+        "No convertir una prueba automática de nombres/roles accesibles en una evaluación completa de lector de pantalla."
+      ],
+      "limits": [
+        "NVDA/TalkBack y Android físico siguen pendientes en el expediente.",
+        "Quedaron comprobaciones incompletas de axe y contraste manual sobre gradientes.",
+        "No hay declaración global de conformidad WCAG, aceptación de usuarios o compatibilidad formal con Windows 10."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "scripts/quality/web-cases.cjs",
+          "anchor": "'T07',",
+          "label": "Recorrido de resolución móvil",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "scripts/quality/web-cases.cjs",
+          "anchor": "'T16',",
+          "label": "Análisis semántico automatizado",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "docs/validation-quality-20261117.md",
+          "anchor": "## Accesibilidad y límites de la evidencia",
+          "label": "Alcance y pendientes documentados",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "scripts/quality/validate-local.cjs",
+          "anchor": "report.browser = await require('./web-cases.cjs')",
+          "label": "Conexión del ejecutor técnico con el navegador",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "auditoria-dependencias",
+      "title": "Alertas de dependencias, corrección y límites de seguridad",
+      "category": "Pruebas",
+      "priority": 2,
+      "keywords": [
+        "vulnerabilidad",
+        "vulnerabilidades",
+        "alertas",
+        "audit",
+        "npm",
+        "mitigar",
+        "mitigación",
+        "Alertas de dependencias, corrección y límites de seguridad",
+        "auditoria-dependencias"
+      ],
+      "question": "¿Qué vulnerabilidades encontraron, cómo las mitigaron y cuál es el estado ahora?",
+      "answer": "Separamos fallos funcionales de avisos de paquetes. Las auditorías identifican dependencias con vulnerabilidades conocidas y severidad. Se corrigieron versiones y overrides, se verificó compatibilidad y se repitieron auditorías y regresión. En la auditoría de solo lectura del 30 de noviembre, tanto ejecución como el árbol completo registran cero avisos. Esto no prueba que el producto sea invulnerable: depende del árbol y de los avisos conocidos en ese momento.",
+      "steps": [
+        "Tipo: Auditoría de composición de software, distinta de pruebas funcionales",
+        "Avisos conocidos del árbol de dependencias, incluidos los transitivos.",
+        "Auditoría runtime separada de herramientas de desarrollo.",
+        "Overrides reproducibles en package.json/lockfile y evidencia fechada."
+      ],
+      "avoid": [
+        "No decir «todos los datos están cifrados», «seguridad 100 %» o «ya no requiere mantenimiento». Clasificar hallazgos según evidencia y fecha."
+      ],
+      "limits": [
+        "No detecta necesariamente vulnerabilidades de lógica, errores de autorización propios o fallos aún no publicados.",
+        "Un audit sin alertas no sustituye pruebas de abuso, revisión de código, monitoreo ni mantenimiento.",
+        "No atribuir seis avisos al archivo que contiene cinco."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "package.json",
+          "anchor": "\"overrides\": {",
+          "label": "Versiones corregidas y reproducibles",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "anchor": "- name: Audit runtime dependencies",
+          "label": "Auditoría del árbol de ejecución en CI",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "anchor": "- name: Audit development and build dependencies",
+          "label": "Auditoría completa en CI",
+          "kind": "code",
+          "context": 40
+        },
+        {
+          "path": "docs/validation-quality-20261117.md",
+          "anchor": "## Dependencias y auditorías",
+          "label": "Explicación histórica y límites",
+          "kind": "code",
+          "context": 40
+        }
+      ]
+    },
+    {
+      "id": "modelo-relacional",
+      "title": "Cómo se relacionan las tablas y qué impiden las claves",
+      "category": "Base de datos",
+      "priority": 2,
+      "keywords": [
+        "Cómo se relacionan las tablas y qué impiden las claves",
+        "modelo-relacional"
+      ],
+      "question": "¿Cómo está organizada la base y para qué sirven las claves primarias y foráneas?",
+      "answer": "Usamos PostgreSQL y describimos sus tablas con Drizzle. Cada usuario tiene un identificador UUID que otras tablas referencian. El perfil utiliza ese mismo identificador como clave primaria y foránea, por lo que un usuario tiene como máximo un perfil. La participación en chats relaciona usuarios y conversaciones mediante una tabla intermedia; su clave compuesta impide repetir a la misma persona en el mismo chat. Las claves foráneas evitan referencias a registros inexistentes. Además definimos qué ocurre al borrar: las tareas de una cuenta se eliminan con ella, mientras que al borrar una materia sus tareas conservan el contenido y quedan sin esa vinculación.",
+      "steps": [
+        "Mostrar users.id como identidad de la cuenta.",
+        "Mostrar profiles.userId y explicar la relación uno a uno.",
+        "Mostrar chatParticipants y su clave compuesta para la relación entre usuarios y chats.",
+        "Comparar onDelete cascade y set null en academicTasks."
+      ],
+      "avoid": [
+        "Decir que UUID cifra o anonimiza los datos.",
+        "Decir que todas las eliminaciones usan cascada.",
+        "Confundir una clave foránea con la autorización: que una materia exista no demuestra que pertenezca al usuario."
+      ],
+      "limits": [
+        "Las claves protegen integridad referencial; los permisos y la pertenencia de una materia se comprueban también en la API.",
+        "Un usuario puede no tener todavía una fila de perfil; la clave impone como máximo una, no existencia obligatoria."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "export const users = pgTable(",
+          "label": "Cuenta, UUID y restricciones",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "export const profiles = pgTable(",
+          "label": "Perfil asociado a la cuenta",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "export const chatParticipants = pgTable(",
+          "label": "Tabla intermedia y clave compuesta",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "export const academicTasks = pgTable(",
+          "label": "Diferencia entre cascade y set null",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "indices-normalizacion",
+      "title": "Índices, restricciones y normalización con decisiones prácticas",
+      "category": "Base de datos",
+      "priority": 2,
+      "keywords": [
+        "Índices, restricciones y normalización con decisiones prácticas",
+        "indices-normalizacion"
+      ],
+      "question": "¿Está normalizada la base y cómo evitan duplicados o consultas lentas?",
+      "answer": "Separar usuarios, perfiles, chats, mensajes, materias y tareas evita repetir toda la información en cada registro. No presentaría esto como una demostración formal de tercera forma normal: el portafolio almacena listas en JSONB como una decisión práctica. Los índices ayudan en búsquedas frecuentes; por ejemplo, las tareas se consultan por usuario, estado y vencimiento. Los índices únicos también imponen reglas: no repetir un correo, una importación externa o una petición de sesión de estudio. Un índice parcial permite como máximo una sesión activa o pausada por usuario. Esa regla sigue vigente aunque lleguen dos peticiones casi al mismo tiempo.",
+      "steps": [
+        "Comparar entidades separadas con las listas JSONB del portafolio.",
+        "Mostrar el índice de tareas por usuario, estado y fecha.",
+        "Mostrar el índice único de sesiones vigentes y su condición active/paused.",
+        "Distinguir el objetivo de acelerar una lectura del objetivo de impedir duplicados."
+      ],
+      "avoid": [
+        "Afirmar 3FN formal sin revisar dependencias funcionales.",
+        "Decir que todos los índices aceleran cualquier consulta o que no tienen costo.",
+        "Confundir unique con cifrado o con la validación de todos los datos."
+      ],
+      "limits": [
+        "Los índices consumen espacio y añaden trabajo al escribir.",
+        "No se midieron planes EXPLAIN ni carga concurrente durante esta revisión.",
+        "JSONB es una excepción deliberada al modelado de cada elemento del portafolio en una tabla independiente."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "education: jsonb('education')",
+          "label": "Listas de portafolio en JSONB",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "index('academic_tasks_user_status_due_index').on(",
+          "label": "Índices de consulta y de importación",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/db/schema.ts",
+          "anchor": "uniqueIndex('study_sessions_one_current_per_user_unique')",
+          "label": "Una sesión vigente por cuenta",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "migraciones-drizzle",
+      "title": "Cómo evoluciona la base mediante migraciones",
+      "category": "Base de datos",
+      "priority": 2,
+      "keywords": [
+        "Cómo evoluciona la base mediante migraciones",
+        "migraciones-drizzle"
+      ],
+      "question": "¿Qué hacen las migraciones y basta con editar el archivo TypeScript del esquema?",
+      "answer": "El esquema TypeScript describe las tablas que esperamos tener; editarlo no modifica por sí solo una base existente. Drizzle Kit genera archivos SQL de migración a partir de los cambios del esquema. Revisamos ese SQL y luego db:migrate aplica las migraciones pendientes a la conexión configurada. Los archivos SQL quedan versionados para reproducir la evolución del modelo en otro equipo. db:check revisa la consistencia de los archivos de migración, pero no sustituye aplicar la migración ni probar la aplicación. Para un cambio con datos existentes también debemos revisar compatibilidad, valores iniciales y cómo recuperar un respaldo si algo falla.",
+      "steps": [
+        "Modificar apps/api/src/db/schema.ts con el nuevo modelo previsto.",
+        "Ejecutar npm run db:generate y revisar el SQL generado en apps/api/drizzle.",
+        "Preparar un respaldo y aplicar npm run db:migrate en el entorno previsto.",
+        "Ejecutar los controles y casos funcionales afectados; conservar migración y pruebas en el mismo cambio de Git."
+      ],
+      "avoid": [
+        "Decir que TypeScript actualiza la base automáticamente.",
+        "Confundir db:check con db:migrate.",
+        "Editar una migración ya aplicada como si reescribirla actualizara las instalaciones existentes.",
+        "Prometer rollback automático de cualquier cambio destructivo."
+      ],
+      "limits": [
+        "No se aplicaron migraciones durante esta revisión.",
+        "Una migración puede requerir transformación de datos y una estrategia de respaldo; generar SQL no garantiza que sea segura para cualquier base."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/drizzle.config.ts",
+          "anchor": "export default defineConfig({",
+          "label": "Esquema, motor y carpeta de migraciones",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/package.json",
+          "anchor": "\"db:generate\": \"drizzle-kit generate\"",
+          "label": "Comandos de generación, revisión y aplicación",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/drizzle/0001_bumpy_bulldozer.sql",
+          "anchor": "CREATE TABLE \"user_sessions\" (",
+          "label": "SQL versionado que crea la tabla de sesiones",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "scripts/start-dev.ps1",
+          "anchor": "-Arguments @('run', 'db:migrate')",
+          "label": "El iniciador aplica migraciones pendientes",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "nuevo-campo-recorrido",
+      "title": "Dónde modificar una funcionalidad de punta a punta",
+      "category": "Fundamentos",
+      "priority": 2,
+      "keywords": [
+        "Dónde modificar una funcionalidad de punta a punta",
+        "nuevo-campo-recorrido"
+      ],
+      "question": "Si te piden añadir un campo a una tarea, ¿en qué archivos tendrías que trabajar?",
+      "answer": "Seguiría el recorrido real de una tarea. Academic.tsx muestra el formulario, recoge los valores y llama al cliente HTTP de academic.ts. La API recibe el JSON y lo valida con un esquema estricto de Zod: no basta con agregar un input. El servidor obtiene el usuario de la sesión, comprueba que la materia le pertenezca y guarda la tarea con Drizzle. Por eso un campo nuevo puede requerir cambiar formulario, tipos del cliente, validación, escritura, respuesta, esquema y migración. Después pruebo el caso válido y los inválidos, incluyendo intentar vincular una materia ajena. No aceptaría un userId enviado por el navegador para elegir al propietario.",
+      "steps": [
+        "Definir qué significa el campo, si es obligatorio y cuáles son sus límites.",
+        "Modificar el formulario y el contrato del cliente HTTP.",
+        "Modificar Zod y la escritura/lectura de la API; mantener la identidad tomada de la sesión.",
+        "Si se persiste en una nueva columna, modificar esquema y generar/aplicar la migración.",
+        "Actualizar pruebas: valor válido, límites, ausente, tipo incorrecto y acceso de otra cuenta."
+      ],
+      "avoid": [
+        "Añadir solo un input y asumir que el dato quedará guardado.",
+        "Confiar únicamente en la validación del navegador o de TypeScript.",
+        "Usar el identificador de usuario enviado por el cliente como autorización."
+      ],
+      "limits": [
+        "La lista exacta de archivos depende del campo; un dato calculado o visual puede no requerir una columna.",
+        "Este es un mapa para explicar o implementar un cambio futuro; no se añadió ningún campo durante la revisión."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/web/src/components/Academic.tsx",
+          "anchor": "const submitTask = async (event: FormEvent) => {",
+          "label": "Formulario que prepara el payload",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/web/src/api/academic.ts",
+          "anchor": "export async function createAcademicTask(input: {",
+          "label": "Contrato y llamada HTTP",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "const taskCreateSchema = z.strictObject({",
+          "label": "Validación de entrada con Zod",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "academicRouter.post('/tasks',",
+          "label": "Propietario, materia propia e inserción",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/auxiliary.test.ts",
+          "anchor": "it('manages personal subjects and academic tasks'",
+          "label": "Caso de integración de materias y tareas",
+          "kind": "test",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "transacciones-concurrencia",
+      "title": "Qué pasa si llegan dos operaciones al mismo tiempo",
+      "category": "Base de datos",
+      "priority": 2,
+      "keywords": [
+        "Qué pasa si llegan dos operaciones al mismo tiempo",
+        "transacciones-concurrencia"
+      ],
+      "question": "¿Cómo evitan datos inconsistentes cuando se repiten o se solapan peticiones?",
+      "answer": "Usamos varias medidas según la operación. Una transacción agrupa cambios que deben confirmarse juntos. En un cambio de contraseña se bloquea la fila de la cuenta, se vuelve a validar su sesión y se actualizan credenciales y sesiones dentro de la operación transaccional. Así, una petición que esperaba el bloqueo detecta que su sesión anterior ya fue revocada. En las sesiones de estudio también se bloquea la fila antes de calcular y guardar una transición. Además existen claves de idempotencia e índices únicos. No afirmaría que todo el sistema sea una única transacción: estas protecciones están aplicadas a casos concretos que deben revisarse por separado.",
+      "steps": [
+        "Mostrar verifyAccountChange y explicar SELECT FOR UPDATE sin confundirlo con bloquear toda la base.",
+        "Mostrar la ruta de cambio de contraseña que utiliza la transacción y rota sesiones.",
+        "Abrir la prueba de dos cambios concurrentes: uno responde 200 y el otro 401.",
+        "Relacionar ese ejemplo con la transacción de transición de una sesión de estudio."
+      ],
+      "avoid": [
+        "Prometer que todas las rutas son atómicas o que nunca habrá conflictos.",
+        "Decir que await por sí solo evita carreras entre peticiones.",
+        "Afirmar aislamiento serializable global.",
+        "Confundir idempotencia con ignorar cualquier segunda petición aunque tenga contenido distinto."
+      ],
+      "limits": [
+        "Las transacciones de la base no convierten automáticamente una llamada externa o una copia de archivos en parte de la misma operación atómica.",
+        "Existen escrituras simples y flujos de varios pasos fuera de estas transacciones; la garantía se explica por caso.",
+        "La prueba citada es evidencia del escenario implementado, no una simulación de toda carga o falla posible."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "async function verifyAccountChange(",
+          "label": "Bloqueo y revalidación de la sesión",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/auth.ts",
+          "anchor": "const input = parseBody(passwordChangeSchema, request.body)",
+          "label": "Transacción de contraseña y rotación de sesiones",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/account-settings.test.ts",
+          "anchor": "it('allows only one concurrent password change from the same session'",
+          "label": "Dos cambios concurrentes, una sola confirmación",
+          "kind": "test",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/study.ts",
+          "anchor": "studyRouter.patch('/sessions/:sessionId',",
+          "label": "Transición de estudio dentro de una transacción",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "async-promesas-errores",
+      "title": "Cómo esperamos datos y devolvemos errores controlados",
+      "category": "Fundamentos",
+      "priority": 2,
+      "keywords": [
+        "Cómo esperamos datos y devolvemos errores controlados",
+        "async-promesas-errores"
+      ],
+      "question": "¿Para qué usan async/await y qué ocurre si falla una consulta?",
+      "answer": "Las consultas y peticiones de red tardan; async/await permite escribir su secuencia de forma clara sin detener todo el proceso mientras espera la entrada o salida. Cuando las lecturas son independientes, Promise.all las inicia y espera sus resultados, como en el panel académico. Si una promesa falla, ese conjunto falla; esto no cancela automáticamente las demás consultas ni crea una transacción. La API usa Express 5 y un middleware final para los errores. Los errores de negocio devuelven su estado y código controlados; un JSON inválido recibe 400, un cuerpo demasiado grande 413 y un fallo inesperado produce un 500 genérico mientras el servidor registra el diagnóstico.",
+      "steps": [
+        "Mostrar las lecturas independientes del panel con Promise.all.",
+        "Mostrar que el errorHandler se registra después de las rutas.",
+        "Comparar ApiError con el caso de error interno genérico.",
+        "Mostrar la prueba que envía JSON mal formado y espera un error de cliente."
+      ],
+      "avoid": [
+        "Decir que await bloquea toda la aplicación o que crea un hilo de CPU por operación.",
+        "Confundir Promise.all con una transacción de PostgreSQL.",
+        "Decir que capturar un error corrige automáticamente la causa.",
+        "Mostrar un stack trace al usuario como parte normal de la respuesta."
+      ],
+      "limits": [
+        "El trabajo de CPU que se ejecuta de forma síncrona todavía puede bloquear el hilo de JavaScript.",
+        "El middleware no detecta por sí solo todos los errores lógicos ni sustituye validar entradas y permisos.",
+        "La propagación automática de promesas rechazadas corresponde a Express 5, la versión declarada en este proyecto."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "const [allCourses, tasks, events, syncRows] = await Promise.all([",
+          "label": "Lecturas independientes del panel académico",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "const errorHandler: ErrorRequestHandler = (",
+          "label": "Respuestas de error controladas",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "request.log.error({ err: error }, 'Unhandled request error')",
+          "label": "Registro interno y respuesta genérica",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/app.test.ts",
+          "anchor": "it('reports malformed JSON as a client error'",
+          "label": "Prueba de error JSON 400",
+          "kind": "test",
+          "context": 35
+        },
+        {
+          "path": "apps/api/package.json",
+          "anchor": "\"express\": \"^5.3.0\"",
+          "label": "Versión mayor de Express",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "capas-patrones-reales",
+      "title": "La separación real de responsabilidades",
+      "category": "Fundamentos",
+      "priority": 2,
+      "keywords": [
+        "La separación real de responsabilidades",
+        "capas-patrones-reales"
+      ],
+      "question": "¿Qué arquitectura y patrones usa el código? ¿Es MVC o un conjunto de microservicios?",
+      "answer": "Es un monorepo con clientes y una API organizada en módulos. La web presenta la interfaz y usa funciones de cliente HTTP; la API recibe las peticiones, valida y autoriza; las reglas compartidas se agrupan en módulos de dominio o servicios; Drizzle describe y consulta la base. La composición de middleware y routers está en createApp. Lo llamaría un backend monolítico modular: varias áreas comparten el mismo proceso y despliegue de API. Hay separación de responsabilidades, pero no una implementación estricta de MVC o de Repository: algunas rutas consultan Drizzle directamente y los servicios son funciones, no una capa universal de clases Repository.",
+      "steps": [
+        "Recorrer el flujo Academic.tsx → api/academic.ts → routes/academic.ts → db/schema.ts.",
+        "Mostrar createApp como punto que monta routers y middleware.",
+        "Mostrar getFeedPosts como ejemplo de una consulta/regla reutilizada desde un servicio.",
+        "Explicar que una carpeta o workspace no equivale a un microservicio independiente."
+      ],
+      "avoid": [
+        "Atribuir MVC estricto, Clean Architecture o Repository a todo el proyecto sin demostrarlo.",
+        "Llamar microservicio a cada carpeta o router.",
+        "Decir que la interfaz se conecta directamente a PostgreSQL.",
+        "Confundir el monorepo, que organiza código, con la arquitectura de ejecución."
+      ],
+      "limits": [
+        "Las capas no están separadas de forma absoluta: varias rutas contienen lógica de negocio y consultas.",
+        "Un monolito modular puede mejorar separando funciones grandes y reglas repetidas, sin requerir dividirlo inmediatamente en microservicios."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "apps/api/src/app.ts",
+          "anchor": "export function createApp() {",
+          "label": "Composición de la aplicación y middleware",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/services/post-service.ts",
+          "anchor": "export async function getFeedPosts(currentUser: AuthenticatedUser)",
+          "label": "Consulta y reglas compartidas del feed",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/api/src/routes/academic.ts",
+          "anchor": "academicRouter.post('/tasks',",
+          "label": "Una ruta que consulta el ORM directamente",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "apps/web/src/api/academic.ts",
+          "anchor": "export async function createAcademicTask(input: {",
+          "label": "Cliente HTTP separado de la presentación",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    },
+    {
+      "id": "arranque-volumen-respaldo",
+      "title": "Qué inicia cada programa y dónde quedan los datos locales",
+      "category": "Fundamentos",
+      "priority": 2,
+      "keywords": [
+        "Qué inicia cada programa y dónde quedan los datos locales",
+        "arranque-volumen-respaldo"
+      ],
+      "question": "¿Qué hace iniciar.bat, para qué usamos Docker y un volumen equivale a un respaldo?",
+      "answer": "El bat delega la preparación a start-dev.ps1. Ese script comprueba herramientas, levanta PostgreSQL con Docker Compose, espera su healthcheck, aplica migraciones, prepara las cuentas y datos de demostración y luego inicia la API y la web. Docker aquí contiene PostgreSQL; Node/Express y Vite se ejecutan como procesos locales. El volumen postgres_data conserva la base al detener o recrear el contenedor, pero no es una copia de seguridad independiente. Los adjuntos se guardan por separado. El exportador local crea un dump y copia adjuntos con un manifiesto de conteos y hashes; otro script comprueba el respaldo restaurándolo en un contenedor temporal aislado.",
+      "steps": [
+        "Abrir iniciar.bat y seguir su delegación a start-dev.ps1.",
+        "Mostrar compose.yaml: PostgreSQL, puerto loopback, healthcheck y volumen.",
+        "Distinguir persistencia del volumen de una copia de respaldo separada.",
+        "Mostrar los exportadores/verificadores como herramientas que deben ejecutarse expresamente; no ejecutar una restauración sobre la base de la demostración."
+      ],
+      "avoid": [
+        "Decir que el bat instala silenciosamente cualquier requisito o garantiza funcionar en cualquier equipo.",
+        "Decir que toda la aplicación está dentro de Docker.",
+        "Afirmar que un volumen es un respaldo o que los adjuntos siempre están dentro de PostgreSQL.",
+        "Prometer copias automáticas periódicas por la mera existencia del exportador."
+      ],
+      "limits": [
+        "Node, npm, Docker Desktop y la configuración correspondiente siguen siendo requisitos del entorno de desarrollo.",
+        "La pérdida del volumen o del disco puede perder la base; las copias deben conservarse y verificarse aparte.",
+        "La ubicación de adjuntos se configura; el exportador contempla el directorio local de cargas.",
+        "No se levantaron servicios ni se crearon respaldos para esta revisión de código."
+      ],
+      "mitigation": "",
+      "refs": [
+        {
+          "path": "iniciar.bat",
+          "anchor": "set \"KONEA_START_SCRIPT=%~dp0scripts\\start-dev.ps1\"",
+          "label": "Lanzador que delega a PowerShell",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "scripts/start-dev.ps1",
+          "anchor": "Write-Step -Number 4 -Total 8 -Message 'Aplicando migraciones pendientes'",
+          "label": "Preparación real antes de iniciar servidores",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "compose.yaml",
+          "anchor": "- postgres_data:/var/lib/postgresql/data",
+          "label": "Volumen persistente y healthcheck de PostgreSQL",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "scripts/hosting/export-local-database.mjs",
+          "anchor": "export async function exportLocalDatabase()",
+          "label": "Exportación de la base local y sus adjuntos",
+          "kind": "code",
+          "context": 35
+        },
+        {
+          "path": "scripts/hosting/verify-local-backup.mjs",
+          "anchor": "export async function verifyLocalBackup(backupArgument)",
+          "label": "Verificación de hashes y restauración aislada",
+          "kind": "code",
+          "context": 35
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01",
+      "section": "1. Problemática, Alcance y Valor del Negocio",
+      "sectionNumber": 1,
+      "title": "Necesidad y validación del problema",
+      "question": "¿Cuál fue exactamente la necesidad o problema que buscaban resolver y cómo validaron que realmente existe?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-academico",
+        "flujo-kuco-pendiente"
+      ],
+      "searchTerms": ["problema", "necesidad", "validación", "usuarios"],
+      "answerGuide": "Describe la fragmentación entre comunicación, organización académica y estudio que aborda Konea. Distingue la experiencia del equipo de una validación formal. Muestra entrevistas, encuestas u observaciones documentadas si realmente existen; si no, presenta el problema como una hipótesis sustentada en experiencia y explica cómo la validarías.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Evidencia original de entrevistas, encuestas u observaciones, con fechas y alcance.",
+        "Definición del usuario objetivo y problema en los documentos del proyecto."
+      ]
+    },
+    {
+      "id": "Q02",
+      "section": "1. Problemática, Alcance y Valor del Negocio",
+      "sectionNumber": 1,
+      "title": "Alternativas y diferencia de Konea",
+      "question": "¿Qué alternativas existentes en el mercado evaluaron antes de diseñar su propuesta y cuál es su factor diferenciador?",
+      "page": 1,
+      "relatedTopics": ["flujo-arquitectura", "flujo-electron-sync"],
+      "searchTerms": [
+        "alternativas",
+        "comparación",
+        "diferenciación",
+        "competencia"
+      ],
+      "answerGuide": "Explica la propuesta integrada de comunidad, colaboración académica, KUCO y FocusBuddy. Solo nombra como evaluadas las alternativas que el equipo haya comparado de verdad. Usa criterios concretos —funciones, integración, privacidad, facilidad de uso y dependencia institucional— y separa la comparación realizada de ideas que conocieron después.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Matriz o notas de comparación reales.",
+        "Fuentes y fecha de la comparación.",
+        "Funciones demostrables que constituyen la diferencia."
+      ]
+    },
+    {
+      "id": "Q03",
+      "section": "1. Problemática, Alcance y Valor del Negocio",
+      "sectionNumber": 1,
+      "title": "Cómo se acotó el MVP",
+      "question": "¿Qué criterios técnicos y de negocio utilizaron para acotar el alcance del Producto Mínimo Viable (MVP)?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-chat",
+        "flujo-academico",
+        "flujo-estudio"
+      ],
+      "searchTerms": ["MVP", "alcance", "priorización", "requisitos"],
+      "answerGuide": "Relaciona el alcance con los casos de uso centrales que sí puedes demostrar localmente: identidad, comunidad, colaboración, organización académica y estudio. Explica qué quedó fuera y por qué, usando decisiones documentadas del equipo. No presentes una integración oficial con AVA ni una operación de producción como requisitos cumplidos del MVP si no corresponden al alcance.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Requisitos priorizados y límites del MVP.",
+        "Decisiones de alcance y restricciones de tiempo/equipo."
+      ]
+    },
+    {
+      "id": "Q04",
+      "section": "1. Problemática, Alcance y Valor del Negocio",
+      "sectionNumber": 1,
+      "title": "Objetivos frente a funciones implementadas",
+      "question": "¿De qué manera concreta su proyecto cumple con los objetivos generales y específicos planteados al inicio?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-chat",
+        "flujo-academico",
+        "flujo-kuco-pendiente",
+        "flujo-estudio"
+      ],
+      "searchTerms": ["objetivos", "cumplimiento", "trazabilidad", "evidencia"],
+      "answerGuide": "Toma cada objetivo del documento vigente y vincúlalo con una función demostrable, una ubicación de código y una prueba. Distingue implementado, verificado y pendiente. Una pantalla existente no demuestra por sí sola que un objetivo completo esté validado.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Objetivos generales y específicos vigentes.",
+        "Matriz objetivo-requisito-función-prueba y capturas verificadas."
+      ]
+    },
+    {
+      "id": "Q05",
+      "section": "1. Problemática, Alcance y Valor del Negocio",
+      "sectionNumber": 1,
+      "title": "Valor para el estudiante",
+      "question": "¿Cuál es el principal valor o retorno (operativo, económico o de seguridad) que genera su solución para el usuario o cliente?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-academico",
+        "flujo-colaboracion",
+        "flujo-estudio",
+        "flujo-kuco-pendiente"
+      ],
+      "searchTerms": ["valor", "beneficio", "retorno", "ahorro"],
+      "answerGuide": "Explica beneficios observables del prototipo: reunir pendientes, coordinar grupos, preparar solicitudes supervisadas y registrar estudio. Si no se midió tiempo ahorrado, adopción o retorno monetario, no inventes porcentajes: presenta esos efectos como beneficios esperados y define cómo los medirías.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Validación de usuarios si existe.",
+        "Métricas con línea base y método de medición, si se han calculado."
+      ]
+    },
+    {
+      "id": "Q06",
+      "section": "2. Arquitectura y Stack Tecnológico",
+      "sectionNumber": 2,
+      "title": "Monolito modular y sus compromisos",
+      "question": "¿Cuáles fueron las principales decisiones de arquitectura (ej. monolito, microservicios, cliente-servidor, serverless) y qué compromisos (trade-offs) asumieron al elegirlas?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-electron-sync",
+        "capas-patrones-reales"
+      ],
+      "searchTerms": [
+        "arquitectura",
+        "monolito",
+        "cliente servidor",
+        "trade-offs"
+      ],
+      "answerGuide": "Konea usa clientes independientes web y Electron que consumen una API REST única por entorno. El backend Express se divide en routers y servicios, pero se ejecuta como una aplicación monolítica. Esto simplifica desarrollo e integración del equipo; a cambio, los módulos comparten despliegue y recursos, y escalar o aislar fallos requiere trabajo adicional. Los compromisos son un análisis técnico, no una medición de rendimiento.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q07",
+      "section": "2. Arquitectura y Stack Tecnológico",
+      "sectionNumber": 2,
+      "title": "Por qué este stack",
+      "question": "¿Por qué seleccionaron este stack tecnológico específico (frameworks, lenguajes, motores de BD, servicios cloud) por sobre otras alternativas populares?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-electron-sync",
+        "seg-zod",
+        "seg-sql",
+        "arranque-volumen-respaldo"
+      ],
+      "searchTerms": [
+        "stack",
+        "TypeScript",
+        "React",
+        "Express",
+        "PostgreSQL",
+        "Electron"
+      ],
+      "answerGuide": "Señala qué aporta cada tecnología presente: TypeScript para contratos estáticos, React para interfaz, Express para rutas/middleware, Zod para validar en ejecución, Drizzle/PostgreSQL para persistencia relacional y Electron para la aplicación local. Explica alternativas y motivos históricos solo con decisiones reales del equipo; el código demuestra qué se usa, no por sí solo por qué se eligió. La exposición actual puede centrarse en el entorno local.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Justificación del stack en documentos o decisiones del equipo.",
+        "Alternativas efectivamente consideradas, si se afirma que hubo evaluación."
+      ]
+    },
+    {
+      "id": "Q08",
+      "section": "2. Arquitectura y Stack Tecnológico",
+      "sectionNumber": 2,
+      "title": "Recorrido completo de una operación",
+      "question": "Si tuvieran que explicar el flujo completo de una operación crítica desde que el usuario hace clic hasta que se persiste el dato, ¿cómo ocurre paso a paso?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-kuco-pendiente",
+        "flujo-estudio",
+        "flujo-arquitectura"
+      ],
+      "searchTerms": ["flujo", "clic", "persistencia", "endpoint"],
+      "answerGuide": "Escoge un flujo que puedas recorrer sin improvisar, por ejemplo confirmar un pendiente de KUCO o iniciar una sesión de estudio. Señala la función de cliente, el POST a la API, Zod, sesión y permisos, la transacción de Drizzle y la respuesta JSON. Muestra también una prueba que verifique el resultado y un caso inválido.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q09",
+      "section": "2. Arquitectura y Stack Tecnológico",
+      "sectionNumber": 2,
+      "title": "HTTP, JSON y estado de la interfaz",
+      "question": "¿Cómo gestionan la comunicación, serialización de datos y manejo de estados entre el frontend y el backend?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-electron-sync",
+        "web-contratos-prueba"
+      ],
+      "searchTerms": ["HTTP", "JSON", "estado", "fetch", "polling"],
+      "answerGuide": "apiRequest concentra fetch, cookie, tiempos de espera y lectura de errores. La API envía objetos JSON y el cliente actualiza o vuelve a consultar su estado. Web y escritorio sincronizan mediante consultas periódicas, no WebSockets. En Electron el renderer utiliza el puente IPC permitido y el proceso principal ejecuta las peticiones.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q10",
+      "section": "2. Arquitectura y Stack Tecnológico",
+      "sectionNumber": 2,
+      "title": "Dependencias externas y fallos",
+      "question": "¿Qué dependencias de servicios externos o APIs de terceros tiene su sistema y qué ocurre si uno de esos servicios cae o cambia su política de precios/límites?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-ava",
+        "flujo-kuco-pendiente",
+        "seg-kuco",
+        "seg-limites"
+      ],
+      "searchTerms": ["dependencias", "IA", "AVA", "timeout", "proveedor"],
+      "answerGuide": "Diferencia lo necesario para la demo local —API, PostgreSQL y clientes— de las integraciones configurables. KUCO admite proveedor de IA o modo local y AVA depende de información exportada o un calendario que aporte el alumno. Explica los errores y tiempos de espera observables y cómo cambiarías de proveedor. No prometas conmutación automática, disponibilidad garantizada o ausencia de costos sin verificar su implementación.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q11",
+      "section": "3. Código, Programación y Buenas Prácticas",
+      "sectionNumber": 3,
+      "title": "Función crítica que puedes explicar internamente",
+      "question": "Muéstrenme en su repositorio o IDE: ¿Cuál es el módulo, algoritmo o función más compleja o crítica del sistema y cómo funciona internamente?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-estudio",
+        "flujo-kuco-pendiente",
+        "sesion-idempotente",
+        "kuco-confirmacion-prueba"
+      ],
+      "searchTerms": [
+        "función crítica",
+        "algoritmo",
+        "idempotencia",
+        "concurrencia"
+      ],
+      "answerGuide": "Una buena elección es crear o transicionar una sesión de estudio: explica clientRequestId, propiedad de materia/tarea, sesión actual única, transacción, bloqueo y tiempo calculado por servidor. Otra es confirmar un borrador de KUCO. Recorre las condiciones en orden y señala qué pasaría ante un reintento, datos inválidos o una petición de otro usuario.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q12",
+      "section": "3. Código, Programación y Buenas Prácticas",
+      "sectionNumber": 3,
+      "title": "Patrones presentes, sin etiquetas inventadas",
+      "question": "¿Qué patrones de diseño (ej. MVC, Repository, Singleton, Factory, Observer) aplicaron en su código y dónde se ven reflejados?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-electron-sync",
+        "seg-errores",
+        "capas-patrones-reales"
+      ],
+      "searchTerms": [
+        "patrones",
+        "capas",
+        "factory",
+        "middleware",
+        "inyección"
+      ],
+      "answerGuide": "Muestra separación entre interfaz, cliente HTTP, routers, servicios y persistencia. createApp construye la aplicación y el cliente de Electron recibe fetchImpl como dependencia para probarlo. Los middlewares componen controles comunes. No llames Repository, MVC completo, Singleton o Factory Method a todo por parecido: usa esos nombres solo si puedes mostrar la estructura concreta del patrón y explicar su propósito.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q13",
+      "section": "3. Código, Programación y Buenas Prácticas",
+      "sectionNumber": 3,
+      "title": "Asincronía y errores controlados",
+      "question": "¿Cómo manejaron la asincronía , el control de excepciones y los errores inesperados para evitar que la aplicación colapse frente al usuario?",
+      "page": 1,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "seg-errores",
+        "web-contratos-prueba",
+        "seg-logs",
+        "async-promesas-errores"
+      ],
+      "searchTerms": [
+        "async await",
+        "excepciones",
+        "ApiError",
+        "timeout",
+        "AbortController"
+      ],
+      "answerGuide": "Las rutas esperan operaciones asíncronas y lanzan ApiError para errores de negocio. El middleware final devuelve códigos y mensajes públicos estructurados y registra fallos inesperados sin enviar la traza al usuario. El transporte del cliente tiene plazos y cancelación. Las transacciones protegen las escrituras agrupadas; no todas las tareas posteriores, como notificaciones, forman parte de la misma transacción.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q14",
+      "section": "3. Código, Programación y Buenas Prácticas",
+      "sectionNumber": 3,
+      "title": "Validación en cliente y servidor",
+      "question": "¿Cómo estructuraron las validaciones de datos? ¿Validan solo en el frontend o también en el backend/API?",
+      "page": 1,
+      "relatedTopics": [
+        "seg-zod",
+        "seg-idor",
+        "flujo-academico",
+        "flujo-perfil-cuenta"
+      ],
+      "searchTerms": [
+        "Zod",
+        "validación",
+        "strictObject",
+        "esquemas",
+        "backend"
+      ],
+      "answerGuide": "La interfaz ayuda a introducir y revisar datos, pero el backend vuelve a validarlos con Zod y parseBody. Las estructuras estrictas rechazan campos no permitidos. Después se verifican reglas que el formato no demuestra: rol, propiedad, pertenencia, estado y relaciones. Un UUID válido no concede acceso a su recurso.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q15",
+      "section": "3. Código, Programación y Buenas Prácticas",
+      "sectionNumber": 3,
+      "title": "Modularización y reutilización reales",
+      "question": "¿Qué criterios de código limpio ( Clean Code ), modularización o reutilización de componentes aplicaron para facilitar el mantenimiento futuro?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "seg-errores",
+        "flujo-electron-sync",
+        "capas-patrones-reales"
+      ],
+      "searchTerms": [
+        "Clean Code",
+        "modularización",
+        "reutilización",
+        "mantenimiento"
+      ],
+      "answerGuide": "Señala utilidades y fronteras concretas: apiRequest común, validación compartida, routers por dominio, servicios reutilizables y un contrato IPC permitido. Explica cómo una modificación se localiza mejor y cómo las pruebas protegen contratos. Reconoce archivos grandes que podrían dividirse; no afirmes que todo cumple SOLID o que los comentarios sustituyen una estructura mantenible.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q16",
+      "section": "4. Base de Datos y Persistencia",
+      "sectionNumber": 4,
+      "title": "Por qué una base relacional",
+      "question": "¿Por qué optaron por un modelo relacional (SQL) o no relacional (NoSQL) para este problema en particular?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-colaboracion",
+        "flujo-estudio",
+        "seg-sql",
+        "modelo-relacional"
+      ],
+      "searchTerms": ["SQL", "relacional", "PostgreSQL", "consistencia"],
+      "answerGuide": "Las relaciones entre usuarios, grupos, mensajes, tareas y sesiones necesitan vínculos, unicidad y operaciones consistentes. PostgreSQL aporta claves foráneas, índices y transacciones; Drizzle expresa consultas y el esquema desde TypeScript. Justifica la elección con esas necesidades, no afirmando que NoSQL es siempre peor.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q17",
+      "section": "4. Base de Datos y Persistencia",
+      "sectionNumber": 4,
+      "title": "Modelo de datos y consultas frecuentes",
+      "question": "Muéstrennos su modelo de datos (DER o esquema de colecciones): ¿Cómo resolvió este diseño las consultas más frecuentes del sistema?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-chat",
+        "flujo-academico",
+        "flujo-estudio",
+        "modelo-relacional"
+      ],
+      "searchTerms": ["DER", "modelo de datos", "consultas", "relaciones"],
+      "answerGuide": "Abre el esquema real y explica primero una relación pequeña: usuario-mensajes-chat o usuario-materia-pendiente. Después muestra una consulta frecuente y sus filtros, como el historial de un chat o los pendientes de una cuenta. Usa el DER vigente como apoyo y el código como fuente. Evita recitar un número de tablas sin verificarlo en la versión presentada.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q18",
+      "section": "4. Base de Datos y Persistencia",
+      "sectionNumber": 4,
+      "title": "Índices, claves y normalización",
+      "question": "¿Qué decisiones tomaron respecto a la normalización o desnormalización de datos, uso de índices y claves foráneas para optimizar el rendimiento?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-chat",
+        "flujo-estudio",
+        "seg-sql",
+        "indices-normalizacion"
+      ],
+      "searchTerms": ["índices", "normalización", "clave foránea", "unicidad"],
+      "answerGuide": "Señala ejemplos reales del esquema: claves foráneas de mensajes y tareas, índice de mensajes por chat/fecha y unicidad de sesiones por usuario/clientRequestId. Explica el índice parcial que permite una sola sesión actual por cuenta. Hay datos de portafolio que usan estructuras JSON, por lo que no conviene afirmar normalización completa de todos los datos. No prometas rendimiento medido si no hay un ensayo.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q19",
+      "section": "4. Base de Datos y Persistencia",
+      "sectionNumber": 4,
+      "title": "Transacciones y concurrencia",
+      "question": "¿Cómo garantizan la integridad referencial y la consistencia de los datos ante operaciones concurrentes o fallos a mitad de una transacción?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-conexiones",
+        "flujo-chat",
+        "flujo-colaboracion",
+        "flujo-kuco-pendiente",
+        "flujo-estudio",
+        "transacciones-concurrencia"
+      ],
+      "searchTerms": [
+        "transacción",
+        "bloqueo",
+        "concurrencia",
+        "integridad",
+        "rollback"
+      ],
+      "answerGuide": "Muestra una transacción con varias escrituras que deben confirmarse juntas y un bloqueo que coordine peticiones simultáneas. Ejemplos: sesión de estudio con evento, encuesta con opciones, reciprocidad o confirmación de KUCO. Explica claves foráneas, restricciones únicas y respuesta a conflictos. Delimita la garantía: usuario y perfil del registro se agrupan, pero su llamada createSession ocurre después; las notificaciones posteriores tampoco quedan siempre dentro de la misma transacción.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q20",
+      "section": "4. Base de Datos y Persistencia",
+      "sectionNumber": 4,
+      "title": "Migraciones, respaldo y archivos locales",
+      "question": "¿Cómo gestionan las migraciones, respaldos ( backups) y el almacenamiento de archivos multimedia o documentos pesados, si los hay?",
+      "page": 2,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "seg-subidas",
+        "seg-archivos-privados",
+        "base-pruebas",
+        "migraciones-drizzle",
+        "arranque-volumen-respaldo"
+      ],
+      "searchTerms": [
+        "migraciones",
+        "backup",
+        "archivos",
+        "restauración",
+        "Drizzle"
+      ],
+      "answerGuide": "Explica que el esquema evoluciona mediante migraciones de Drizzle y que db:check no equivale a aplicar db:migrate. En la demostración local, PostgreSQL y los archivos deben respaldarse de forma coherente. El proyecto tiene herramientas de exportación y verificación de respaldo; muestra un respaldo y una restauración verificada si afirmas que se ejecutaron. Los adjuntos tienen metadatos, límites y autorización, no se almacenan como una cadena libre sin control.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Último respaldo local con fecha y alcance.",
+        "Evidencia de restauración y conteos, si se va a afirmar que fue validado.",
+        "Ubicación local real de archivos y procedimiento vigente, sin mostrar secretos."
+      ]
+    },
+    {
+      "id": "Q21",
+      "section": "5. Metodología, Gestión y Trabajo en Equipo",
+      "sectionNumber": 5,
+      "title": "Metodología realmente utilizada",
+      "question": "¿Qué metodología de desarrollo utilizaron (Scrum, Kanban, Cascada, híbrida) y por qué fue la más adecuada para el tamaño de su equipo y plazos?",
+      "page": 2,
+      "relatedTopics": [],
+      "searchTerms": ["metodología", "cascada", "fases", "planificación"],
+      "answerGuide": "Usa el nombre y las fases que consten en los documentos y en la práctica del equipo. Si el trabajo se organizó como Cascada con revisiones e iteraciones, descríbelo así y justifica los ajustes. No conviertas retrospectivamente reuniones informales en Scrum ni inventes sprints o ceremonias.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Documento metodológico vigente.",
+        "Cronología y entregables de cada fase.",
+        "Motivo real de la elección del equipo."
+      ]
+    },
+    {
+      "id": "Q22",
+      "section": "5. Metodología, Gestión y Trabajo en Equipo",
+      "sectionNumber": 5,
+      "title": "Artefactos y seguimiento de la metodología",
+      "question": "¿Cómo llevaron a la práctica las ceremonias o artefactos de esa metodología (ej. tableros, sprints, estimación de tareas, definición de terminado)?",
+      "page": 2,
+      "relatedTopics": [],
+      "searchTerms": [
+        "artefactos",
+        "tablero",
+        "Gantt",
+        "entregables",
+        "definición de terminado"
+      ],
+      "answerGuide": "Muestra los artefactos que realmente usaron: planificación, Gantt, requisitos, revisiones, evidencias y criterios de aceptación. Explica cómo una tarea pasó de propuesta a implementación y validación. Si no hubo sprints o retrospectivas, no los afirmes por estar citados como ejemplos en la pregunta.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Tablero, Gantt o registro real de tareas.",
+        "Criterios de aceptación y entregables revisados.",
+        "Minutas o evidencia de revisiones, si existen."
+      ]
+    },
+    {
+      "id": "Q23",
+      "section": "5. Metodología, Gestión y Trabajo en Equipo",
+      "sectionNumber": 5,
+      "title": "Historia real de Git y revisiones",
+      "question": "¿Cómo gestionaron el control de versiones en Git (estrategia de ramas, Pull Requests, revisión de código, resolución de conflictos)?",
+      "page": 2,
+      "relatedTopics": [],
+      "searchTerms": ["Git", "ramas", "commits", "pull requests", "conflictos"],
+      "answerGuide": "Prepara ejemplos del historial real: un cambio funcional, una corrección y su prueba. Explica la estrategia que de verdad siguieron; si trabajaron sobre main o no usaron Pull Requests, reconócelo y plantea cómo mejorarían el flujo. No inventes revisiones o conflictos resueltos. Distingue los commits del código y los cambios locales todavía sin confirmar.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Historial de commits y autores.",
+        "Ramas y Pull Requests reales, si existen.",
+        "Ejemplo documentado de revisión o resolución de conflicto, si ocurrió."
+      ]
+    },
+    {
+      "id": "Q24",
+      "section": "5. Metodología, Gestión y Trabajo en Equipo",
+      "sectionNumber": 5,
+      "title": "Participación y reparto del equipo",
+      "question": "¿Cómo se aseguraron de que la carga de trabajo y el desarrollo técnico fueran equitativos entre todos los integrantes?.",
+      "page": 2,
+      "relatedTopics": [],
+      "searchTerms": [
+        "equipo",
+        "roles",
+        "responsabilidades",
+        "participación",
+        "equidad"
+      ],
+      "answerGuide": "Relaciona personas con entregables concretos y evidencias de participación, no solo con cargos generales. Para esta defensa usa el equipo de Capstone y evita mezclarlo con el equipo de práctica laboral. Reconoce contribuciones de diseño, documentación, integración y pruebas además del volumen de código; no inventes reparto porcentual.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Matriz de responsabilidades de Capstone.",
+        "Entregables identificables por integrante.",
+        "Commits, versiones de documentos, ilustraciones o registros de revisión."
+      ]
+    },
+    {
+      "id": "Q25",
+      "section": "5. Metodología, Gestión y Trabajo en Equipo",
+      "sectionNumber": 5,
+      "title": "Desviaciones de la planificación",
+      "question": "¿Qué actividades del plan de trabajo sufrieron mayores desviaciones o ajustes respecto a la Carta Gantt inicial y cómo mitigaron el impacto?",
+      "page": 2,
+      "relatedTopics": [],
+      "searchTerms": [
+        "Gantt",
+        "desviaciones",
+        "plazos",
+        "riesgos",
+        "mitigación"
+      ],
+      "answerGuide": "Compara la Gantt inicial con fechas y entregables reales. Elige una o dos desviaciones documentadas, explica su causa y la medida aplicada —reducir alcance, reordenar dependencias o reforzar pruebas— y qué resultado tuvo. No inventes fechas, retrasos ni acciones retrospectivamente.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Gantt inicial y versión actual.",
+        "Fechas reales y decisiones de ajuste.",
+        "Evidencias del efecto de la mitigación."
+      ]
+    },
+    {
+      "id": "Q26",
+      "section": "6. Calidad, Pruebas y Seguridad",
+      "sectionNumber": 6,
+      "title": "Tipos de prueba y evidencia de ejecución",
+      "question": "¿Qué tipos de pruebas ejecutaron (unitarias, de integración, funcionales, de estrés/carga, usabilidad) y qué herramientas utilizaron?",
+      "page": 2,
+      "relatedTopics": [
+        "tipos-pruebas",
+        "base-pruebas",
+        "navegador-accesibilidad",
+        "web-contratos-prueba",
+        "electron-puente-prueba"
+      ],
+      "searchTerms": [
+        "pruebas",
+        "unitarias",
+        "integración",
+        "funcionales",
+        "herramientas",
+        "cobertura"
+      ],
+      "answerGuide": "Clasifica ejemplos concretos: lógica aislada, rutas HTTP con PostgreSQL de prueba, contratos del cliente y pruebas simuladas de Electron. Explica Vitest, Supertest y node:test según cada caso. Diferencia las pruebas del navegador real y las verificaciones manuales. Usa resultados con fecha y versión, no el número histórico como si se hubiera vuelto a ejecutar hoy. No afirmes pruebas de carga o de usuarios que no tengan evidencia.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q27",
+      "section": "6. Calidad, Pruebas y Seguridad",
+      "sectionNumber": 6,
+      "title": "Falla difícil y cómo se evitó la regresión",
+      "question": "¿Cuál fue el bug o falla más difícil de detectar y resolver durante el desarrollo?",
+      "page": 2,
+      "relatedTopics": [
+        "kuco-confirmacion-prueba",
+        "sesion-idempotente",
+        "ava-fechas-prueba"
+      ],
+      "searchTerms": ["bug", "regresión", "diagnóstico", "corrección"],
+      "answerGuide": "Elige una falla que el equipo recuerde y pueda respaldar con un caso reproducible, cambio de código y prueba de regresión. Hay ejemplos útiles para estudiar —doble confirmación de KUCO, conflictos de sesión o importación repetida de AVA—, pero no se puede deducir del test cuál fue personalmente la más difícil. Explica síntoma, causa, corrección y cómo comprobaron que no volvió.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Caso reproducible y captura o registro del fallo.",
+        "Cambio o commit de corrección.",
+        "Prueba de regresión y resultado de ejecución."
+      ]
+    },
+    {
+      "id": "Q28",
+      "section": "6. Calidad, Pruebas y Seguridad",
+      "sectionNumber": 6,
+      "title": "Identidad, roles y sesión",
+      "question": "¿Cómo implementaron la autenticación, autorización (roles/permisos) y gestión de sesiones (ej. JWT, OAuth, Firebase Auth)?",
+      "page": 2,
+      "relatedTopics": [
+        "seg-hash",
+        "seg-sesiones",
+        "seg-autenticacion",
+        "seg-roles",
+        "seg-idor",
+        "logout-prueba"
+      ],
+      "searchTerms": [
+        "autenticación",
+        "autorización",
+        "sesiones",
+        "roles",
+        "cookie",
+        "JWT"
+      ],
+      "answerGuide": "El login compara la contraseña con un hash scrypt y crea un token aleatorio de sesión. La base conserva el hash de ese token; la cookie HttpOnly transporta el token en las peticiones. requireAuthentication obtiene la identidad del servidor; roles, propiedad y pertenencia autorizan acciones concretas. Este login no utiliza JWT ni OAuth. Logout revoca la sesión del servidor, no solo limpia la pantalla.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q29",
+      "section": "6. Calidad, Pruebas y Seguridad",
+      "sectionNumber": 6,
+      "title": "Controles de seguridad y límites reales",
+      "question": "¿Qué medidas concretas de ciberseguridad aplicaron para proteger datos sensibles, contraseñas, llaves de API (.env) y prevenir ataques comunes (ej. inyección SQL, XSS, CSRF)?",
+      "page": 3,
+      "relatedTopics": [
+        "seg-hash",
+        "seg-sql",
+        "seg-zod",
+        "seg-origen",
+        "seg-urls",
+        "seg-logs",
+        "seg-cifrado-limites",
+        "auditoria-dependencias"
+      ],
+      "searchTerms": ["seguridad", "cifrado", "SQL", "XSS", "CSRF", "secretos"],
+      "answerGuide": "Distingue hash de contraseñas, hash de tokens, autorización, consultas parametrizadas y validación de entradas. Explica la comprobación de origen de escrituras y los atributos de cookie sin confundir CORS con autenticación. Muestra la política de secretos y registros sin abrir credenciales. No digas «todo está cifrado»: el entorno local puede usar HTTP y no hay cifrado general de cada campo en la aplicación. La seguridad es un conjunto de controles y límites revisables, no invulnerabilidad.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q30",
+      "section": "6. Calidad, Pruebas y Seguridad",
+      "sectionNumber": 6,
+      "title": "Validación con usuarios o expertos",
+      "question": "¿Cuentan con métricas o evidencia de validación con usuarios reales o expertos del dominio? ¿Qué retroalimentación recibieron?",
+      "page": 3,
+      "relatedTopics": ["navegador-accesibilidad", "tipos-pruebas"],
+      "searchTerms": [
+        "usuarios reales",
+        "expertos",
+        "usabilidad",
+        "retroalimentación",
+        "métricas"
+      ],
+      "answerGuide": "Presenta solo sesiones, participantes, instrumentos y resultados que existan. Las pruebas automatizadas y la opinión del propio equipo no equivalen a validar con usuarios reales. Si la validación externa fue limitada, aclara el tamaño y alcance y separa la retroalimentación del docente de un estudio de usabilidad.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Instrumentos y registros de validación.",
+        "Cantidad real y perfil de participantes, sin exponer datos personales.",
+        "Hallazgos y cambios derivados de la retroalimentación."
+      ]
+    },
+    {
+      "id": "Q31",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Costo futuro de operación",
+      "question": "Hoy el proyecto funciona sobre capas gratuitas o entornos locales, pero si pasa a producción, ¿cuál es el costo mensual estimado de mantenerlo operativo (servidores, bases de datos, dominios, certificados, tiendas de aplicaciones)?",
+      "page": 3,
+      "relatedTopics": ["flujo-arquitectura", "seg-limites"],
+      "searchTerms": [
+        "costos",
+        "producción futura",
+        "presupuesto",
+        "infraestructura"
+      ],
+      "answerGuide": "Explica primero que la demostración evaluada funciona en local. Para una futura operación pública, separa cómputo, PostgreSQL, archivos, tráfico, dominio, respaldos, observabilidad y consumo de IA. Construye escenarios con supuestos de usuarios y uso. No inventes precios ni presentes el escenario futuro como un despliegue requerido del Capstone.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Supuestos de carga y almacenamiento.",
+        "Cotizaciones vigentes fechadas si se darán montos.",
+        "Escenarios mínimo, esperado y crecimiento con moneda e impuestos definidos."
+      ]
+    },
+    {
+      "id": "Q32",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Consumo de IA y control del gasto",
+      "question": "Si su solución consume APIs de terceros (ej. modelos de IA, mapas, pasarelas de pago, consultas externas), ¿cómo impacta el aumento de usuarios en la facturación y qué estrategia tienen para controlar o optimiza r ese gasto (ej. uso de caché, límites de peticiones)?",
+      "page": 3,
+      "relatedTopics": ["seg-limites", "seg-kuco", "flujo-kuco-pendiente"],
+      "searchTerms": [
+        "IA",
+        "tokens",
+        "costo variable",
+        "límites",
+        "presupuesto"
+      ],
+      "answerGuide": "La facturación de un proveedor depende de peticiones, modelo y cantidad de entrada/salida; crecer en usuarios puede aumentar ese consumo. Señala los límites y plazos que ya existen y distingue medidas propuestas como cupos de gasto, cuotas por usuario o caché. Un rate limit no garantiza por sí solo un techo monetario. KUCO puede demostrarse en modo local, sin afirmar que una API externa será siempre gratuita.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q33",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Modelo de sostenibilidad",
+      "question": "¿Cómo se financia el proyecto en el tiempo para ser autosustentable? ¿Cuál es su modelo de negocio (ej. suscripción SaaS, freemium, licencia B2B, publicidad, financiamiento institucional/público)?",
+      "page": 3,
+      "relatedTopics": [],
+      "searchTerms": [
+        "modelo de negocio",
+        "financiamiento",
+        "B2B",
+        "sostenibilidad"
+      ],
+      "answerGuide": "Explica la hipótesis de financiamiento o adopción que haya acordado el equipo y quién sería usuario y eventual cliente pagador. Si aún no está validada, dilo. Diferencia una opción de licencia o convenio institucional de un contrato o ingreso realmente conseguido.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Hipótesis comercial acordada.",
+        "Validación de interés o disposición de pago si existe.",
+        "Costos recurrentes y responsabilidades de soporte."
+      ]
+    },
+    {
+      "id": "Q34",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Beneficio económico y recuperación",
+      "question": "Para un cliente o empresa que adopte su solución, ¿en qué se traduce el beneficio económico (ahorro de horas hombre, reducción de pérdidas por fraude/errores, aumento de ventas) y en cuánto tiempo recuperaría su inversión?",
+      "page": 3,
+      "relatedTopics": [
+        "flujo-academico",
+        "flujo-colaboracion",
+        "flujo-estudio"
+      ],
+      "searchTerms": [
+        "ROI",
+        "beneficio económico",
+        "tiempo ahorrado",
+        "recuperación"
+      ],
+      "answerGuide": "Define qué efecto se mediría, por ejemplo tiempo de coordinación o reducción de duplicaciones, y con qué línea base. La recuperación se estima con costo total y beneficio atribuible al proyecto. Si no hay piloto ni medición de ahorro, no des un plazo de recuperación como resultado comprobado.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Línea base y medición comparable.",
+        "Costo total de adopción y soporte.",
+        "Supuestos del cálculo y límites de atribución."
+      ]
+    },
+    {
+      "id": "Q35",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Cotización de desarrollo",
+      "question": "Si tuvieran que cotizar este desarrollo a un cliente real en el mercado actual, ¿cuánto cobrarían considerando horas de ingeniería, infraestructura y soporte post-entrega?",
+      "page": 3,
+      "relatedTopics": [],
+      "searchTerms": [
+        "cotización",
+        "horas",
+        "tarifa",
+        "soporte",
+        "presupuesto"
+      ],
+      "answerGuide": "Descompón una cotización futura en análisis, diseño, desarrollo, pruebas, documentación, instalación, soporte y contingencia. Multiplica horas justificadas por una tarifa verificada y separa infraestructura e impuestos. No deduzcas horas trabajadas solo por líneas de código ni confundas el precio de venta con gasto de servicios.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Estimación o registro de horas por actividad.",
+        "Tarifas o referencias vigentes y fechadas.",
+        "Alcance, condiciones de soporte y contingencia."
+      ]
+    },
+    {
+      "id": "Q36",
+      "section": "8. Viabilidad, Costos y Sostenibilidad Económica",
+      "sectionNumber": 8,
+      "title": "Crecimiento sin multiplicar el gasto sin control",
+      "question": "Si el número de usuarios se multiplica por 10 de un mes a otro, pero los ingresos o presupuesto no crecen al mismo ritmo, ¿qué mecanismo técnico o comercial evita que el proyecto quiebre por costos de infraestructura o consumo de APIs?",
+      "page": 3,
+      "relatedTopics": ["seg-limites", "seg-kuco", "flujo-electron-sync"],
+      "searchTerms": [
+        "crecimiento",
+        "cuotas",
+        "presupuesto",
+        "concurrencia",
+        "caché"
+      ],
+      "answerGuide": "Distingue controles actuales —límites de peticiones, concurrencia y plazos del asistente— de un plan futuro de presupuesto. Propón cuotas de consumo, alertas, techo de gasto por proveedor y priorización de funciones según necesidad. Caché o escalamiento adicional deben identificarse como propuestas si no están implementados. No afirmes que el sistema evita cualquier sobrecosto automáticamente.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q37",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Agregar un campo o cambiar una regla",
+      "question": "Si les pido modificar una regla de negocio o agregar un campo sencillo en este momento, ¿qué archivos y capas del sistema tendrían que tocar?",
+      "page": 3,
+      "relatedTopics": [
+        "flujo-academico",
+        "seg-zod",
+        "flujo-arquitectura",
+        "web-contratos-prueba",
+        "nuevo-campo-recorrido"
+      ],
+      "searchTerms": [
+        "cambio en vivo",
+        "campo",
+        "regla",
+        "esquema",
+        "migración"
+      ],
+      "answerGuide": "Escoge un ejemplo pequeño del módulo académico. Explica el recorrido: esquema de datos y migración si hay persistencia, contrato y Zod del servidor, regla de negocio, tipo/cliente HTTP, formulario y prueba positiva/negativa. Si el cambio es solo una regla puede no requerir migración. Ensaya sobre una copia o base de prueba y no confundas explicar el cambio con aplicarlo apresuradamente a datos personales.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q38",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Hipótesis de cuello de botella a gran escala",
+      "question": "Si mañana su aplicación pasa de 10 usuarios de prueba a 10.000 usuarios concurrentes, ¿qué componente fallaría primero y cómo lo escalarían?",
+      "page": 3,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-electron-sync",
+        "seg-limites",
+        "tipos-pruebas",
+        "indices-normalizacion"
+      ],
+      "searchTerms": [
+        "carga",
+        "concurrencia",
+        "escalabilidad",
+        "pool",
+        "polling"
+      ],
+      "answerGuide": "Sin una prueba de carga no es honesto asegurar qué componente fallaría primero ni prometer 10.000 concurrentes. Identifica hipótesis medibles: pool de base de datos, consultas periódicas, consultas costosas y llamadas de IA. Explica cómo observarías latencia, errores y saturación en una prueba aislada y después optimizarías índices, consultas, frecuencia y límites antes de escalar.",
+      "needsTeamEvidence": false
+    },
+    {
+      "id": "Q39",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Área que requiere refactorización",
+      "question": "Si tuvieran que entregar este código a otro equipo de desarrollo mañana, ¿qué parte del sistema les daría vergüenza mostrar o requeriría refactorización urgente?",
+      "page": 3,
+      "relatedTopics": [
+        "flujo-arquitectura",
+        "flujo-kuco-pendiente",
+        "flujo-chat",
+        "capas-patrones-reales"
+      ],
+      "searchTerms": [
+        "refactorización",
+        "deuda técnica",
+        "mantenimiento",
+        "entrega"
+      ],
+      "answerGuide": "Selecciona un área real que hayas revisado, como componentes o routers extensos, y explica su dificultad de mantenimiento y un plan incremental protegido por pruebas. Reconoce el límite sin descalificar todo el producto. La prioridad personal y el historial del equipo deben venir de su experiencia, no de una respuesta prefabricada.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Archivo y responsabilidad concreta que se propone separar.",
+        "Criterio de riesgo y plan de pruebas para la refactorización.",
+        "Documentación de entrega y pendientes actuales."
+      ]
+    },
+    {
+      "id": "Q40",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Decisión de descartar una función o tecnología",
+      "question": "¿Qué funcionalidad o tecnología descartaron a mitad de camino al darse cuenta de que no aportaba valor o no era viable?",
+      "page": 3,
+      "relatedTopics": [
+        "flujo-ava",
+        "flujo-kuco-pendiente",
+        "flujo-arquitectura"
+      ],
+      "searchTerms": ["descarte", "viabilidad", "alcance", "decisión"],
+      "answerGuide": "Usa únicamente un descarte que el equipo pueda fechar y justificar. Explica la necesidad original, la restricción descubierta, la decisión y su efecto sobre el alcance. No deduzcas que una tecnología fue descartada porque no aparece hoy en package.json, ni inventes una historia para llenar la pregunta.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Registro o versión que muestre la propuesta y el cambio.",
+        "Razón técnica o de valor documentada.",
+        "Efecto real sobre el MVP."
+      ]
+    },
+    {
+      "id": "Q41",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Riesgo de fracaso en un entorno real",
+      "question": "Si este proyecto fracasara al salir a un entorno real, ¿cuál sería la causa más probable (técnica, de adopción de usuario o de negocio)?",
+      "page": 4,
+      "relatedTopics": [
+        "seg-cifrado-limites",
+        "seg-idor",
+        "tipos-pruebas",
+        "flujo-arquitectura"
+      ],
+      "searchTerms": ["riesgo", "adopción", "operación", "fracaso"],
+      "answerGuide": "Separa riesgos técnicos, de adopción y de sostenibilidad. Escoge el que el equipo considere prioritario y explica evidencia, señal de alerta y mitigación. El prototipo local no demuestra adopción institucional, resistencia a gran carga ni operación continua. Tampoco el número de tests demuestra que todos esos riesgos estén resueltos.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Registro de riesgos o análisis del equipo.",
+        "Validación de la prioridad elegida.",
+        "Mitigación, responsable y forma de comprobar su efecto."
+      ]
+    },
+    {
+      "id": "Q42",
+      "section": "7. Preguntas Desafiantes",
+      "sectionNumber": 7,
+      "title": "Qué cambiarían al empezar de nuevo",
+      "question": "Si volvieran a iniciar el proyecto en la Semana 1 con lo que saben hoy, ¿qué decisión arquitectónica o metodológica cambiarían de inmediato?",
+      "page": 4,
+      "relatedTopics": ["flujo-arquitectura", "base-pruebas", "seg-zod"],
+      "searchTerms": [
+        "retrospectiva",
+        "aprendizajes",
+        "Semana 1",
+        "decisiones"
+      ],
+      "answerGuide": "Construye una reflexión personal del equipo con un ejemplo concreto. Puedes evaluar definir antes los contratos, preparar temprano una base de pruebas o dividir antes componentes extensos, pero solo atribuye al equipo aprendizajes que reconozca. Explica el efecto esperado y qué evidencia del desarrollo actual justifica esa mejora.",
+      "needsTeamEvidence": true,
+      "evidenceNeeded": [
+        "Aprendizaje acordado y ejemplo real.",
+        "Decisión alternativa y costo de haberla tomado antes."
+      ]
+    }
+  ],
+  "learningPath": [
+    "arranque-volumen-respaldo",
+    "flujo-arquitectura",
+    "capas-patrones-reales",
+    "flujo-login",
+    "seg-hash",
+    "seg-sesiones",
+    "seg-autenticacion",
+    "seg-roles",
+    "seg-idor",
+    "seg-zod",
+    "seg-origen",
+    "seg-cifrado-limites",
+    "modelo-relacional",
+    "indices-normalizacion",
+    "transacciones-concurrencia",
+    "migraciones-drizzle",
+    "async-promesas-errores",
+    "flujo-kuco-pendiente",
+    "flujo-estudio",
+    "tipos-pruebas",
+    "kuco-confirmacion-prueba",
+    "logout-prueba",
+    "auditoria-dependencias",
+    "nuevo-campo-recorrido"
+  ],
+  "glossary": [
+    {
+      "term": "Node.js",
+      "meaning": "Entorno que ejecuta JavaScript en el servidor y en las herramientas de desarrollo. No es un lenguaje distinto."
+    },
+    {
+      "term": "TypeScript",
+      "meaning": "JavaScript con tipos comprobados durante desarrollo. Esos tipos no validan por sí solos los datos recibidos en una petición."
+    },
+    {
+      "term": "React",
+      "meaning": "Biblioteca que construye la interfaz mediante componentes y actualiza la vista cuando cambia su estado."
+    },
+    {
+      "term": "Vite",
+      "meaning": "Herramienta que sirve el frontend en desarrollo y prepara su compilación."
+    },
+    {
+      "term": "Express",
+      "meaning": "Framework HTTP de Node.js: recibe solicitudes y las pasa por middlewares y rutas."
+    },
+    {
+      "term": "Middleware",
+      "meaning": "Función que participa en el recorrido de una petición: puede comprobar, transformar, responder o dejar pasar al siguiente control."
+    },
+    {
+      "term": "Zod",
+      "meaning": "Valida valores reales en ejecución contra un esquema. No sustituye comprobar quién tiene permiso para una acción."
+    },
+    {
+      "term": "Drizzle",
+      "meaning": "ORM y constructor de consultas tipado que utiliza el driver pg para trabajar con PostgreSQL."
+    },
+    {
+      "term": "Hash",
+      "meaning": "Resultado de una función unidireccional. Verificar una contraseña no exige recuperar su texto original."
+    },
+    {
+      "term": "Sal",
+      "meaning": "Bytes aleatorios que hacen que dos contraseñas iguales produzcan hashes diferentes. Se guarda junto al hash."
+    },
+    {
+      "term": "Cookie HttpOnly",
+      "meaning": "Cookie que el navegador envía en peticiones y que JavaScript de la página no puede leer. No significa que toda la comunicación esté cifrada."
+    },
+    {
+      "term": "Autenticación",
+      "meaning": "Comprobar quién realiza la petición usando una sesión vigente."
+    },
+    {
+      "term": "Autorización",
+      "meaning": "Comprobar si esa persona puede realizar la acción sobre ese recurso concreto."
+    },
+    {
+      "term": "Transacción",
+      "meaning": "Agrupa escrituras para confirmar todas o revertirlas. Solo cubre las operaciones incluidas dentro de esa transacción."
+    },
+    {
+      "term": "Idempotencia",
+      "meaning": "Repetir una petición identificada no crea otra operación duplicada. El comportamiento concreto se define por el servidor."
+    },
+    {
+      "term": "Polling",
+      "meaning": "Consultar periódicamente la API para actualizar datos. No es una conexión instantánea por WebSocket."
+    },
+    {
+      "term": "IPC",
+      "meaning": "Comunicación entre procesos de Electron. El renderer solicita operaciones permitidas al proceso principal."
+    },
+    {
+      "term": "Aserción",
+      "meaning": "Condición que una prueba debe cumplir. Si no se cumple, el caso falla."
+    },
+    {
+      "term": "Mock",
+      "meaning": "Sustituto controlado de una dependencia durante una prueba. Permite aislar un comportamiento, pero no demuestra que el servicio real funcione."
+    },
+    {
+      "term": "Migración",
+      "meaning": "Cambio versionado del esquema de la base de datos. Es distinto de guardar datos o aplicar una validación de formulario."
+    }
+  ]
+}

@@ -1,3 +1,6 @@
+// Aquí se arma la API: primero los controles comunes, después las rutas y al final las
+// respuestas de error.
+
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
 import express, { type ErrorRequestHandler } from 'express'
@@ -20,16 +23,22 @@ import { profileRouter } from './routes/profile.js'
 import { qrCodesRouter } from './routes/qr-codes.js'
 import { usersRouter } from './routes/users.js'
 
+// Montamos los filtros comunes antes de los routers para que las rutas compartan la misma
+// frontera de seguridad.
 export function createApp() {
   const app = express()
   const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) =>
     origin.trim(),
   )
 
+  // No publicamos la cabecera de tecnología y solo confiamos en proxies cuando el entorno lo
+  // indica.
   app.disable('x-powered-by')
   if (env.TRUST_PROXY_HOPS > 0) {
     app.set('trust proxy', env.TRUST_PROXY_HOPS)
   }
+  // Los controles comunes se ejecutan antes de los routers; el secreto del proxy no sustituye
+  // la sesión del usuario.
   app.use(helmet())
   app.use(hostingProxyGuard(env.SITES_BACKEND_TOKEN))
   app.use(
@@ -63,6 +72,7 @@ export function createApp() {
     }),
   )
 
+  // A partir de aquí montamos las rutas públicas y privadas bajo la misma versión de API.
   app.get('/api/v1', (_request, response) => {
     response.json({ name: 'Konea API', version: '0.1.0' })
   })
@@ -92,6 +102,8 @@ export function createApp() {
     response,
     _next,
   ) => {
+    // Los errores de negocio conservan su código y detalles públicos; los fallos inesperados se
+    // registran solo en el servidor.
     if (error instanceof ApiError) {
       response.status(error.status).json({
         error: {
@@ -107,6 +119,8 @@ export function createApp() {
       typeof error === 'object' &&
       error !== null &&
       'type' in error &&
+      // Un JSON que no puede leerse es un error de entrada, no una falla interna de la
+      // aplicación.
       error.type === 'entity.parse.failed'
     ) {
       response.status(400).json({
@@ -133,6 +147,8 @@ export function createApp() {
       return
     }
 
+    // El diagnóstico completo queda en el registro redactado; al cliente solo le devolvemos el
+    // error genérico.
     request.log.error({ err: error }, 'Unhandled request error')
 
     response.status(500).json({

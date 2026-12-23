@@ -5,6 +5,7 @@ const vm = require('node:vm')
 const { describe, it } = require('node:test')
 
 const source = readFileSync(path.join(__dirname, 'desktop.js'), 'utf8')
+// Extraemos la función del renderer real para comprobarla con dependencias controladas.
 function rendererFunction(name) {
   const match = source.match(
     new RegExp(
@@ -15,6 +16,7 @@ function rendererFunction(name) {
   return match[0]
 }
 
+// El mismo renderer recibe sobres del puente para comprobar cómo reconstruye los errores.
 function rendererWithEnvelope(envelope) {
   const context = vm.createContext({
     api: { test: async () => structuredClone(envelope) },
@@ -35,6 +37,7 @@ function rendererWithEnvelope(envelope) {
 }
 
 describe('FocusBuddy renderer API envelopes', () => {
+  // Los sobres válidos se desempaquetan sin inventar un cuerpo para logout.
   it('unwraps serializable successful data and preserves an empty logout result', async () => {
     const context = rendererWithEnvelope({
       ok: true,
@@ -47,6 +50,7 @@ describe('FocusBuddy renderer API envelopes', () => {
     assert.equal(await logout.callApi('test'), null)
   })
 
+  // El renderer reconstruye el error y reconoce el 401 después de serializarlo por el puente.
   it('reconstructs a local renderer Error with a recognized 401 after contextBridge serialization', async () => {
     const oldError = Object.assign(new Error('Sesión vencida.'), {
       status: 401,
@@ -71,6 +75,7 @@ describe('FocusBuddy renderer API envelopes', () => {
     })
   })
 
+  // Un conflicto o validación conserva sus detalles y no se confunde con una desconexión.
   it('preserves 409 conflicts and validation fields instead of confusing them with outages', async () => {
     const context = rendererWithEnvelope({
       ok: false,

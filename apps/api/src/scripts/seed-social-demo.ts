@@ -1,3 +1,6 @@
+// El seed social relaciona datos ficticios con imágenes atribuidas y comprueba que sus
+// identificadores no pertenezcan a otros registros.
+
 import { randomBytes } from 'node:crypto'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -37,6 +40,7 @@ const announcements = SOCIAL_DEMO_POSTS.filter(
   (post) => post.contentType === 'announcement',
 )
 
+// Este seed se detiene si el entorno o el host no corresponden al desarrollo local.
 function assertLocalDevelopmentDatabase() {
   if (env.UPLOAD_STORAGE !== 'filesystem') {
     throw new Error(
@@ -70,11 +74,14 @@ function assertLocalDevelopmentDatabase() {
   }
 }
 
+// La fecha de cada publicación se resuelve desde la referencia definida en los datos del
+// escenario.
 function createdAtForPost(post: SocialDemoPost, seededAt: Date) {
   if (post.publishedAt) return new Date(post.publishedAt)
   return new Date(seededAt.getTime() - (post.ageHours ?? 0) * 60 * 60 * 1_000)
 }
 
+// Convertimos el nombre controlado de la imagen en la ruta de archivos que sirve Konea.
 function uploadUrl(
   assets: Map<SocialDemoMediaKey, ResolvedSocialDemoAsset>,
   key: SocialDemoMediaKey | undefined | null,
@@ -85,6 +92,8 @@ function uploadUrl(
   return `/api/v1/uploads/files/${asset.storedName}`
 }
 
+// Antes de reutilizar un identificador, comprobamos que el registro no pertenezca a contenido
+// ajeno a la demo.
 async function assertReservedIdentifiersAreSafe(
   assets: Map<SocialDemoMediaKey, ResolvedSocialDemoAsset>,
 ) {
@@ -227,6 +236,8 @@ async function assertReservedIdentifiersAreSafe(
   }
 }
 
+// Copiamos los archivos atribuidos al almacenamiento de cargas sin alterar las imágenes de
+// origen.
 async function copyAssetsToUploadDirectory(
   assets: Map<SocialDemoMediaKey, ResolvedSocialDemoAsset>,
 ) {
@@ -238,6 +249,8 @@ async function copyAssetsToUploadDirectory(
   )
 }
 
+// Registramos las imágenes del escenario con su propietario para que pasen por la misma
+// autorización que las otras cargas.
 async function upsertDemoUploads(
   transaction: DemoTransaction,
   assets: Map<SocialDemoMediaKey, ResolvedSocialDemoAsset>,
@@ -268,6 +281,8 @@ async function upsertDemoUploads(
   }
 }
 
+// Completamos las imágenes de los avisos del escenario manteniendo su relación con la
+// publicación correspondiente.
 async function syncAnnouncementImages(
   transaction: DemoTransaction,
   assets: Map<SocialDemoMediaKey, ResolvedSocialDemoAsset>,
@@ -293,6 +308,8 @@ async function syncAnnouncementImages(
   }
 }
 
+// Validamos el conjunto y preparamos perfiles, publicaciones y reacciones de forma
+// reproducible.
 export async function seedSocialDemo({ announcementImagesOnly = false } = {}) {
   assertLocalDevelopmentDatabase()
   assertValidSocialDemoData()

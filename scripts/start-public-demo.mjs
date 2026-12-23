@@ -1,3 +1,5 @@
+// Coordina la demo temporal: datos ficticios, servidor compilado y túnel de Cloudflare.
+// Su estado y credenciales se guardan fuera de Git, en la carpeta privada de la demo.
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, openSync } from 'node:fs'
@@ -6,6 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { get as httpGet } from 'node:http'
 
+// Los nombres, puertos y archivos de estado identifican los recursos propios de esta demo.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LOCAL = join(ROOT, '.local', 'public-demo')
 const STATUS_FILE = join(LOCAL, 'status.json')
@@ -37,14 +40,17 @@ let apiSpawnError = false
 const cancellation = new AbortController()
 let state = { runId, supervisorPid: process.pid, running: false, stage }
 
+// Una cancelación detiene también los pasos pendientes de preparación.
 function assertContinuing() {
   if (stopping) throw new Error('Se cancelo la preparacion de la demostracion.')
 }
 
+// Revisamos tanto el código de salida como una posible señal de terminación.
 function isExited(child) {
   return child.exitCode !== null || child.signalCode !== null
 }
 
+// La existencia de un PID se consulta sin detener el proceso que lo utiliza.
 function processExists(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false
   try {
@@ -55,14 +61,16 @@ function processExists(pid) {
   }
 }
 
+// Los mensajes públicos ocultan URLs de conexión y claves que puedan venir de un comando fallido.
 function sanitizeError(error) {
-  // Errors may contain command output: never print connection URLs, headers or credentials.
+  // Un error puede contener la salida de un comando; quitamos conexiones y claves antes de mostrarlo.
   return String(error instanceof Error ? error.message : error)
     .replace(/postgres(?:ql)?:\/\/\S+/gi, '[conexion privada]')
     .replace(/sk-[A-Za-z0-9_-]+/g, '[clave privada]')
     .split(/\r?\n/)[0]
 }
 
+// El estado en disco permite consultar qué etapa está ejecutando este supervisor.
 async function progress(message) {
   assertContinuing()
   stage = message
@@ -71,6 +79,7 @@ async function progress(message) {
   console.log(message)
 }
 
+// Cada comando conserva su salida para diagnóstico y responde a la cancelación del supervisor.
 function command(binary, commandArgs, options = {}) {
   assertContinuing()
   return new Promise((done, fail) => {
@@ -110,10 +119,12 @@ function command(binary, commandArgs, options = {}) {
   })
 }
 
+// Los procesos Node de esta demo comparten la misma opción de ejecución estable del iniciador.
 function node(commandArgs, options = {}) {
   return command(process.execPath, ['--no-maglev', ...commandArgs], options)
 }
 
+// Usamos el npm instalado junto a Node para no depender de un ejecutable distinto en el PATH.
 function npm(commandArgs, environment) {
   const npmCli = join(
     dirname(process.execPath),
@@ -129,6 +140,7 @@ function npm(commandArgs, environment) {
   return node([npmCli, ...commandArgs], { env: environment })
 }
 
+// La demo reconoce su propio contenedor y rechaza reutilizar otro con el mismo nombre.
 async function ensureDatabase(settings) {
   await progress(
     'Preparando PostgreSQL exclusivo de demostracion (sin tocar tu base actual)',
@@ -182,7 +194,7 @@ async function ensureDatabase(settings) {
   try {
     existing = JSON.parse(await command('docker', ['inspect', CONTAINER]))[0]
   } catch {
-    /* New container. */
+    /* Todavía no existe un contenedor de esta demo. */
   }
   if (existing) {
     const bindings = existing.HostConfig.PortBindings?.['5432/tcp'] ?? []
@@ -247,6 +259,7 @@ async function ensureDatabase(settings) {
   )
 }
 
+// El ejecutable del túnel debe coincidir con la versión y el hash fijados antes de ejecutarlo.
 async function cloudflared() {
   if (process.platform !== 'win32' || process.arch !== 'x64')
     throw new Error('Este iniciador de demo requiere Windows x64.')
@@ -281,6 +294,7 @@ async function cloudflared() {
   return binary
 }
 
+// Esperamos el enlace temporal y conservamos el diagnóstico del túnel en la carpeta privada.
 async function startTunnel(binary) {
   await progress(
     'Creando enlace temporal de Cloudflare (el servidor permanece cerrado hasta validar su configuracion)',
@@ -324,7 +338,7 @@ async function startTunnel(binary) {
     )
     let received = ''
     const inspect = (chunk) => {
-      // Cloudflared output has no application credentials. Keep it outside Git.
+      // El diagnóstico del túnel se conserva en la carpeta local, fuera del repositorio publicado.
       received += chunk.toString()
       const found = received.match(
         /https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*\.trycloudflare\.com\b/,
@@ -345,7 +359,7 @@ async function startTunnel(binary) {
       fail(new Error('Cloudflare termino antes de estar disponible.'))
     })
   })
-  // Drain output into a private diagnostic log; do not retain an unbounded buffer.
+  // A partir de aquí enviamos la salida al log para no acumularla sin límite en memoria.
   tunnelProcess.stdout.removeAllListeners('data')
   tunnelProcess.stderr.removeAllListeners('data')
   const fs = await import('node:fs')
@@ -355,6 +369,7 @@ async function startTunnel(binary) {
   return origin
 }
 
+// Primero pedimos una salida normal; si el proceso propio no responde, completamos su terminación.
 async function stopChild(child) {
   if (!child || isExited(child)) return
   child.kill('SIGTERM')
@@ -363,9 +378,10 @@ async function stopChild(child) {
   if (!isExited(child)) child.kill('SIGKILL')
 }
 
+// La sonda local reproduce el host público y su acceso protegido sin abrir otra ruta de entrada.
 function localHealth(origin, authorization) {
-  // Node fetch intentionally ignores a custom Host header. Use HTTP directly
-  // for this loopback-only probe without weakening the public host allowlist.
+  // Esta sonda necesita un Host concreto; usamos HTTP directamente en loopback
+  // para comprobarlo sin ampliar los hosts admitidos por el servidor público.
   return new Promise((done) => {
     const request = httpGet(
       `http://127.0.0.1:${APP_PORT}/api/v1/health`,
@@ -390,6 +406,7 @@ function localHealth(origin, authorization) {
   })
 }
 
+// El cierre es compartido por señales, errores y solicitudes del usuario para no ejecutarlo varias veces.
 async function shutdown() {
   if (shutdownPromise) return shutdownPromise
   stopping = true
@@ -409,6 +426,7 @@ async function shutdown() {
   return shutdownPromise
 }
 
+// Preparamos datos y servicios de la demo antes de anunciar un enlace que ya haya pasado las comprobaciones.
 async function run() {
   const version = process.versions.node.split('.').map(Number)
   if (version[0] < 22 || (version[0] === 22 && version[1] < 12))
@@ -420,7 +438,7 @@ async function run() {
       throw new Error(
         'Ya existe un iniciador de demo activo. Usa detener-demo.bat antes de reiniciarlo.',
       )
-    // Recover only our exact lock after a confirmed dead supervisor; never kill a stale PID.
+    // Recuperamos nuestro bloqueo solo si su supervisor ya terminó; un PID antiguo no autoriza a matar procesos.
     await unlink(LOCK_FILE)
   }
   try {
@@ -442,7 +460,7 @@ async function run() {
       const request = await readJson(STOP_FILE)
       if (request.runId === runId) await shutdown()
     } catch {
-      /* No request yet. */
+      /* Aún no hay una solicitud de detención para esta ejecución. */
     }
   }, 1000)
   stopWatcher.unref()
@@ -459,6 +477,7 @@ async function run() {
     }
     const { config: loadDotEnv } = await import('dotenv')
     loadDotEnv({ path: join(ROOT, '.env'), quiet: true })
+    // Cada demo conserva sus credenciales locales; una nueva configuración las genera al azar.
     let settings
     if (existsSync(CONFIG_FILE)) settings = await readJson(CONFIG_FILE)
     else {
@@ -490,6 +509,7 @@ async function run() {
       throw new Error(
         'La IA configurada requiere una clave en tu .env local. No se publico nada.',
       )
+    // Las migraciones y los fixtures reciben la conexión exclusiva de la demo, separada de la base personal.
     const environment = {
       ...process.env,
       DATABASE_URL: databaseUrl,
@@ -523,6 +543,7 @@ async function run() {
       VITE_API_URL: '/api/v1',
       OPENAI_API_KEY: '',
     })
+    // El túnel usa un servidor compilado en loopback; comprobamos antes que su puerto esté libre.
     const binary = await cloudflared()
     const { createServer } = await import('node:net')
     await new Promise((done, fail) => {
@@ -578,7 +599,7 @@ async function run() {
       try {
         if (await localHealth(origin, basicAuth)) break
       } catch {
-        /* Process still starting. */
+        /* El servidor todavía puede estar arrancando. */
       }
       if (attempt >= 60)
         throw new Error(
@@ -586,7 +607,7 @@ async function run() {
         )
       await pause(500)
     }
-    // Fail closed if the public route bypasses the outer gate or the SPA cannot load.
+    // El enlace solo se anuncia después de comprobar el acceso protegido y la carga de la aplicación.
     await progress('Esperando la publicacion DNS del enlace de Cloudflare')
     const dnsDeadline = Date.now() + 45_000
     while (Date.now() < dnsDeadline) {
@@ -606,11 +627,11 @@ async function run() {
         )
           break
       } catch {
-        /* New hostnames may need time to propagate. */
+        /* El nombre del túnel puede tardar un poco en aparecer en DNS. */
       }
       await pause(1000)
     }
-    // A blocked DNS-over-HTTPS service must not prevent the normal HTTPS probe.
+    // Si falla esta consulta DNS, todavía comprobamos el enlace por HTTPS.
     let publicReady = false
     for (let attempt = 0; attempt < 90; attempt += 1) {
       assertContinuing()
@@ -631,7 +652,7 @@ async function run() {
           break
         }
       } catch {
-        /* DNS/edge warm-up. */
+        /* Seguimos esperando mientras DNS y el acceso del túnel se estabilizan. */
       }
       await pause(1000)
     }
@@ -639,6 +660,7 @@ async function run() {
       throw new Error(
         'La comprobacion HTTPS publica no paso. El enlace se cerrara por seguridad.',
       )
+    // Las claves de acceso quedan en un archivo privado para compartirlas solo con los invitados.
     const accessFile = join(LOCAL, 'accesos.txt')
     await writeFile(
       accessFile,
@@ -678,6 +700,7 @@ async function run() {
     console.log(`Enlace: ${origin}`)
     console.log(`Credenciales locales: ${accessFile}`)
     console.log('Para cerrar: detener-demo.bat o Ctrl+C en esta ventana.')
+    // La demo se cierra si termina cualquiera de sus procesos o llega una solicitud para esta ejecución.
     while (!stopping) {
       if (apiSpawnError || isExited(apiProcess) || isExited(tunnelProcess))
         throw new Error(
@@ -690,7 +713,7 @@ async function run() {
           break
         }
       } catch {
-        /* No stop requested. */
+        /* La demo continúa mientras no llegue una solicitud de cierre. */
       }
       await pause(1000)
     }
@@ -705,6 +728,7 @@ async function run() {
   }
 }
 
+// La consola permite consultar, detener o iniciar la demo que identifica su archivo de estado.
 async function main() {
   if (args.has('--stop')) {
     if (!existsSync(STATUS_FILE)) {

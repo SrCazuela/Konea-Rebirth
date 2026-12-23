@@ -1,3 +1,6 @@
+// El feed combina visibilidad, moderación y propiedad antes de permitir publicar, comentar o
+// reaccionar.
+
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -27,6 +30,7 @@ import { ensureLocallyAppropriate } from '../services/content-moderation.js'
 import { createNotification } from '../services/notification-service.js'
 import { requireOwnedLocalUpload } from '../services/upload-service.js'
 
+// Validamos audiencia, contenido e imágenes antes de pasar a las reglas de publicación.
 const createPostSchema = z.strictObject({
   content: z.string().trim().min(1).max(2_000),
   contentType: z.enum(['announcement', 'community']).default('community'),
@@ -34,11 +38,13 @@ const createPostSchema = z.strictObject({
   imageUrl: httpOrLocalUploadUrlSchema.optional(),
 })
 
+// El comentario conserva sus límites de texto y una referencia opcional al comentario padre.
 const createCommentSchema = z.strictObject({
   content: z.string().trim().min(1).max(1_000),
   parentCommentId: z.string().uuid().optional(),
 })
 
+// La edición del comentario admite solo el contenido previsto por la ruta.
 const updateCommentSchema = z.strictObject({
   content: z.string().trim().min(1).max(1_000),
 })
@@ -47,12 +53,15 @@ export const postsRouter = Router()
 
 postsRouter.use(requireAuthentication)
 
+// Aplicamos filtros y paginación sin saltarnos la visibilidad del feed.
 postsRouter.get('/', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const feedPosts = await getFeedPosts(currentUser)
   response.json({ posts: feedPosts })
 })
 
+// La publicación pasa por validación, reglas de contenido, permisos de anuncio y propiedad de
+// sus imágenes.
 postsRouter.post('/', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(createPostSchema, request.body)
@@ -95,6 +104,7 @@ postsRouter.post('/', async (request, response) => {
   response.status(201).json({ post })
 })
 
+// El detalle usa las mismas reglas de lectura que el listado.
 postsRouter.get('/:postId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -107,6 +117,7 @@ postsRouter.get('/:postId', async (request, response) => {
   response.json({ post })
 })
 
+// El servidor comprueba quién puede eliminar esta publicación.
 postsRouter.delete('/:postId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -155,6 +166,7 @@ postsRouter.delete('/:postId', async (request, response) => {
   response.status(204).send()
 })
 
+// El Me gusta se agrega sobre una publicación accesible y no se duplica por reintentar.
 postsRouter.post('/:postId/likes', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -185,6 +197,7 @@ postsRouter.post('/:postId/likes', async (request, response) => {
   response.json({ liked: true, likeCount: await getLikeCount(postId) })
 })
 
+// La cuenta retira su propia reacción sin tocar las de otros usuarios.
 postsRouter.delete('/:postId/likes', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -203,6 +216,7 @@ postsRouter.delete('/:postId/likes', async (request, response) => {
   response.json({ liked: false, likeCount: await getLikeCount(postId) })
 })
 
+// Los comentarios solo se listan después de autorizar la lectura de su publicación.
 postsRouter.get('/:postId/comments', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -244,6 +258,8 @@ postsRouter.get('/:postId/comments', async (request, response) => {
   })
 })
 
+// El comentario y sus avisos respetan la publicación y, si corresponde, el comentario al que
+// responde.
 postsRouter.post('/:postId/comments', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -342,6 +358,8 @@ postsRouter.post('/:postId/comments', async (request, response) => {
   })
 })
 
+// La edición no permite mover un comentario entre publicaciones ni editar uno ajeno sin
+// permiso.
 postsRouter.patch('/:postId/comments/:commentId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)
@@ -391,6 +409,7 @@ postsRouter.patch('/:postId/comments/:commentId', async (request, response) => {
   })
 })
 
+// Comprobamos publicación, comentario y permisos antes de retirar el contenido.
 postsRouter.delete(
   '/:postId/comments/:commentId',
   async (request, response) => {
@@ -421,6 +440,7 @@ postsRouter.delete(
   },
 )
 
+// Actualizamos el contador únicamente después de comprobar que la publicación se puede ver.
 postsRouter.post('/:postId/shares', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)

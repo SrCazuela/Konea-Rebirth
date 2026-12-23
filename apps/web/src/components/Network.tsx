@@ -1,3 +1,5 @@
+// La navegación de conexiones permite pasar del listado al perfil y regresar conservando el contexto.
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { KoneaUser } from '../api/auth'
 import {
@@ -30,10 +32,12 @@ const monthFormatter = new Intl.DateTimeFormat('es-CL', {
   year: 'numeric',
 })
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
+// Las iniciales sirven de reemplazo cuando el perfil todavía no tiene foto.
 function initials(name: string) {
   return name
     .trim()
@@ -43,6 +47,7 @@ function initials(name: string) {
     .join('')
 }
 
+// Convertimos la fecha recibida de la API antes de mostrarla al usuario.
 function formatDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -50,12 +55,14 @@ function formatDate(value: string) {
     : dateFormatter.format(date)
 }
 
+// La formación y los proyectos necesitan mes y año, sin inventar un día concreto.
 function formatMonth(value: string | null) {
   if (!value) return null
   const date = new Date(`${value}-01T12:00:00`)
   return Number.isNaN(date.getTime()) ? value : monthFormatter.format(date)
 }
 
+// Los valores internos del rol se traducen a etiquetas legibles en la interfaz.
 function roleLabel(role: PublicUserRole) {
   const labels: Record<PublicUserRole, string> = {
     student: 'Estudiante',
@@ -66,6 +73,7 @@ function roleLabel(role: PublicUserRole) {
   return labels[role]
 }
 
+// Las tarjetas y el perfil reutilizan la foto o sus iniciales con un tamaño coherente.
 function NetworkAvatar({
   user,
   size = 'medium',
@@ -90,6 +98,7 @@ function NetworkAvatar({
   )
 }
 
+// El dibujo acompaña la búsqueda sin añadir otro punto de foco.
 function SearchIcon() {
   return (
     <svg
@@ -107,6 +116,7 @@ function SearchIcon() {
   )
 }
 
+// La flecha señala la navegación de regreso al listado de conexiones.
 function ArrowIcon() {
   return (
     <svg
@@ -124,6 +134,7 @@ function ArrowIcon() {
   )
 }
 
+// El botón refleja el estado de la relación sin revelar intenciones ajenas no correspondidas.
 function ConnectionButton({
   person,
   busy,
@@ -157,6 +168,7 @@ function ConnectionButton({
   )
 }
 
+// La tarjeta resume identidad y acciones disponibles para una conexión.
 function ConnectionCard({
   person,
   onOpen,
@@ -219,6 +231,7 @@ function ConnectionCard({
   )
 }
 
+// Las publicaciones del perfil se muestran con su fecha y contenido autorizado.
 function PublicPost({ post }: { post: Post }) {
   return (
     <article className="network-public-post">
@@ -241,6 +254,7 @@ function PublicPost({ post }: { post: Post }) {
   )
 }
 
+// La trayectoria reúne formación, proyectos y logros, con un estado vacío cuando aún faltan datos.
 function Portfolio({ person }: { person: PublicUser }) {
   const hasPortfolio =
     person.education.length ||
@@ -361,6 +375,7 @@ function Portfolio({ person }: { person: PublicUser }) {
   )
 }
 
+// La portada combina identidad, portafolio y actividad con las acciones permitidas para esa relación.
 function PublicProfile({
   person,
   posts,
@@ -465,6 +480,7 @@ function PublicProfile({
                 </p>
               )}
             </div>
+            {/* Las cifras de actividad se agrupan junto a la descripción del perfil. */}
             <dl
               className="network-profile-stats"
               aria-label="Resumen del perfil"
@@ -508,6 +524,7 @@ function PublicProfile({
   )
 }
 
+// La lista de conexiones y el perfil seleccionado comparten navegación y estado de carga.
 export function Network({
   currentUser,
   initialUserId = null,
@@ -530,6 +547,7 @@ export function Network({
   const [profileError, setProfileError] = useState('')
   const latestSearchRequestRef = useRef(0)
 
+  // La versión de búsqueda descarta las respuestas que lleguen después de cambiar el texto.
   const loadConnections = useCallback(
     async (search: string, requestId: number) => {
       try {
@@ -546,6 +564,7 @@ export function Network({
     [],
   )
 
+  // El pequeño retraso evita consultar por cada tecla y se suspende mientras hay un perfil abierto.
   useEffect(() => {
     if (selectedUserId) {
       latestSearchRequestRef.current += 1
@@ -567,6 +586,7 @@ export function Network({
     }
   }, [loadConnections, query, selectedUserId])
 
+  // Una respuesta de un perfil anterior se ignora si el usuario ya navegó a otro.
   useEffect(() => {
     if (!selectedUserId) return
     let cancelled = false
@@ -592,7 +612,9 @@ export function Network({
     }
   }, [selectedUserId])
 
+  // El estado confirmado de la relación se refleja tanto en la lista como en el perfil abierto.
   const updatePerson = (userId: string, status: ConnectionStatus) => {
+    // Actualizamos únicamente a la persona cuya relación cambió.
     const update = (person: PublicUser) =>
       person.id === userId ? { ...person, connectionStatus: status } : person
     setPeople((current) =>
@@ -603,6 +625,7 @@ export function Network({
     setSelectedUser((current) => (current ? update(current) : current))
   }
 
+  // Cada acción de conexión espera al servidor y pide confirmación antes de romper una relación existente.
   const changeConnection = async (person: PublicUser) => {
     if (person.isMe || busyUserId) return
     if (
@@ -641,6 +664,7 @@ export function Network({
     }
   }
 
+  // Limpiamos el perfil anterior para no mostrar sus datos mientras llega la nueva persona.
   const openProfile = (userId: string) => {
     setSelectedUserId(userId)
     setSelectedUser(null)
@@ -652,6 +676,7 @@ export function Network({
     window.scrollTo({ top: 0, behavior: portalScrollBehavior() })
   }
 
+  // Al volver al listado se reinicia la búsqueda de conexiones sin conservar un perfil a medias.
   const closeProfile = () => {
     setSelectedUserId(null)
     setSelectedUser(null)
@@ -714,6 +739,7 @@ export function Network({
           <strong>@{currentUser.username}</strong>
         </div>
       </section>
+      {/* La búsqueda conserva espacio para escribir y reconocer su función. */}
       <label className="network-search">
         <span className="network-sr-only">Buscar entre mis conexiones</span>
         <SearchIcon />

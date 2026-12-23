@@ -1,3 +1,4 @@
+/* La paleta y las medidas comunes mantienen la identidad de Konea en todas las vistas del escritorio. */
 :root {
   color-scheme: light;
   font-family:
@@ -43,6 +44,7 @@ html {
   background: #f6f3f8;
 }
 
+/* El fondo acompaña las tarjetas sin necesitar imágenes externas. */
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -70,6 +72,7 @@ input {
   color: inherit;
 }
 
+/* Los controles y paneles conservan una señal de foco clara al usar el teclado. */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -78,10 +81,12 @@ select:focus-visible,
   outline-offset: 2px;
 }
 
+/* El atributo hidden debe prevalecer frente a las rejillas y bloques de cada componente. */
 [hidden] {
   display: none !important;
 }
 
+/* Las etiquetas siguen disponibles para lectores de pantalla aunque no ocupen espacio visual. */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -93,10 +98,12 @@ select:focus-visible,
   border: 0;
 }
 
+/* La estructura separa la navegación del contenido que puede desplazarse. */
 .desktop-shell {
   min-height: 100vh;
 }
 
+/* La barra lateral mantiene accesos y cuenta a mano sin depender del panel abierto. */
 .sidebar {
   position: fixed;
   z-index: 20;
@@ -116,6 +123,7 @@ select:focus-visible,
   box-shadow: 12px 0 35px rgb(44 24 54 / 10%);
 }
 
+/* La marca y su descripción se alinean con el resto de la navegación. */
 .brand-block {
   min-width: 0;
   padding: 2px 8px 22px;
@@ -124,6 +132,7 @@ select:focus-visible,
   gap: 11px;
 }
 
+/* Los distintos lugares del logo comparten el mismo ajuste de imagen. */
 .brand-mark,
 .startup-mark,
 .account-mark {
@@ -159,6 +168,7 @@ select:focus-visible,
   font-size: 0.68rem;
 }
 
+/* Las secciones se presentan como pestañas y conservan estados de selección distinguibles. */
 .primary-nav {
   display: grid;
   gap: 6px;
@@ -185,6 +195,7 @@ select:focus-visible,
     transform 150ms ease;
 }
 
+/* El paso del mouse y la sección activa tienen señales distintas. */
 .nav-button:hover {
   color: #fff;
   background: rgb(255 255 255 / 7%);
@@ -214,6 +225,7 @@ select:focus-visible,
   background: #f2e8fa;
 }
 
+/* La nota de estudio ocupa el espacio libre sin desplazar los accesos principales. */
 .sidebar-tip {
   margin: auto 3px 15px;
   padding: 14px;
@@ -243,6 +255,7 @@ select:focus-visible,
   font-size: 0.66rem;
 }
 
+/* El resumen de cuenta se apoya al pie y admite nombres largos sin desbordarse. */
 .sidebar-account {
   min-width: 0;
   padding: 13px 8px 0;
@@ -252,6 +265,7 @@ select:focus-visible,
   border-top: 1px solid rgb(255 255 255 / 10%);
 }
 
+/* La cuenta sin foto conserva una marca de iniciales con el mismo tamaño reservado. */
 .sidebar-avatar {
   width: 34px;
   height: 34px;
@@ -281,6 +295,7 @@ select:focus-visible,
   font-size: 0.58rem;
 }
 
+/* El contenido principal toma el espacio restante y limita el ancho del área de lectura. */
 .main-shell {
   width: calc(100% - 238px);
   min-width: 0;
@@ -289,6 +304,7 @@ select:focus-visible,
   padding: 0 clamp(20px, 3.3vw, 50px) 48px;
 }
 
+/* Título, estado de conexión y actualización se alinean sin mezclarse con las tarjetas. */
 .topbar {
   position: sticky;
   z-index: 10;
@@ -316,6 +332,7 @@ select:focus-visible,
   font-size: clamp(1.25rem, 2.1vw, 1.72rem);
 }
 
+/* Las etiquetas cortas orientan la lectura sin competir con los títulos. */
 .eyebrow {
   color: var(--purple-600);
   font-size: 0.61rem;
@@ -330,6 +347,7 @@ select:focus-visible,
   gap: 9px;
 }
 
+/* El estado de conexión conserva texto además del indicador de color. */
 .connection-pill {
   min-height: 34px;
   padding: 7px 11px;
@@ -358,6 +376,7 @@ select:focus-visible,
   box-shadow: 0 0 0 3px rgb(49 168 114 / 14%);
 }
 
+/* Los estados incompleto y desconectado se distinguen de una sincronización correcta. */
 .connection-pill[data-state='degraded'] {
   color: #8c641c;
   border-color: #eddbb7;
@@ -375,6 +394,7 @@ select:focus-visible,
   box-shadow: 0 0 0 3px rgb(202 81 103 / 14%);
 }
 
+/* La acción compacta mantiene un área pulsable mayor que el propio icono. */
 .icon-button {
   width: 34px;
   height: 34px;
@@ -399,6 +419,7 @@ select:focus-visible,
   opacity: 0.5;
 }
 
+/* Los avisos del bloque usan el mismo lugar para evitar desplazar toda la interfaz. */
 .global-feedback {
   max-width: 1160px;
   margin: 0 auto 14px;
@@ -411,6 +432,7 @@ select:focus-visible,
   line-height: 1.5;
 }
 
+/* El tono acompaña el mensaje de éxito, advertencia o error; no lo sustituye. */
 .global-feedback[data-tone='success'] {
   color: #246c50;
   border-color: #c5e5d8;
@@ -429,11 +451,13 @@ select:focus-visible,
   background: #fff1f4;
 }
 
+/* Cada pestaña organiza su contenido como un bloque independiente. */
 .tab-panel {
   width: min(100%, 1160px);
   margin: 0 auto;
 }
 
+/* La sesión y su compañero comparten fila cuando hay suficiente espacio. */
 .study-layout {
   min-height: 520px;
   display: grid;
@@ -445,6 +469,7 @@ select:focus-visible,
   box-shadow: var(--shadow-lg);
 }
 
+/* La tarjeta reserva una altura estable para alternar formulario y temporizador. */
 .session-card {
   min-width: 0;
   padding: clamp(22px, 3vw, 34px);
@@ -467,6 +492,7 @@ select:focus-visible,
   font-size: 0.69rem;
 }
 
+/* Los cinco métodos pueden compararse antes de empezar un bloque real. */
 .method-grid {
   margin: 22px 0 0;
   padding: 0;
@@ -476,6 +502,7 @@ select:focus-visible,
   border: 0;
 }
 
+/* La tarjeta completa permite elegir un método, manteniendo el radio como control real. */
 .method-option {
   position: relative;
   min-width: 0;
@@ -501,12 +528,14 @@ select:focus-visible,
   box-shadow: 0 9px 22px rgb(74 43 89 / 8%);
 }
 
+/* La selección conserva su señal visual incluso al retirar el mouse. */
 .method-option:has(input:checked) {
   border-color: #a176c1;
   background: var(--purple-50);
   box-shadow: inset 0 0 0 1px rgb(116 64 163 / 10%);
 }
 
+/* El foco del radio resalta toda la tarjeta al navegar con teclado. */
 .method-option:has(input:focus-visible) {
   outline: 3px solid rgb(116 64 163 / 25%);
   outline-offset: 2px;
@@ -518,6 +547,7 @@ select:focus-visible,
   pointer-events: none;
 }
 
+/* El indicador acompaña la elección sin reemplazar al radio del formulario. */
 .method-check {
   width: 16px;
   height: 16px;
@@ -549,6 +579,7 @@ select:focus-visible,
   line-height: 1.38;
 }
 
+/* Los tiempos personalizados y las referencias académicas comparten una rejilla de campos. */
 .custom-times,
 .session-fields {
   display: grid;
@@ -556,6 +587,7 @@ select:focus-visible,
   gap: 12px;
 }
 
+/* Los tiempos propios se separan de los valores predefinidos del método. */
 .custom-times {
   margin-top: 14px;
   padding: 14px;
@@ -584,6 +616,7 @@ select:focus-visible,
   font-weight: 550;
 }
 
+/* Entradas y selectores usan el mismo tamaño y tratamiento de bordes. */
 .custom-times input,
 .session-fields select,
 .login-card input,
@@ -600,6 +633,7 @@ select:focus-visible,
   font-size: 0.7rem;
 }
 
+/* El resumen previo y el botón de inicio quedan juntos para confirmar el ritmo elegido. */
 .session-preview {
   margin-top: 20px;
   padding-top: 18px;
@@ -610,6 +644,7 @@ select:focus-visible,
   border-top: 1px solid #eee8f1;
 }
 
+/* La duración y la pausa se leen como una sola propuesta de estudio. */
 .preview-copy {
   min-width: 0;
   display: flex;
@@ -651,6 +686,7 @@ select:focus-visible,
   font-size: 1rem;
 }
 
+/* Las acciones comparten una base y mantienen sus estados de interacción y espera. */
 .button {
   min-height: 41px;
   padding: 9px 15px;
@@ -678,6 +714,7 @@ select:focus-visible,
   opacity: 0.5;
 }
 
+/* El color diferencia la acción principal de las secundarias, destructivas o de cierre. */
 .button-primary {
   color: #fff;
   background: linear-gradient(135deg, #8752ad, #61347f);
@@ -711,6 +748,7 @@ select:focus-visible,
   width: 100%;
 }
 
+/* Cuando el bloque existe, el temporizador reemplaza al formulario de preparación. */
 .active-session {
   min-height: 450px;
   display: flex;
@@ -724,6 +762,7 @@ select:focus-visible,
   gap: 18px;
 }
 
+/* La etiqueta del bloque conserva un estado específico para la pausa. */
 .status-badge {
   flex: 0 0 auto;
   padding: 7px 10px;
@@ -739,6 +778,7 @@ select:focus-visible,
   background: var(--warning-soft);
 }
 
+/* El reloj tiene prioridad visual y números estables para que el cambio de segundos no mueva el texto. */
 .timer-block {
   margin: auto 0;
   padding: 27px 0 23px;
@@ -768,6 +808,7 @@ select:focus-visible,
   color: #2e8966;
 }
 
+/* Materia, método y pausa caben en etiquetas que pueden continuar en otra línea. */
 .session-meta {
   display: flex;
   flex-wrap: wrap;
@@ -784,6 +825,7 @@ select:focus-visible,
   font-weight: 720;
 }
 
+/* Llegar al tiempo previsto sugiere completar, pero no confirma la sesión automáticamente. */
 .completion-hint {
   max-width: 540px;
   margin: 16px auto 0;
@@ -796,6 +838,7 @@ select:focus-visible,
   text-align: center;
 }
 
+/* Las acciones del bloque se mantienen agrupadas junto al temporizador. */
 .session-controls {
   margin-top: 22px;
   display: flex;
@@ -803,6 +846,7 @@ select:focus-visible,
   gap: 8px;
 }
 
+/* El compañero ocupa su propia zona sin crear un fondo circular detrás del personaje. */
 .buddy-card {
   position: relative;
   min-width: 0;
@@ -814,17 +858,21 @@ select:focus-visible,
   background: linear-gradient(155deg, #f8f3fb 0%, #e9d9f3 100%);
 }
 
+/* La silueta se recorta dentro de su área y se transforma desde el apoyo inferior. */
 .avatar-character {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
   transform-origin: center bottom;
 }
 
+/* El flotado habitual del chibi se aplica después de su entrada. */
 .avatar-character[data-character='chibi'] {
   animation: buddy-float 3.2s ease-in-out infinite;
 }
 
+/* El búho utiliza una hoja de dibujos compartida entre sus estados. */
 .avatar-kuco {
   display: block;
   width: 100%;
@@ -837,6 +885,7 @@ select:focus-visible,
   user-select: none;
 }
 
+/* El contenedor define el recorte visible de los PNG originales. */
 .avatar-chibi {
   position: relative;
   display: block;
@@ -847,6 +896,7 @@ select:focus-visible,
   user-select: none;
 }
 
+/* Estos porcentajes alinean el lienzo grande con el mismo encuadre usado por la web. */
 .avatar-chibi__image {
   position: absolute;
   width: 120.134983%;
@@ -858,6 +908,43 @@ select:focus-visible,
   user-select: none;
 }
 
+/* La caída y el rebote usan una capa aparte para poder devolver el control al animador normal. */
+.avatar-entrance {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: center bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* La capa retirada no debe seguir ocupando espacio por sus reglas de display. */
+.avatar-entrance[hidden] {
+  display: none;
+}
+
+/* La pose completa se ajusta al área y se apoya abajo durante el efecto de compresión. */
+.avatar-entrance > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}
+
+/* Suspendemos el flotado mientras la entrada mueve y deforma al personaje. */
+.avatar-character[data-character='chibi'][data-entrance='playing'] {
+  animation: none;
+}
+
+/* No mostramos la pose normal antes de que termine la llegada del personaje. */
+.avatar-character[data-entrance='loading'] > .avatar-chibi,
+.avatar-character[data-entrance='playing'] > .avatar-chibi {
+  visibility: hidden;
+}
+
+/* La vista previa permite revisar las escenas disponibles sin iniciar una sesión. */
 .avatar-preview-card {
   grid-column: 1 / -1;
 }
@@ -877,6 +964,7 @@ select:focus-visible,
   outline: 3px solid rgb(116 64 163 / 25%);
   outline-offset: 2px;
 }
+/* Reservamos altura al personaje para que cambiar de escena no mueva los ajustes. */
 .avatar-preview-stage {
   display: grid;
   place-items: center;
@@ -896,11 +984,13 @@ select:focus-visible,
   line-height: 1.6;
 }
 
+/* Cada elección muestra solo el dibujo del personaje correspondiente. */
 .avatar-character[data-character='kuco'] .avatar-chibi,
 .avatar-character[data-character='chibi'] .avatar-kuco {
   display: none;
 }
 
+/* Las columnas de la hoja representan los frames del búho. */
 .avatar-character[data-frame='1'] .avatar-kuco {
   background-position-x: 33.333%;
 }
@@ -913,6 +1003,7 @@ select:focus-visible,
   background-position-x: 100%;
 }
 
+/* Las filas de la hoja corresponden a las distintas poses de actividad. */
 .avatar-character[data-mood='focus'] .avatar-kuco {
   background-position-y: 33.333%;
 }
@@ -926,6 +1017,7 @@ select:focus-visible,
   background-position-y: 100%;
 }
 
+/* La tarjeta principal fija un tamaño de presentación independiente de los ajustes de la mascota flotante. */
 .buddy-image {
   position: relative;
   z-index: 2;
@@ -937,6 +1029,7 @@ select:focus-visible,
   animation: none;
 }
 
+/* Las estrellas son decoración y dejan pasar las interacciones al contenido. */
 .buddy-spark {
   position: absolute;
   z-index: 3;
@@ -955,6 +1048,7 @@ select:focus-visible,
   font-size: 1.2rem;
 }
 
+/* La celebración añade un movimiento breve sin mantenerlo durante todo el estudio. */
 .buddy-card[data-mood='completed'] .buddy-spark {
   animation: buddy-spark 1.4s ease-out infinite;
 }
@@ -963,6 +1057,7 @@ select:focus-visible,
   animation-delay: 250ms;
 }
 
+/* El mensaje queda junto al avatar y conserva el ancho disponible para nombres y frases. */
 .buddy-message {
   position: relative;
   z-index: 4;
@@ -990,6 +1085,7 @@ select:focus-visible,
   line-height: 1.4;
 }
 
+/* Las tarjetas de cifras comparten una rejilla que luego se adapta a los anchos pequeños. */
 .quick-metrics,
 .metric-grid {
   display: grid;
@@ -1001,6 +1097,7 @@ select:focus-visible,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/* Métricas, gráficos, ajustes y cuenta mantienen superficies y bordes consistentes. */
 .quick-metrics article,
 .metric-grid article,
 .data-card,
@@ -1043,6 +1140,7 @@ select:focus-visible,
   font-size: 0.54rem;
 }
 
+/* Los encabezados permiten colocar una acción secundaria sin mezclarla con los datos. */
 .section-heading {
   margin-bottom: 18px;
   display: flex;
@@ -1065,6 +1163,7 @@ select:focus-visible,
   grid-template-columns: repeat(5, minmax(125px, 1fr));
 }
 
+/* El progreso organiza los gráficos y el historial en columnas cuando la ventana lo permite. */
 .progress-grid {
   margin-top: 14px;
   display: grid;
@@ -1072,6 +1171,7 @@ select:focus-visible,
   gap: 14px;
 }
 
+/* Cada gráfico conserva su encabezado y su propio espacio de lectura. */
 .data-card {
   min-width: 0;
   padding: 19px;
@@ -1095,6 +1195,7 @@ select:focus-visible,
   font-size: 0.7rem;
 }
 
+/* Los siete días comparten una escala visual para comparar el tiempo acumulado. */
 .week-chart {
   height: 195px;
   padding-top: 23px;
@@ -1118,6 +1219,7 @@ select:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
+/* La altura de cada barra la define el resumen; el estilo solo aporta su apariencia. */
 .week-bar i {
   width: min(100%, 30px);
   height: var(--bar-height, 2%);
@@ -1135,6 +1237,7 @@ select:focus-visible,
   text-transform: capitalize;
 }
 
+/* Las asignaturas se comparan con barras horizontales y duraciones escritas. */
 .course-chart {
   margin-top: 20px;
   display: grid;
@@ -1169,6 +1272,7 @@ select:focus-visible,
   font-size: 0.54rem;
 }
 
+/* El fondo de la barra permite leer la proporción sin perder la etiqueta de la materia. */
 .course-track {
   height: 7px;
   overflow: hidden;
@@ -1184,6 +1288,7 @@ select:focus-visible,
   background: linear-gradient(90deg, #754a94, #b082cf);
 }
 
+/* El historial ocupa el ancho necesario para fechas, método, estado y duración. */
 .history-card {
   margin-top: 14px;
 }
@@ -1207,6 +1312,7 @@ select:focus-visible,
   border-top: 0;
 }
 
+/* La marca de cada fila acompaña visualmente si el bloque se completó o se canceló. */
 .history-mark {
   width: 29px;
   height: 29px;
@@ -1229,6 +1335,7 @@ select:focus-visible,
   background: #faecef;
 }
 
+/* Los textos largos del historial se ajustan sin desplazar la duración al exterior. */
 .history-copy {
   min-width: 0;
   display: grid;
@@ -1254,6 +1361,7 @@ select:focus-visible,
   font-weight: 760;
 }
 
+/* Cuando faltan datos mostramos una explicación en el mismo espacio del panel. */
 .empty-state,
 .empty-panel {
   min-height: 145px;
@@ -1283,6 +1391,7 @@ select:focus-visible,
   margin: 0;
 }
 
+/* Las preferencias se reparten en tarjetas según el espacio de la ventana. */
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1302,6 +1411,7 @@ select:focus-visible,
   gap: 11px;
 }
 
+/* Los iconos orientan cada grupo de ajustes sin sustituir sus títulos. */
 .settings-icon {
   width: 34px;
   height: 34px;
@@ -1325,6 +1435,7 @@ select:focus-visible,
   line-height: 1.45;
 }
 
+/* Cada ajuste conserva juntos su explicación y su control. */
 .switch-row,
 .select-row {
   position: relative;
@@ -1361,6 +1472,7 @@ select:focus-visible,
   line-height: 1.35;
 }
 
+/* El checkbox sigue siendo el control real aunque se dibuje como interruptor. */
 .switch-row input {
   position: absolute;
   right: 0;
@@ -1378,6 +1490,7 @@ select:focus-visible,
   transition: background-color 150ms ease;
 }
 
+/* El indicador del interruptor se desplaza dentro de su pista al cambiar la opción. */
 .switch-row i::after {
   position: absolute;
   width: 16px;
@@ -1399,6 +1512,7 @@ select:focus-visible,
   transform: translateX(16px);
 }
 
+/* La navegación por teclado mantiene visible el foco también en los interruptores. */
 .switch-row input:focus-visible + i {
   outline: 3px solid rgb(116 64 163 / 25%);
   outline-offset: 2px;
@@ -1409,6 +1523,7 @@ select:focus-visible,
   min-width: 112px;
 }
 
+/* Los detalles de cuenta y conexión se presentan como pares de nombre y valor. */
 .connection-card dl,
 .account-card dl {
   margin: 0;
@@ -1432,6 +1547,7 @@ select:focus-visible,
   font-size: 0.59rem;
 }
 
+/* Las direcciones largas se pueden partir para no ensanchar la ventana. */
 .connection-card dd,
 .account-card dd {
   max-width: 65%;
@@ -1450,6 +1566,7 @@ select:focus-visible,
   font-size: 0.62rem;
 }
 
+/* La cuenta alterna formulario y datos personales junto a su apoyo visual. */
 .account-layout {
   min-height: calc(100vh - 145px);
   display: grid;
@@ -1463,6 +1580,7 @@ select:focus-visible,
   box-shadow: var(--shadow-lg);
 }
 
+/* El ingreso y la cuenta conectada mantienen la misma anchura de lectura. */
 .login-card,
 .account-card {
   max-width: 560px;
@@ -1499,6 +1617,7 @@ select:focus-visible,
   min-height: 46px;
 }
 
+/* El error del ingreso ocupa su lugar dentro del formulario y conserva un contraste claro. */
 .form-error {
   margin: 0;
   padding: 9px 11px;
@@ -1508,6 +1627,7 @@ select:focus-visible,
   font-size: 0.62rem !important;
 }
 
+/* Foto, nombre y usuario se mantienen agrupados al mostrar la cuenta conectada. */
 .account-identity {
   margin-bottom: 18px;
   display: flex;
@@ -1545,6 +1665,7 @@ select:focus-visible,
   text-align: center;
 }
 
+/* Datos de cuenta y contraseña tienen secciones propias para no mezclar sus confirmaciones. */
 .account-edit-section {
   margin-top: 22px;
   padding-top: 18px;
@@ -1583,10 +1704,12 @@ select:focus-visible,
   font: inherit;
   font-weight: 400;
 }
+/* El foco de los campos de cuenta se distingue del borde normal. */
 .account-edit-section input:focus-visible {
   outline: 2px solid #9c6ac5;
   outline-offset: 2px;
 }
+/* El guardado muestra su resultado junto al formulario que lo originó. */
 .account-form-feedback {
   margin: 0;
   min-height: 1.5em;
@@ -1599,6 +1722,7 @@ select:focus-visible,
   color: #287354;
 }
 
+/* Completar un pendiente tiene una acción aparte del cierre del bloque de estudio. */
 .task-action {
   display: flex;
   align-items: center;
@@ -1617,6 +1741,7 @@ select:focus-visible,
   color: var(--muted);
 }
 
+/* La figura acompaña el ingreso sin alterar las validaciones ni interceptar controles. */
 .account-visual {
   position: relative;
   min-width: 0;
@@ -1634,6 +1759,7 @@ select:focus-visible,
   filter: drop-shadow(0 18px 14px rgb(65 37 78 / 14%));
 }
 
+/* La carga inicial cubre la interfaz hasta poder mostrar ingreso o cuenta. */
 .startup-overlay {
   position: fixed;
   z-index: 100;
@@ -1648,6 +1774,7 @@ select:focus-visible,
   transition: opacity 220ms ease;
 }
 
+/* La salida de la bienvenida es corta y termina retirando la capa desde JavaScript. */
 .startup-overlay.is-leaving {
   opacity: 0;
   pointer-events: none;
@@ -1666,6 +1793,7 @@ select:focus-visible,
   font-weight: 720;
 }
 
+/* El indicador usa solo bordes y rotación, sin descargar una imagen animada. */
 .spinner {
   width: 31px;
   height: 31px;
@@ -1675,12 +1803,14 @@ select:focus-visible,
   animation: spin 800ms linear infinite;
 }
 
+/* La carga gira de forma continua mientras se comprueba la conexión. */
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
 
+/* El chibi vuelve siempre a su apoyo después de cada oscilación suave. */
 @keyframes buddy-float {
   0%,
   100% {
@@ -1691,6 +1821,7 @@ select:focus-visible,
   }
 }
 
+/* Las estrellas de celebración combinan desplazamiento y desvanecimiento. */
 @keyframes buddy-spark {
   0% {
     transform: translateY(7px) scale(0.4) rotate(0);
@@ -1705,6 +1836,7 @@ select:focus-visible,
   }
 }
 
+/* En ventanas medianas reducimos el espacio entre métodos antes de reorganizar las tarjetas. */
 @media (max-width: 1100px) {
   .method-grid {
     grid-template-columns: repeat(3, minmax(105px, 1fr));
@@ -1719,6 +1851,7 @@ select:focus-visible,
   }
 }
 
+/* La navegación y los paneles se reorganizan para el modo compacto del escritorio. */
 @media (max-width: 860px) {
   .sidebar {
     position: sticky;
@@ -1836,6 +1969,7 @@ select:focus-visible,
   }
 }
 
+/* Los formularios y tarjetas pasan a una distribución más estrecha sin perder sus acciones. */
 @media (max-width: 600px) {
   .sidebar {
     grid-template-columns: 1fr;
@@ -1951,6 +2085,7 @@ select:focus-visible,
   }
 }
 
+/* El ancho mínimo compacto necesita recortar márgenes y ajustar controles largos. */
 @media (max-width: 410px) {
   .main-shell {
     padding-right: 10px;
@@ -2001,6 +2136,7 @@ select:focus-visible,
   }
 }
 
+/* La preferencia del sistema reduce las animaciones salvo que se eligiera expresamente movimiento completo. */
 @media (prefers-reduced-motion: reduce) {
   body:not([data-motion-preference='full']),
   body:not([data-motion-preference='full']) *,
@@ -2013,6 +2149,7 @@ select:focus-visible,
   }
 }
 
+/* La elección local de reducir movimiento también se aplica a pseudoelementos y transiciones. */
 body.reduce-motion *,
 body.reduce-motion *::before,
 body.reduce-motion *::after {

@@ -1,6 +1,7 @@
 ;(function initializeKoneaAvaParser(globalScope) {
   'use strict'
 
+  // La captura se limita al campus. Los selectores cubren las variantes visibles de Blackboard Ultra.
   const CAMPUS_HOST = 'campusvirtual.duoc.cl'
   const COURSE_SELECTORS = [
     '[data-course-id]',
@@ -9,6 +10,7 @@
     'a[href*="/ultra/courses/"]',
     'a[href*="listContent.jsp"][href*="course_id"]',
   ]
+  // Dentro de una tarjeta priorizamos nombres y encabezados, no todo su contenido.
   const COURSE_NAME_SELECTORS = [
     '[data-course-name]',
     '[class*="course-title" i]',
@@ -27,6 +29,7 @@
     '[id*="activity-stream" i]',
     '[class*="activity-stream" i]',
   ].join(',')
+  // Buscamos tarjetas y fechas tanto en el flujo como en el calendario.
   const ACTIVITY_SELECTORS = [
     '[data-activity-id]',
     '[data-testid*="activity" i]',
@@ -40,6 +43,7 @@
     '[class*="calendar-item" i]',
     'time[datetime]',
   ]
+  // Las novedades necesitan una búsqueda más amplia, pero siguen siendo solo información de lectura.
   const RECENT_ACTIVITY_SELECTORS = [
     ...ACTIVITY_SELECTORS,
     '[class*="activity" i] [class*="item" i]',
@@ -78,6 +82,7 @@
     'a[href]',
   ]
 
+  // Unificamos espacios y caracteres para comparar lo que AVA muestra en pantalla.
   function cleanText(value, maximum = 300) {
     return String(value || '')
       .normalize('NFKC')
@@ -86,6 +91,7 @@
       .slice(0, maximum)
   }
 
+  // La misma captura debe producir los mismos identificadores, aunque se importe otra vez.
   function stableId(prefix, value) {
     let hashA = 2166136261
     let hashB = 2246822507
@@ -97,6 +103,7 @@
     return `${prefix}_${(hashA >>> 0).toString(36)}${(hashB >>> 0).toString(36)}`
   }
 
+  // Conservamos enlaces del campus y quitamos credenciales, consultas y fragmentos de la captura.
   function safeCampusUrl(value, baseUrl) {
     try {
       const url = new URL(value || baseUrl, baseUrl)
@@ -111,9 +118,11 @@
     }
   }
 
+  // Leemos las fechas visibles que usa AVA y rechazamos días que el calendario corregiría solo.
   function parseDate(value) {
     const text = cleanText(value, 500)
     if (!text) return null
+    // Comprobamos la fecha ISO contra el calendario para no aceptar días inexistentes.
     if (/^\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/u.test(text)) {
       const isoDate = new Date(text)
       const [year, month, day] = text.slice(0, 10).split('-').map(Number)
@@ -128,6 +137,7 @@
       return null
     }
 
+    // AVA también escribe los meses en español y puede omitir la hora.
     const spanishMonthMatch = text.match(
       /\b(\d{1,2})\s+de\s+([a-záéíóúüñ.]+)\s+(?:de\s+)?(\d{4})(?:,?\s+(?:a\s+las\s+)?(\d{1,2}):(\d{2}))?/iu,
     )
@@ -187,6 +197,7 @@
       }
     }
 
+    // El formato día/mes/año se interpreta como fecha local y conserva la hora si aparece.
     const localMatch = text.match(
       /\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:,?\s+(?:a\s+las\s+)?(\d{1,2}):(\d{2}))?/iu,
     )
@@ -211,6 +222,7 @@
     return parsed.toISOString()
   }
 
+  // Código, sección y semestre salen del texto visible; lo que no aparezca queda vacío.
   function courseDetailsFromText(value) {
     const text = cleanText(value, 600)
     const codeMatch = text.match(
@@ -229,6 +241,7 @@
     }
   }
 
+  // Los elementos ocultos no forman parte de lo que el alumno decidió capturar.
   function isVisible(element) {
     if (
       !element ||
@@ -250,6 +263,7 @@
     return true
   }
 
+  // Buscamos el primer texto útil entre varias estructuras posibles de Blackboard.
   function firstText(element, selectors, maximum = 300) {
     for (const selector of selectors) {
       const candidate = element.matches?.(selector)
@@ -266,6 +280,7 @@
     return ''
   }
 
+  // Un mismo elemento puede coincidir con varios selectores; lo devolvemos solo una vez.
   function matchingElements(element, selectors) {
     const matches = []
     const seen = new Set()
@@ -287,6 +302,7 @@
     return matches
   }
 
+  // Preferimos el título o nombre accesible antes de recurrir a todo el texto del bloque.
   function elementText(element, maximum = 300) {
     return cleanText(
       element?.getAttribute?.('data-title') ||
@@ -296,6 +312,7 @@
     )
   }
 
+  // Separamos el nombre de la materia de profesores, estados y otros metadatos de la tarjeta.
   function courseTitleFromText(value) {
     const rawText = String(value || '').normalize('NFKC')
     const lines = rawText
@@ -304,6 +321,7 @@
       .filter(Boolean)
     if (!lines.length) return ''
 
+    // La sección ayuda a reconocer el nombre académico frente a los metadatos de la tarjeta.
     const sectionPattern =
       /(?:^|[_\s-])\d{3}[A-Z](?:_[A-Z0-9]{2,12})*(?:$|\s)/iu
     const metadataPattern =
@@ -334,6 +352,7 @@
     return cleanText(text.slice(0, cutoff), 300)
   }
 
+  // Probamos los títulos de la tarjeta antes de usar un nombre más general del contenedor.
   function courseNameFromElement(element) {
     const dataName = courseTitleFromText(
       element?.getAttribute?.('data-course-name'),
@@ -342,6 +361,7 @@
 
     const candidates = []
     const seen = new Set()
+    // Acumulamos nombres distintos para elegir después el que mejor identifica la materia.
     const addCandidate = (candidate) => {
       const name = courseTitleFromText(
         candidate?.getAttribute?.('data-course-name') ||
@@ -369,6 +389,7 @@
     )
   }
 
+  // La fecha o el enlace pueden estar dentro de una tarjeta; subimos hasta su entrada completa.
   function nearestContainer(element) {
     return (
       element.closest?.(ACTIVITY_CONTAINER_SELECTOR) ||
@@ -377,13 +398,14 @@
     )
   }
 
+  // Buscamos una sola fila del flujo, evitando agrupar varias publicaciones como una actividad.
   function streamContainer(element) {
     const semanticContainer = element?.closest?.(ACTIVITY_CONTAINER_SELECTOR)
     if (semanticContainer) return semanticContainer
 
-    // Some versions of Ultra render the feed with anonymous nested divs. In
-    // that case, walk only a few levels and select the smallest ancestor that
-    // contains both a visible date and enough text to represent one entry.
+    // Algunas versiones de Ultra usan divs sin una clase de tarjeta reconocible.
+    // Subimos pocos niveles y buscamos el contenedor más pequeño que reúna
+    // una fecha visible y el texto de una sola entrada.
     let ancestor = element?.parentElement
     for (let depth = 0; ancestor && depth < 7; depth += 1) {
       const text = cleanText(ancestor.innerText || ancestor.textContent, 2_000)
@@ -393,6 +415,7 @@
     return element
   }
 
+  // Usamos los atributos y encabezados de la tarjeta para encontrar su asignatura.
   function explicitCourseName(container) {
     const dataName = courseTitleFromText(
       container.getAttribute?.('data-course-name'),
@@ -405,6 +428,7 @@
     return ''
   }
 
+  // Primero buscamos entrega; una etiqueta de vencimiento inválida no se reemplaza por otra fecha.
   function activityDate(container) {
     const dueDate = explicitDueDate(container)
     if (dueDate) return dueDate
@@ -428,22 +452,25 @@
     return parseDate(container.textContent)
   }
 
+  // Estas etiquetas distinguen una entrega real de la fecha de publicación del anuncio.
   const dueDateLabelPattern =
     /\b(?:vence(?:rá)?|vencimiento|fecha\s+(?:de\s+entrega|l[ií]mite)|entregar\s+(?:antes(?:\s+del?)?|hasta)|due(?!\s+to\b)(?:\s+(?:date|on))?|deadline)\b\s*[:–-]?\s*/giu
 
+  // La presencia de una etiqueta de entrega cambia cómo interpretamos las fechas del bloque.
   function hasDueDateLabel(value) {
     return new RegExp(dueDateLabelPattern.source, 'iu').test(
       String(value || ''),
     )
   }
 
+  // La fecha debe estar junto a su etiqueta de entrega, no en cualquier parte del anuncio.
   function labeledDueDate(value) {
     const text = cleanText(value, 1_000)
     for (const label of text.matchAll(dueDateLabelPattern)) {
       const afterLabel = text.slice(label.index + label[0].length)
-      // A date must immediately follow its due label. Looking through the
-      // entire entry could pick a publication/update date or an unrelated
-      // date after a label such as "Vence: no disponible".
+      // La fecha debe seguir a su etiqueta. Buscar en toda la entrada podría tomar
+      // la fecha de publicación u otra fecha después de un texto como
+      // "Vence: no disponible".
       const dateText = afterLabel.match(
         /^(?:el\s+)?(?:(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)[,\s]+)?((?:\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+de\s+[a-záéíóúüñ.]+\s+(?:de\s+)?\d{4})(?:,?\s+(?:a\s+las\s+)?\d{1,2}:\d{2})?)/iu,
       )?.[1]
@@ -453,6 +480,7 @@
     return null
   }
 
+  // Los campos estructurados de vencimiento tienen prioridad sobre el texto general.
   function explicitDueDate(container) {
     const attributeDate = container.getAttribute?.('data-due-date')
     const parsedAttribute = parseDate(attributeDate)
@@ -479,6 +507,7 @@
     return labeledDueDate(container.textContent)
   }
 
+  // Conservamos las líneas para distinguir el título, la asignatura y la descripción.
   function visibleLines(element) {
     return String(element?.innerText || element?.textContent || '')
       .normalize('NFKC')
@@ -487,6 +516,7 @@
       .filter(Boolean)
   }
 
+  // Quitamos títulos del menú, fechas sueltas y repeticiones que no describen la actividad.
   function meaningfulActivityLines(container, courseName) {
     const ignored = new Set(
       [courseName, 'Reciente', 'Hoy', 'Actividad', 'Flujo de actividades']
@@ -509,6 +539,7 @@
     })
   }
 
+  // En el flujo buscamos también el sufijo de sección, habitual en los nombres de los cursos.
   function streamCourseName(container) {
     const semanticName = explicitCourseName(container)
     const sectionPattern =
@@ -521,6 +552,7 @@
     return visibleName ? courseTitleFromText(visibleName) : semanticName
   }
 
+  // Extraemos un título breve y una descripción sin repetir la materia ni la fecha.
   function recentActivityContent(container, courseName) {
     const lines = meaningfulActivityLines(container, courseName)
     const detailCandidates = []
@@ -600,6 +632,7 @@
     }
   }
 
+  // Preferimos el enlace al contenido concreto antes que el acceso general al curso.
   function activitySourceUrl(container, pageUrl) {
     const links = matchingElements(container, ['a[href]'])
     const preferred =
@@ -611,6 +644,7 @@
     return href ? safeCampusUrl(href, pageUrl) : null
   }
 
+  // Las novedades del flujo son informativas y se mantienen separadas de las tareas con entrega.
   function collectRecentActivities(documentRoot, pageUrl) {
     const parsedPageUrl = new URL(pageUrl)
     if (!parsedPageUrl.pathname.startsWith('/ultra/stream')) return []
@@ -635,8 +669,8 @@
 
     const byId = new Map()
     for (const container of containers) {
-      // A row with an explicit due date belongs to the importable task list,
-      // not to the informational publication feed.
+      // Una fila con entrega explícita pertenece a las tareas importables;
+      // no la repetimos en la lista informativa de novedades.
       if (explicitDueDate(container)) continue
       const publishedAt = activityDate(container)
       if (!publishedAt) continue
@@ -673,6 +707,7 @@
     return [...byId.values()]
   }
 
+  // Una fecha aislada sirve como metadato, pero no como título de una actividad.
   function isOnlyDate(value) {
     const text = cleanText(value, 200)
     if (!text || !parseDate(text)) return false
@@ -684,9 +719,11 @@
     )
   }
 
+  // Elegimos un título de contenido que no sea solo la fecha o el nombre de la materia.
   function activityTitle(container, courseName) {
     const validTitles = []
     const seen = new Set()
+    // Probamos los selectores del título sin agregar otra vez el mismo texto.
     const addCandidates = (selectors) => {
       for (const element of matchingElements(container, selectors)) {
         const title = elementText(element, 160)
@@ -718,6 +755,7 @@
     )
   }
 
+  // Si AVA ofrece un identificador propio, lo usamos para unir tarjetas repetidas del mismo curso.
   function nativeCourseId(element, container) {
     const attributeId = cleanText(
       element.getAttribute?.('data-course-id') ||
@@ -735,6 +773,7 @@
     return idMatch ? cleanText(idMatch[1], 100) : ''
   }
 
+  // Reunimos materias visibles y evitamos duplicarlas cuando coinciden varios selectores.
   function collectCourses(documentRoot) {
     const candidates = documentRoot.querySelectorAll(COURSE_SELECTORS.join(','))
     const byIdentity = new Map()
@@ -771,6 +810,7 @@
     return [...byIdentity.values()]
   }
 
+  // Solo preparamos tareas con una fecha utilizable; en el flujo exigimos entrega explícita.
   function collectActivities(documentRoot, pageUrl) {
     const candidates = documentRoot.querySelectorAll(
       ACTIVITY_SELECTORS.join(','),
@@ -824,6 +864,7 @@
     return [...byId.values()]
   }
 
+  // Una tarea puede mencionar una materia que no tenga tarjeta visible en esta página.
   function coursesFromActivities(courses, activities) {
     const byName = new Map(
       courses.map((course) => [course.name.toLocaleLowerCase('es-CL'), course]),
@@ -841,6 +882,7 @@
     return [...byName.values()]
   }
 
+  // La captura reúne únicamente lo leído en esta página; no consulta APIs ni sesiones de AVA.
   function scanDocument(
     documentRoot,
     pageUrl,

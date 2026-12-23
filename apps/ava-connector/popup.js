@@ -1,6 +1,7 @@
 ;(function initializePopup() {
   'use strict'
 
+  // Guardamos los controles del popup y la última captura que el alumno puede revisar.
   const statusElement = document.querySelector('#status')
   const previewForm = document.querySelector('#preview')
   const retryButton = document.querySelector('#retry')
@@ -19,6 +20,7 @@
   const exportButton = document.querySelector('#export')
   let currentPayload = null
 
+  // Dejamos visible el problema y la opción de reintentar, sin conservar una selección engañosa.
   function showError(message) {
     statusElement.textContent = message
     statusElement.classList.add('error')
@@ -27,6 +29,7 @@
     retryButton.hidden = false
   }
 
+  // Cada materia o tarea se puede desmarcar antes de preparar el archivo de importación.
   function createChoice(type, item, detail) {
     const label = document.createElement('label')
     const checkbox = document.createElement('input')
@@ -44,6 +47,7 @@
     return label
   }
 
+  // La fecha de las novedades describe su publicación, no una entrega pendiente.
   function formatDate(value) {
     const date = new Date(value)
     return Number.isNaN(date.getTime())
@@ -55,6 +59,7 @@
         })
   }
 
+  // Las novedades se muestran como información de lectura, sin casillas para importarlas.
   function createRecentActivity(item) {
     const article = document.createElement('article')
     article.className = 'read-only-item'
@@ -69,6 +74,7 @@
     return article
   }
 
+  // Separamos materias, tareas con vencimiento y novedades para que el alumno revise la captura.
   function render(payload) {
     currentPayload = payload
     const recentActivities = Array.isArray(payload.recentActivities)
@@ -128,6 +134,7 @@
     retryButton.hidden = true
   }
 
+  // La lectura solo empieza en la pestaña activa del campus y con la extensión abierta por el alumno.
   async function scan() {
     statusElement.textContent = 'Revisando la pestaña activa…'
     statusElement.classList.remove('error')
@@ -142,6 +149,7 @@
       return
     }
     try {
+      // La extensión inyecta el lector solo en esta pestaña cuando el alumno pide la captura.
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         files: ['parser.js'],
@@ -177,6 +185,7 @@
     }
   }
 
+  // Exportamos únicamente las casillas seleccionadas; guardar en Konea requiere otra confirmación.
   previewForm.addEventListener('submit', async (event) => {
     event.preventDefault()
     if (!currentPayload) return
@@ -206,6 +215,7 @@
       showError('Selecciona al menos una materia o actividad para exportar.')
       return
     }
+    // El archivo se prepara en el navegador y se descarga como JSON, sin enviar la captura a un servidor.
     const objectUrl = URL.createObjectURL(
       new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/json',
@@ -221,10 +231,12 @@
         'Archivo preparado. Regresa a Konea, elige “Importar captura” y revísalo antes de confirmar.'
       openKoneaButton.hidden = false
     } finally {
+      // La URL temporal se libera después de dar tiempo al navegador para iniciar la descarga.
       setTimeout(() => URL.revokeObjectURL(objectUrl), 5_000)
     }
   })
 
+  // Reintentar vuelve a leer la página activa; abrir Konea lleva al importador local.
   retryButton.addEventListener('click', () => void scan())
   openKoneaButton.addEventListener('click', () => {
     void chrome.tabs.create({ url: 'http://localhost:5173/#academic' })

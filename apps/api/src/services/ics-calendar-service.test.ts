@@ -1,3 +1,6 @@
+// Los calendarios y respuestas de red son fixtures: así verificamos formatos, límites y errores
+// sin depender de AVA.
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   calendarDateFloorInTimeZone,
@@ -28,10 +31,14 @@ END:VCALENDAR\r
 `
 
 describe('AVA ICS calendar parsing', () => {
+  // Retiramos las sustituciones globales de red para dejar limpio el entorno del caso
+  // siguiente.
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
+  // Interpretamos horas y días completos del calendario sin copiar su enlace privado al
+  // resultado.
   it('parses timed and all-day Blackboard events without exposing the feed URL', () => {
     const events = parseIcsCalendar(calendar)
 
@@ -51,6 +58,8 @@ describe('AVA ICS calendar parsing', () => {
     })
   })
 
+  // Los eventos repetidos no deben duplicarse y un calendario válido puede no tener
+  // actividades.
   it('deduplicates repeated events and accepts an empty valid calendar', () => {
     const duplicate = calendar.replace(
       'END:VCALENDAR',
@@ -60,6 +69,8 @@ describe('AVA ICS calendar parsing', () => {
     expect(parseIcsCalendar('BEGIN:VCALENDAR\r\nEND:VCALENDAR')).toEqual([])
   })
 
+  // La URL debe corresponder al feed permitido de AVA, sin aceptar hosts parecidos o rutas
+  // distintas.
   it('only accepts private calendar feeds from the official AVA host', () => {
     expect(
       validateAvaCalendarUrl(
@@ -79,6 +90,8 @@ describe('AVA ICS calendar parsing', () => {
     ).toThrow('calendario privado generado por AVA Duoc')
   })
 
+  // Distinguimos un calendario roto de eventos individuales que pueden descartarse al
+  // recorrerlo.
   it('rejects incomplete containers and ignores invalid or cancelled events', () => {
     expect(() =>
       parseIcsCalendar('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nEND:VCALENDAR'),
@@ -125,6 +138,7 @@ END:VCALENDAR\r
     ])
   })
 
+  // El cambio de fecha de UTC no debe mover el día actual del calendario local.
   it('represents the current calendar date independently of the UTC rollover', () => {
     expect(
       calendarDateFloorInTimeZone(
@@ -134,6 +148,8 @@ END:VCALENDAR\r
     ).toBe('2026-09-08T00:00:00.000Z')
   })
 
+  // Una pantalla de acceso o una respuesta demasiado grande debe rechazarse antes del parser
+  // ICS.
   it('rejects login HTML and caps streamed responses before parsing', async () => {
     const calendarUrl =
       'https://campusvirtual.duoc.cl/webapps/calendar/calendarFeed/test_token/learn.ics'

@@ -1,3 +1,5 @@
+// El portal reúne navegación, feed, perfil y moderación bajo una misma cuenta autenticada.
+
 import {
   lazy,
   Suspense,
@@ -125,6 +127,7 @@ type PortalRoute = {
 const uuidHashPattern =
   '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 
+// Convertimos el enlace en una sección conocida y comprobamos si el rol puede abrir moderación.
 function routeFromHash(hash: string, canModerate: boolean): PortalRoute {
   hash = canonicalizeAssistantHash(hash)
   const simpleRoutes: Record<string, PortalView> = {
@@ -202,6 +205,7 @@ function routeFromHash(hash: string, canModerate: boolean): PortalRoute {
   }
 }
 
+// Cada sección tiene un enlace canónico para compartirla o volver con el navegador.
 function hashForView(view: PortalView) {
   const hashes: Record<PortalView, string> = {
     feed: '#feed',
@@ -258,6 +262,7 @@ const monthFormatter = new Intl.DateTimeFormat('es-CL', {
   timeZone: 'UTC',
 })
 
+// La navegación y las tarjetas usan un conjunto común de iconos decorativos.
 function PortalIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     collapse: (
@@ -422,6 +427,7 @@ function PortalIcon({ name }: { name: IconName }) {
   )
 }
 
+// Las iniciales sirven de reemplazo cuando el perfil todavía no tiene foto.
 function initials(name: string) {
   return name
     .trim()
@@ -431,6 +437,7 @@ function initials(name: string) {
     .join('')
 }
 
+// Las distintas vistas comparten foto, iniciales y tamaños de avatar.
 function Avatar({
   name,
   url,
@@ -460,11 +467,13 @@ function Avatar({
   )
 }
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message
   return fallback
 }
 
+// Convertimos la fecha recibida de la API antes de mostrarla al usuario.
 function formatDate(value: string) {
   const date = new Date(value)
   return Number.isNaN(date.getTime())
@@ -472,6 +481,7 @@ function formatDate(value: string) {
     : dateFormatter.format(date)
 }
 
+// Sólo convertimos direcciones reconocidas en enlaces; el resto sigue siendo texto de la publicación.
 function LinkedPostContent({ content }: { content: string }) {
   const parts = content.split(/(https?:\/\/[^\s]+)/g)
 
@@ -494,6 +504,7 @@ function LinkedPostContent({ content }: { content: string }) {
   )
 }
 
+// La formación y los proyectos necesitan mes y año, sin inventar un día concreto.
 function formatMonth(value: string) {
   const date = new Date(`${value}-01T00:00:00Z`)
   return Number.isNaN(date.getTime())
@@ -503,6 +514,7 @@ function formatMonth(value: string) {
         .replace(/^./, (letter) => letter.toUpperCase())
 }
 
+// Intentamos el portapapeles moderno y conservamos una alternativa para navegadores con permisos limitados.
 async function copyText(value: string) {
   if (navigator.clipboard?.writeText) {
     try {
@@ -524,6 +536,7 @@ async function copyText(value: string) {
   if (!copied) throw new Error('No pudimos copiar el enlace.')
 }
 
+// El alcance de la publicación se muestra con etiqueta e indicación visual coherentes.
 function visibilityDetails(visibility: PostVisibility) {
   const values: Record<
     PostVisibility,
@@ -536,6 +549,7 @@ function visibilityDetails(visibility: PostVisibility) {
   return values[visibility]
 }
 
+// La moderación tiene nombres legibles sin exponer sus códigos internos como texto de interfaz.
 function statusLabel(status: ModerationStatus) {
   const values: Record<ModerationStatus, string> = {
     pending: 'En revisión',
@@ -545,6 +559,7 @@ function statusLabel(status: ModerationStatus) {
   return values[status]
 }
 
+// El rol general de la cuenta se presenta igual en perfiles y administración.
 function userRoleLabel(role: KoneaUser['role']) {
   const labels: Record<KoneaUser['role'], string> = {
     student: 'Estudiante',
@@ -555,6 +570,7 @@ function userRoleLabel(role: KoneaUser['role']) {
   return labels[role]
 }
 
+// Un estado vacío explica qué falta y puede ofrecer la acción que permita continuar.
 function EmptyState({
   icon,
   title,
@@ -584,6 +600,7 @@ type ReportTarget = {
   label: string
 }
 
+// La imagen ampliada vive en un diálogo con cierre y retorno del foco al origen.
 function ImageLightbox({
   src,
   alt,
@@ -620,6 +637,7 @@ function ImageLightbox({
   )
 }
 
+// El reporte conserva su propio formulario y no publica sus detalles en el feed.
 function ReportModal({
   target,
   onClose,
@@ -639,6 +657,7 @@ function ReportModal({
     closeDisabled: sending,
   })
 
+  // El reporte se envía una sola vez y mantiene el formulario abierto si la API lo rechaza.
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!reason) return
@@ -755,6 +774,7 @@ function ReportModal({
   )
 }
 
+// Recorremos las respuestas para retirar el hilo completo de un comentario eliminado.
 function commentDescendants(comments: Comment[], commentId: string) {
   const ids = new Set([commentId])
   let changed = true
@@ -774,6 +794,7 @@ function commentDescendants(comments: Comment[], commentId: string) {
   return ids
 }
 
+// Cada respuesta conserva su parentesco y limita la profundidad visual del hilo.
 function CommentBranch({
   comment,
   childrenByParent,
@@ -924,6 +945,7 @@ function CommentBranch({
   )
 }
 
+// La tarjeta reúne publicación, reacciones y comentarios con estados de guardado independientes.
 function PostCard({
   post,
   currentUser,
@@ -958,6 +980,7 @@ function PostCard({
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const visibility = visibilityDetails(post.visibility)
 
+  // Agrupamos respuestas por comentario padre para dibujar el hilo sin volver a recorrer toda la lista por rama.
   const childrenByParent = useMemo(() => {
     const map = new Map<string, Comment[]>()
     for (const comment of comments ?? []) {
@@ -969,6 +992,7 @@ function PostCard({
     }
     return map
   }, [comments])
+  // El conjunto de identificadores permite reconocer comentarios existentes al actualizar las respuestas.
   const commentIds = useMemo(
     () => new Set((comments ?? []).map((comment) => comment.id)),
     [comments],
@@ -978,6 +1002,7 @@ function PostCard({
       !comment.parentCommentId || !commentIds.has(comment.parentCommentId),
   )
 
+  // Los comentarios se consultan cuando hacen falta y tienen su propio error de lectura.
   const loadComments = async () => {
     setCommentsLoading(true)
     setCommentsError('')
@@ -992,12 +1017,14 @@ function PostCard({
     }
   }
 
+  // Abrir el hilo inicia la carga sólo si todavía no se han recuperado sus comentarios.
   const toggleComments = () => {
     const shouldOpen = !commentsOpen
     setCommentsOpen(shouldOpen)
     if (shouldOpen && comments === null && !commentsLoading) void loadComments()
   }
 
+  // El estado y el contador se toman de la respuesta real para no sumar reacciones dos veces.
   const handleLike = async () => {
     setLikeSaving(true)
     setActionError('')
@@ -1016,6 +1043,7 @@ function PostCard({
     }
   }
 
+  // Compartir intenta utilizar la función del navegador y mantiene el enlace como alternativa.
   const handleShare = async () => {
     if (shareSaving) return
     setShareSaving(true)
@@ -1045,6 +1073,7 @@ function PostCard({
     }
   }
 
+  // La eliminación pide confirmación antes de actualizar el feed o la actividad del perfil.
   const handleDelete = async () => {
     if (
       !window.confirm(
@@ -1064,6 +1093,7 @@ function PostCard({
     }
   }
 
+  // El comentario se envía con su padre cuando es una respuesta y se limpia sólo al guardarse.
   const handleComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const content = commentDraft.trim()
@@ -1084,6 +1114,7 @@ function PostCard({
     }
   }
 
+  // La edición conserva el comentario original hasta recibir el cambio autorizado.
   const saveCommentEdit = async (comment: Comment) => {
     const content = editDraft.trim()
     if (!content) return
@@ -1105,6 +1136,7 @@ function PostCard({
     }
   }
 
+  // La eliminación del hilo se refleja también en sus respuestas y en el contador visible.
   const removeComment = async (comment: Comment) => {
     if (!window.confirm('¿Eliminar este comentario y sus respuestas?')) return
     setCommentBusyId(comment.id)
@@ -1400,6 +1432,7 @@ function PostCard({
   )
 }
 
+// El feed separa comunidad y avisos, con un formulario de publicación que puede incluir una imagen.
 function FeedView({
   user,
   onOpenUser,
@@ -1426,6 +1459,7 @@ function FeedView({
     user.role === 'moderator' ||
     user.role === 'admin'
 
+  // La vista previa libera su URL temporal cuando se retira la imagen del borrador.
   const clearComposerImage = useCallback(() => {
     if (previewObjectUrl.current) URL.revokeObjectURL(previewObjectUrl.current)
     previewObjectUrl.current = ''
@@ -1436,6 +1470,7 @@ function FeedView({
     if (imageInput.current) imageInput.current.value = ''
   }, [])
 
+  // Salir del feed también debe liberar la última imagen que quedó en la vista previa.
   useEffect(
     () => () => {
       if (previewObjectUrl.current)
@@ -1444,6 +1479,7 @@ function FeedView({
     [],
   )
 
+  // El reintento del feed tiene un error propio y no afecta al formulario de publicación.
   const loadPosts = useCallback(async () => {
     setLoading(true)
     setLoadError('')
@@ -1456,6 +1492,7 @@ function FeedView({
     }
   }, [])
 
+  // La primera carga puede localizar una publicación enlazada sin impedir abrir el feed si ya no existe.
   useEffect(() => {
     let cancelled = false
     let scrollTimer = 0
@@ -1504,6 +1541,7 @@ function FeedView({
     }
   }, [])
 
+  // Antes de mostrar la vista previa validamos el archivo y liberamos la imagen temporal anterior.
   const selectImage = (file: File | undefined) => {
     if (!file) return
     const validationError = validateImage(file)
@@ -1522,6 +1560,7 @@ function FeedView({
     setPublishError('')
   }
 
+  // El contenido y la imagen se preparan antes de publicar; el borrador se limpia al confirmarse.
   const handlePublish = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const cleanContent = content.trim()
@@ -1552,16 +1591,19 @@ function FeedView({
     }
   }
 
+  // Las tarjetas reciben un cambio puntual sin reemplazar publicaciones ajenas a la acción.
   const updatePost = (postId: string, update: Partial<Post>) =>
     setPosts((current) =>
       current.map((post) =>
         post.id === postId ? { ...post, ...update } : post,
       ),
     )
+  // La eliminación pide confirmación antes de actualizar el feed o la actividad del perfil.
   const handleDelete = async (postId: string) => {
     await deletePost(postId)
     setPosts((current) => current.filter((post) => post.id !== postId))
   }
+  // El contador se ajusta sin permitir números negativos después de borrar un hilo.
   const changeCommentCount = (postId: string, delta: number) =>
     setPosts((current) =>
       current.map((post) =>
@@ -1570,6 +1612,7 @@ function FeedView({
           : post,
       ),
     )
+  // Los contadores de pestaña se derivan del mismo conjunto de publicaciones del feed.
   const counts = useMemo(
     () => ({
       announcement: posts.filter((post) => post.contentType === 'announcement')
@@ -1584,6 +1627,7 @@ function FeedView({
 
   return (
     <div className="portal-feed-layout">
+      {/* La columna de publicaciones mantiene el orden entre composición y resultados. */}
       <div className="portal-feed-column">
         <div
           className="portal-feed-tabs"
@@ -1787,6 +1831,7 @@ function FeedView({
         )}
       </div>
 
+      {/* La información complementaria mantiene una columna de apoyo. */}
       <aside className="portal-rail" aria-label="Información de tu comunidad">
         <CampusAgenda />
         <section className="portal-card portal-community-card">
@@ -1814,6 +1859,7 @@ function FeedView({
   )
 }
 
+// La foto y la portada se recortan antes de subir sus bytes al servidor.
 function ProfileImageUpload({
   label,
   value,
@@ -1834,6 +1880,7 @@ function ProfileImageUpload({
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
+  // La selección valida la imagen antes de abrir el recorte o comenzar la carga del portafolio.
   const selectFile = (file: File | undefined) => {
     if (!file) return
     const validationError = validateImage(file)
@@ -1846,6 +1893,7 @@ function ProfileImageUpload({
     setPendingFile(file)
   }
 
+  // La carga informa su progreso y avisa al formulario para evitar guardar mientras falta la imagen.
   const uploadCroppedFile = async (file: File) => {
     setPendingFile(null)
     setProgress(1)
@@ -1926,6 +1974,7 @@ function ProfileImageUpload({
   )
 }
 
+// Un logro o proyecto puede acompañarse de una imagen sin modificar el resto del perfil.
 function PortfolioImageUpload({
   label,
   value,
@@ -1943,6 +1992,7 @@ function PortfolioImageUpload({
   const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
+  // La selección valida la imagen antes de abrir el recorte o comenzar la carga del portafolio.
   const selectFile = async (file: File | undefined) => {
     if (!file) return
 
@@ -2037,6 +2087,7 @@ type ProfileActivityErrors = {
   likes: string
 }
 
+// Perfil, trayectoria y actividad comparten una cuenta, pero el borrador de edición permanece separado.
 function ProfileView({
   user,
   onUserChange,
@@ -2084,6 +2135,7 @@ function ProfileView({
     achievements: user.achievements,
   })
 
+  // Las tres listas de actividad mantienen errores independientes y descartan respuestas de consultas anteriores.
   const loadActivity = useCallback(async () => {
     const requestId = ++activityRequestRef.current
     setActivityLoading(true)
@@ -2119,6 +2171,7 @@ function ProfileView({
     setActivityLoading(false)
   }, [user.id])
 
+  // La actividad inicial se cancela al desmontar el perfil.
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadActivity(), 0)
     return () => {
@@ -2127,6 +2180,7 @@ function ProfileView({
     }
   }, [loadActivity])
 
+  // El catálogo conserva las combinaciones reales de institución, sede y carrera que puede elegir el usuario.
   useEffect(() => {
     let cancelled = false
     getProfileCatalog()
@@ -2148,10 +2202,12 @@ function ProfileView({
     }
   }, [])
 
+  // Cada cambio sustituye sólo el campo editado del borrador del perfil.
   const setField = <Field extends keyof ProfileUpdate>(
     field: Field,
     value: ProfileUpdate[Field],
   ) => setForm((current) => ({ ...current, [field]: value }))
+  // Restauramos el formulario desde una cuenta confirmada, no desde una edición incompleta.
   const resetForm = (source = user) =>
     setForm({
       username: source.username,
@@ -2168,12 +2224,14 @@ function ProfileView({
       achievements: source.achievements,
     })
 
+  // Cancelar descarta los cambios locales y vuelve a mostrar los datos guardados.
   const cancelEditing = () => {
     setEditing(false)
     setError('')
     resetForm()
   }
 
+  // El formulario parte de los datos actuales y recibe el foco después de abrirse.
   const beginEditing = () => {
     resetForm()
     setEditing(true)
@@ -2186,6 +2244,7 @@ function ProfileView({
     )
   }
 
+  // La entrada de formación se modifica por su identificador estable.
   const updateEducation = (id: string, update: Partial<ProfileEducation>) =>
     setField(
       'education',
@@ -2193,6 +2252,7 @@ function ProfileView({
         entry.id === id ? { ...entry, ...update } : entry,
       ),
     )
+  // Actualizar un proyecto no altera los demás elementos del portafolio.
   const updateProject = (id: string, update: Partial<ProfileProject>) =>
     setField(
       'projects',
@@ -2200,6 +2260,7 @@ function ProfileView({
         entry.id === id ? { ...entry, ...update } : entry,
       ),
     )
+  // El logro conserva su identidad mientras se editan sus datos o su imagen.
   const updateAchievement = (id: string, update: Partial<ProfileAchievement>) =>
     setField(
       'achievements',
@@ -2207,6 +2268,7 @@ function ProfileView({
         entry.id === id ? { ...entry, ...update } : entry,
       ),
     )
+  // Las cargas del portafolio se registran por entrada para bloquear el guardado mientras alguna siga pendiente.
   const setPortfolioUploadBusy = useCallback(
     (entryKey: string, uploading: boolean) => {
       setPortfolioUploads((current) =>
@@ -2220,8 +2282,10 @@ function ProfileView({
     [],
   )
 
+  // Validamos catálogo, enlaces y cargas pendientes antes de guardar el perfil completo.
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    // Un texto escrito en la búsqueda sólo es válido si coincide con una opción real del catálogo.
     const hasOption = (value: string | null, options: string[] | undefined) =>
       !value ||
       Boolean(
@@ -2323,6 +2387,7 @@ function ProfileView({
     try {
       const updatedUser = await updateProfile(cleaned)
       resetForm(updatedUser)
+      // El autor de las publicaciones locales se sincroniza con la cuenta recién actualizada.
       const updateAuthor = (post: Post): Post =>
         post.author.id === updatedUser.id
           ? {
@@ -2347,7 +2412,9 @@ function ProfileView({
     }
   }
 
+  // Las pestañas de actividad comparten la misma actualización de una publicación.
   const updateActivityPost = (postId: string, update: Partial<Post>) => {
+    // Reemplazamos únicamente los campos confirmados de la publicación correspondiente.
     const patch = (post: Post) =>
       post.id === postId ? { ...post, ...update } : post
     setProfilePosts((current) => current.map(patch))
@@ -2365,6 +2432,7 @@ function ProfileView({
       return current.map(patch)
     })
   }
+  // Una publicación eliminada se retira de las distintas listas de actividad del perfil.
   const deleteActivityPost = async (postId: string) => {
     await deletePost(postId)
     setProfilePosts((current) => current.filter((post) => post.id !== postId))
@@ -2373,6 +2441,7 @@ function ProfileView({
       current ? { ...current, posts: Math.max(0, current.posts - 1) } : current,
     )
   }
+  // El contador de comentarios se propaga a la actividad sin perder los demás datos del post.
   const changeActivityCommentCount = (postId: string, delta: number) =>
     updateActivityPost(postId, {
       commentCount: Math.max(
@@ -2397,6 +2466,7 @@ function ProfileView({
 
   return (
     <div className="portal-profile-layout">
+      {/* La presentación resume quién es la persona antes de su trayectoria. */}
       <section className="portal-card portal-profile-summary">
         <div
           className={`portal-profile-cover${user.coverUrl ? ' portal-profile-cover--image' : ''}`}
@@ -3184,6 +3254,7 @@ function ProfileView({
         </section>
       )}
 
+      {/* La actividad reúne publicaciones y reacciones del perfil. */}
       <section className="portal-profile-activity">
         <div
           className="portal-profile-tabs"
@@ -3305,6 +3376,7 @@ function ProfileView({
   )
 }
 
+// La revisión de publicaciones mantiene visible el motivo cuando se rechaza contenido.
 function ModerationCard({
   post,
   onModerate,
@@ -3321,6 +3393,7 @@ function ModerationCard({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // Un rechazo necesita una explicación antes de enviar la decisión de moderación.
   const submitDecision = async (status: 'approved' | 'rejected') => {
     if (status === 'rejected' && reason.trim().length < 3) {
       setShowReason(true)
@@ -3433,6 +3506,7 @@ function ModerationCard({
   )
 }
 
+// Los estados de reporte se traducen a las etiquetas del panel administrativo.
 function reportStatusLabel(status: ReportStatus) {
   const labels: Record<ReportStatus, string> = {
     pending: 'Pendiente',
@@ -3443,6 +3517,7 @@ function reportStatusLabel(status: ReportStatus) {
   return labels[status]
 }
 
+// El recurso reportado se muestra cuando sigue disponible y se explica su ausencia cuando fue retirado.
 function ReportResourcePreview({ report }: { report: Report }) {
   if (!report.resource) {
     return (
@@ -3534,6 +3609,7 @@ function ReportResourcePreview({ report }: { report: Report }) {
   }
 }
 
+// La revisión conserva estado, responsable y recurso sin mezclarla con el reporte original.
 function ReportReviewCard({
   report,
   onStatusChange,
@@ -3544,6 +3620,7 @@ function ReportReviewCard({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // El estado se actualiza después de confirmar el cambio en el servidor y mantiene su error independiente.
   const changeStatus = async (status: ReportStatus) => {
     setSaving(true)
     setError('')
@@ -3665,6 +3742,7 @@ const supportRequestStatusLabels: Record<SupportRequestStatus, string> = {
   rejected: 'Rechazada',
 }
 
+// Las solicitudes institucionales reúnen contexto, seguimiento y respuestas del equipo que las gestiona.
 function SupportRequestReviewCard({
   request,
   onUpdate,
@@ -3679,6 +3757,7 @@ function SupportRequestReviewCard({
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
 
+  // El estado se actualiza después de confirmar el cambio en el servidor y mantiene su error independiente.
   const changeStatus = async (status: SupportRequestStatus) => {
     const trimmedNote = note.trim()
     if ((status === 'resolved' || status === 'rejected') && !trimmedNote) {
@@ -3702,6 +3781,7 @@ function SupportRequestReviewCard({
     }
   }
 
+  // Una respuesta requiere texto y se añade al seguimiento sólo cuando la API la guarda.
   const sendResponse = async () => {
     const trimmedNote = note.trim()
     if (!trimmedNote) {
@@ -3895,6 +3975,7 @@ type ModerationLoadErrors = {
   requests: string
 }
 
+// Publicaciones, reportes y solicitudes se leen por separado para que un fallo no oculte las otras colas.
 function ModerationView() {
   const [posts, setPosts] = useState<Post[]>([])
   const [reports, setReports] = useState<Report[]>([])
@@ -3916,6 +3997,7 @@ function ModerationView() {
   })
   const moderationRequestRef = useRef(0)
 
+  // Cada cola administrativa conserva su resultado aunque otra lectura termine con error.
   const loadModeration = useCallback(async () => {
     const requestId = ++moderationRequestRef.current
     setLoading(true)
@@ -3963,6 +4045,7 @@ function ModerationView() {
     setLoading(false)
   }, [])
 
+  // Al abandonar moderación se invalida cualquier respuesta que todavía esté en camino.
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadModeration(), 0)
     return () => {
@@ -3971,6 +4054,7 @@ function ModerationView() {
     }
   }, [loadModeration])
 
+  // El filtro cambia la lista visible sin alterar los estados guardados de las publicaciones.
   const filteredPosts = useMemo(
     () => posts.filter((post) => post.moderationStatus === filter),
     [filter, posts],
@@ -3996,6 +4080,7 @@ function ModerationView() {
     .filter(Boolean)
     .join(' ')
 
+  // La publicación se reemplaza con su estado de moderación confirmado.
   const handleModerate = async (
     postId: string,
     status: 'approved' | 'rejected',
@@ -4007,6 +4092,7 @@ function ModerationView() {
     )
   }
 
+  // La cola utiliza el reporte actualizado que devuelve el servidor.
   const handleReportStatus = async (reportId: string, status: ReportStatus) => {
     const updated = await updateReportStatus(reportId, status)
     setReports((current) =>
@@ -4014,6 +4100,7 @@ function ModerationView() {
     )
   }
 
+  // La respuesta o transición de la solicitud se refleja en su tarjeta sin reconstruir toda la bandeja.
   const handleSupportRequestStatus = async (
     requestId: string,
     update: { status?: SupportRequestStatus; note?: string },
@@ -4040,6 +4127,7 @@ function ModerationView() {
 
   return (
     <div className="portal-moderation-layout">
+      {/* Los contadores sitúan el volumen de trabajo antes de las tarjetas. */}
       <section className="portal-card portal-moderation-overview">
         <span className="portal-moderation-overview__icon">
           <PortalIcon name="shield" />
@@ -4111,6 +4199,7 @@ function ModerationView() {
         </button>
       </div>
 
+      {/* Los filtros dejan visible el estado que se está revisando. */}
       <div
         className="portal-filter-bar"
         aria-label={
@@ -4277,6 +4366,7 @@ function ModerationView() {
   )
 }
 
+// El portal coordina rutas, navegación adaptable, cuenta y contadores compartidos entre las secciones.
 export function Portal({ user, onUserChange, onLogout }: PortalProps) {
   const portalRef = useRef<HTMLDivElement>(null)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -4315,24 +4405,27 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
 
   usePortalNavigationMotion(portalRef, view, motionEnabled, sidebarCollapsed)
 
+  // La preferencia de movimiento se conserva entre visitas cuando el navegador permite almacenamiento local.
   useEffect(() => {
     try {
       localStorage.setItem('konea.portal.motion', motionEnabled ? 'on' : 'off')
     } catch {
-      // The preference still applies for this session when storage is blocked.
+      // La preferencia sigue funcionando en esta sesión aunque no pueda guardarse.
     }
   }, [motionEnabled])
 
+  // Al cambiar de sección llevamos el foco al contenido visible para mantener la navegación por teclado.
   useEffect(() => {
     if (!focusDestination.current) return
     focusDestination.current = false
     const main = document.getElementById('portal-main')
     const heading = document.getElementById('portal-page-title')
-    // The compact chat layout hides its heading; the main landmark remains visible.
+    // El chat compacto oculta su título; el contenido principal sigue disponible como destino del foco.
     const target = heading?.getClientRects().length ? heading : main
     target?.focus({ preventScroll: true })
   }, [view])
 
+  // Ruta, historial y desplazamiento se actualizan juntos al navegar dentro del portal.
   const applyRoute = useCallback(
     (
       route: PortalRoute,
@@ -4368,13 +4461,16 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     [motionEnabled],
   )
 
+  // Los enlaces antiguos se reemplazan por su formato canónico sin añadir otra entrada al historial.
   useEffect(() => {
     if (window.location.hash !== initialRoute.canonicalHash) {
       window.history.replaceState(null, '', initialRoute.canonicalHash)
     }
   }, [initialRoute.canonicalHash])
 
+  // Los cambios de ubicación del navegador se aplican con los mismos permisos y rutas de la navegación interna.
   useEffect(() => {
+    // Atrás, adelante y los enlaces directos pasan por la misma normalización de rutas.
     const applyLocation = () => {
       const route = routeFromHash(window.location.hash, canModerate)
       if (window.location.hash !== route.canonicalHash) {
@@ -4391,6 +4487,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     }
   }, [applyRoute, canModerate])
 
+  // La versión del contador impide que una lectura anterior vuelva a sumar notificaciones ya leídas.
   const refreshUnreadNotifications = useCallback(() => {
     const requestId = ++notificationRequestRef.current
     return getUnreadNotificationCount()
@@ -4404,13 +4501,16 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
       })
   }, [])
 
+  // Una lectura confirmada invalida cualquier sondeo iniciado antes de la acción.
   const commitUnreadNotificationCount = useCallback((count: number) => {
     // Invalida cualquier sondeo iniciado antes de una mutación de lectura.
     notificationRequestRef.current += 1
     setUnreadNotifications(count)
   }, [])
 
+  // La campana refresca su contador al recuperar foco y limpia los eventos al cerrar el portal.
   useEffect(() => {
+    // La campana comparte una lectura protegida entre foco, temporizador y eventos de actualización.
     const refreshUnreadCount = () => void refreshUnreadNotifications()
 
     refreshUnreadCount()
@@ -4424,9 +4524,11 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     }
   }, [refreshUnreadNotifications])
 
+  // El sondeo de chats utiliza su propio ciclo de vida y tolera fallos temporales del contador.
   useEffect(() => {
     let cancelled = false
 
+    // El contador del chat se actualiza por separado para no bloquear el resto del portal.
     const refreshUnreadChats = () => {
       getChatUnreadCount()
         .then(({ unreadCount }) => {
@@ -4536,14 +4638,17 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     },
   }
 
+  // La navegación interna utiliza la misma ruta canónica que los enlaces del navegador.
   const goTo = (nextView: PortalView) => {
     applyRoute(routeFromHash(hashForView(nextView), canModerate))
   }
 
+  // Los perfiles se abren por identificador desde un enlace conocido del portal.
   const openNetworkUser = (userId: string) => {
     applyRoute(routeFromHash(`#user-${userId}`, canModerate))
   }
 
+  // Al comenzar desde un perfil limpiamos cualquier selección anterior del chat.
   const startChatWithUser = (userId: string) => {
     if (window.location.hash !== '#chat') {
       window.history.pushState(null, '', '#chat')
@@ -4566,10 +4671,12 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     })
   }
 
+  // El enlace identifica la conversación que debe recuperar la pantalla de mensajes.
   const openChat = (chatId: string) => {
     applyRoute(routeFromHash(`#chat-${chatId}`, canModerate))
   }
 
+  // Cambiar de conversación actualiza el historial sin volver a montar todo el portal.
   const syncChatRoute = (chatId: string | null) => {
     const nextHash = chatId ? `#chat-${chatId}` : '#chat'
     if (window.location.hash !== nextHash) {
@@ -4579,6 +4686,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     setInitialChatUserId(null)
   }
 
+  // Un identificador abre su publicación; sin él se vuelve al feed general.
   const openPost = (postId?: string) => {
     if (postId) {
       applyRoute(routeFromHash(`#post-${postId}`, canModerate))
@@ -4587,18 +4695,22 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     goTo('feed')
   }
 
+  // La campana abre la bandeja mediante la navegación común.
   const openNotifications = () => {
     applyRoute(routeFromHash('#notifications', canModerate))
   }
 
+  // El acceso a solicitudes conserva esa pestaña dentro de KUCO.
   const openSupportRequests = () => {
     applyRoute(routeFromHash('#kuco-requests', canModerate))
   }
 
+  // El perfil propio se abre desde la misma navegación que el resto de las secciones.
   const openProfile = () => {
     applyRoute(routeFromHash('#profile', canModerate))
   }
 
+  // El contador se oculta cuando no hay conversaciones sin leer y mantiene una etiqueta accesible.
   const renderChatBadge = (compact = false) => {
     if (unreadChats <= 0) return null
     return (
@@ -4611,6 +4723,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     )
   }
 
+  // Las variantes de navegación comparten icono, texto y contador del mismo destino.
   const navigationButtonContent = (item: NavigationItem, compact = false) => (
     <>
       <PortalIcon name={item.icon} />
@@ -4619,6 +4732,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
     </>
   )
 
+  // Un fallo al cerrar sesión conserva la cuenta visible y permite reintentar la salida.
   const handleLogout = async () => {
     setLoggingOut(true)
     setLogoutError('')
@@ -4658,6 +4772,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
         Saltar al contenido principal
       </button>
 
+      {/* La barra lateral conserva marca, navegación y cuenta en áreas separadas. */}
       <aside className="portal-sidebar">
         <div className="portal-sidebar__brand-row">
           <button
@@ -4762,6 +4877,7 @@ export function Portal({ user, onUserChange, onLogout }: PortalProps) {
         </div>
       </aside>
 
+      {/* La cabecera móvil conserva marca y acciones en un espacio reducido. */}
       <header className="portal-mobile-header">
         <button
           className="portal-brand"

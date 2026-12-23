@@ -1,3 +1,5 @@
+// Las encuestas heredan el acceso del chat y actualizan los votos dentro de una transacción.
+
 import { and, eq, sql } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -11,6 +13,7 @@ import {
 } from '../middleware/authentication.js'
 import { getPollDetails } from '../services/chat-service.js'
 
+// Las opciones elegidas se validan antes de comprobar que pertenezcan a la encuesta.
 const voteSchema = z.strictObject({
   optionIds: z
     .array(uuidSchema)
@@ -24,12 +27,16 @@ const voteSchema = z.strictObject({
 export const pollsRouter = Router()
 pollsRouter.use(requireAuthentication)
 
+// La encuesta se muestra solo si el participante puede acceder al mensaje y su tramo de
+// historial.
 pollsRouter.get('/:pollId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const pollId = parseId(request.params.pollId)
   response.json({ poll: await getPollDetails(pollId, currentUser.id) })
 })
 
+// Reemplazamos los votos de la persona en una transacción y respetamos si la encuesta admite
+// una o varias opciones.
 pollsRouter.post('/:pollId/votes', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const pollId = parseId(request.params.pollId)
@@ -52,6 +59,8 @@ pollsRouter.post('/:pollId/votes', async (request, response) => {
   }
 
   await db.transaction(async (transaction) => {
+    // Sustituimos los votos de forma atómica para no dejar selecciones parciales entre dos
+    // peticiones.
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`${pollId}:${currentUser.id}`}))`,
     )
@@ -72,6 +81,7 @@ pollsRouter.post('/:pollId/votes', async (request, response) => {
   response.json({ poll: await getPollDetails(pollId, currentUser.id) })
 })
 
+// Retirar el voto sigue requiriendo acceso al chat y a la encuesta.
 pollsRouter.delete('/:pollId/votes', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const pollId = parseId(request.params.pollId)

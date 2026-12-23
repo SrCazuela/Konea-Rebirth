@@ -1,3 +1,6 @@
+// Simulamos las respuestas del proveedor para comprobar los límites entre conversación,
+// borradores y acciones reales.
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { env } from '../config/env.js'
 import { buildKucoAiReply } from './kuco-ai-service.js'
@@ -5,6 +8,8 @@ import { buildKucoAiReply } from './kuco-ai-service.js'
 const originalProvider = env.KUCO_AI_PROVIDER
 const originalApiKey = env.OPENAI_API_KEY
 
+// Sustituimos la red por una salida estructurada del proveedor para probar cómo KUCO la
+// interpreta.
 function stubOpenAiOutput(modelOutput: Record<string, unknown>) {
   const fetchMock = vi.fn().mockResolvedValue({
     ok: true,
@@ -20,6 +25,8 @@ function stubOpenAiOutput(modelOutput: Record<string, unknown>) {
   return fetchMock
 }
 
+// Comparamos la fecha del borrador con el plazo del usuario por días de calendario, evitando
+// depender de una hora exacta.
 function expectDueInCalendarDays(
   dueAt: string | null,
   requestedAt: Date,
@@ -36,6 +43,8 @@ function expectDueInCalendarDays(
   ])
 }
 
+// La comparación normaliza la presentación del texto para centrarse en los hechos que debe
+// conservar.
 function semanticText(value: string) {
   return value
     .normalize('NFD')
@@ -45,6 +54,8 @@ function semanticText(value: string) {
     .trim()
 }
 
+// Restauramos proveedor, clave de prueba y red simulada para no contaminar los casos
+// siguientes.
 afterEach(() => {
   env.KUCO_AI_PROVIDER = originalProvider
   env.OPENAI_API_KEY = originalApiKey
@@ -52,6 +63,8 @@ afterEach(() => {
 })
 
 describe('KUCO AI action invariants', () => {
+  // Los recursos de ayuda verificados deben aparecer antes de ofrecer una solicitud
+  // institucional.
   it('prioritizes verified Chilean crisis resources before any form', async () => {
     env.KUCO_AI_PROVIDER = 'openai'
     env.OPENAI_API_KEY = 'test-key'
@@ -74,6 +87,7 @@ describe('KUCO AI action invariants', () => {
     expect(result.reply).toContain('KUCO no ha contactado')
   })
 
+  // La confirmación de peligro inmediato debe mantener la prioridad de seguridad del flujo.
   it('treats a confirmed immediate danger as an emergency', async () => {
     env.KUCO_AI_PROVIDER = 'local'
     const initialPrompt = 'Estoy pensando en quitarme la vida.'
@@ -104,6 +118,7 @@ describe('KUCO AI action invariants', () => {
     })
   })
 
+  // Una respuesta que descarta inmediatez no debe confundirse con una emergencia confirmada.
   it('keeps a non-immediate safety answer distinct from an emergency', async () => {
     env.KUCO_AI_PROVIDER = 'local'
     const initialPrompt = 'He pensado en hacerme daño.'
@@ -134,6 +149,8 @@ describe('KUCO AI action invariants', () => {
     })
   })
 
+  // Si el contexto supera su límite, la gestión debe conservar los detalles más recientes del
+  // usuario.
   it('keeps the newest request details when prior context exceeds the draft limit', async () => {
     env.KUCO_AI_PROVIDER = 'local'
     const latestDetails =
@@ -168,6 +185,8 @@ describe('KUCO AI action invariants', () => {
     expect(Array.from(result.action.draft.description)).toHaveLength(2_000)
   })
 
+  // Una frase del modelo que anuncia un guardado no puede mostrarse como tal si no hay borrador
+  // válido.
   it('does not expose an OpenAI claim that a draft was saved when action is null', async () => {
     env.KUCO_AI_PROVIDER = 'openai'
     env.OPENAI_API_KEY = 'test-key'
@@ -212,6 +231,7 @@ describe('KUCO AI action invariants', () => {
     expect(result.reply).toContain('Todavía no existe un borrador listo')
   })
 
+  // Mejoramos un borrador débil usando la materia y el plazo escritos por la persona.
   it('polishes a weak Luna task draft with facts and a relative deadline from the user', async () => {
     env.KUCO_AI_PROVIDER = 'openai'
     env.OPENAI_API_KEY = 'test-key'
@@ -272,6 +292,7 @@ describe('KUCO AI action invariants', () => {
     expectDueInCalendarDays(result.action.draft.dueAt, requestedAt, 4)
   })
 
+  // Una descripción clara y fiel a los hechos no debe reemplazarse por una copia del prompt.
   it('preserves a natural factual description returned by Luna', async () => {
     env.KUCO_AI_PROVIDER = 'openai'
     env.OPENAI_API_KEY = 'test-key'

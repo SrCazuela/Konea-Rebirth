@@ -1,7 +1,9 @@
+# La primera etapa instala las herramientas necesarias para compilar la API.
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 
+# Copiamos primero los manifiestos para reutilizar la capa de dependencias cuando solo cambie el código.
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
@@ -9,11 +11,13 @@ COPY apps/focusbuddy/package.json apps/focusbuddy/package.json
 COPY apps/ava-connector/package.json apps/ava-connector/package.json
 RUN npm ci --include=dev --no-audit --no-fund
 
+# Después de compilar retiramos dependencias de desarrollo del contenido que irá al servidor.
 COPY apps/api apps/api
 RUN npm run build --workspace @konea/api \
     && npm prune --omit=dev --no-audit --no-fund \
     && mkdir -p apps/api/node_modules
 
+# La imagen final conserva la API compilada, sus dependencias de ejecución y las migraciones.
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
@@ -25,6 +29,8 @@ COPY --from=build --chown=node:node /app/apps/api/package.json ./apps/api/packag
 COPY --from=build --chown=node:node /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build --chown=node:node /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=node:node /app/apps/api/drizzle ./apps/api/drizzle
+# El proceso del servidor se ejecuta con el usuario node, sin privilegios de root.
 USER node
 EXPOSE 10000
+# Las migraciones pendientes se aplican antes de abrir la API; exec entrega al servidor las señales del contenedor.
 CMD ["sh", "-c", "node --no-maglev apps/api/dist/scripts/migrate-hosted.js && exec node --no-maglev apps/api/dist/server.js"]

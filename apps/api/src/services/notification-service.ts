@@ -1,12 +1,17 @@
+// La creación de avisos se concentra aquí para respetar los límites de las columnas y evitar
+// notificarse a uno mismo.
+
 import { db } from '../db/client.js'
 import { notifications } from '../db/schema.js'
 
+// El texto del aviso se recorta por caracteres para respetar el límite real de la columna.
 function truncateForColumn(value: string, maximumLength: number) {
   const characters = Array.from(value)
   if (characters.length <= maximumLength) return value
   return `${characters.slice(0, maximumLength - 3).join('')}...`
 }
 
+// Evitamos avisos a la misma persona que hizo la acción y guardamos un contenido acotado.
 export async function createNotification(input: {
   userId: string
   actorId?: string

@@ -1,3 +1,6 @@
+// Montamos una web temporal y una API de prueba para comprobar el acceso a la demo sin publicar
+// servicios reales.
+
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +22,8 @@ const host = new URL(configuration.publicOrigin).host
 let directory: string
 let app: ReturnType<typeof createDemoApp>
 
+// La petición de prueba añade el acceso de la demo sin depender de una sesión real del
+// navegador.
 function authorized(path: string) {
   return request(app)
     .get(path)
@@ -27,6 +32,7 @@ function authorized(path: string) {
     .auth(configuration.gateUser, configuration.gatePassword)
 }
 
+// Preparamos una compilación mínima en una carpeta temporal que solo pertenece a estas pruebas.
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), 'konea-public-demo-'))
   const webDirectory = join(directory, 'dist')
@@ -71,11 +77,14 @@ beforeAll(async () => {
   app = createDemoApp({ configuration, webDirectory, apiApp: api })
 })
 
+// Eliminamos la carpeta temporal de esta compilación de prueba al terminar la suite.
 afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true })
 })
 
 describe('password-protected compiled demo server', () => {
+  // El acceso de la demo se exige antes de servir HTML, recursos o API, e incluso
+  // antes de explicar que una ruta privada o desconocida no está disponible.
   it.each(['/', '/assets/main.js', '/api/v1/health', '/.env', '/unknown'])(
     'requires the access gate before serving %s',
     async (path) => {
@@ -92,6 +101,8 @@ describe('password-protected compiled demo server', () => {
     },
   )
 
+  // Probamos credenciales de acceso inválidas sin permitir que aparezcan en la respuesta de
+  // rechazo.
   it('rejects invalid and malformed credentials without echoing them', async () => {
     for (const authorization of [
       'Basic !!!',
@@ -109,6 +120,8 @@ describe('password-protected compiled demo server', () => {
     }
   })
 
+  // El servidor debe entregar la compilación y sus recursos, junto a la API bajo el mismo
+  // origen.
   it('serves the actual compiled HTML, assets and same-origin API', async () => {
     const page = await authorized('/')
     expect(page.status).toBe(200)
@@ -123,6 +136,8 @@ describe('password-protected compiled demo server', () => {
     expect((await authorized('/api/v1/health')).body).toEqual({ status: 'ok' })
   })
 
+  // La navegación de React puede volver al index; una ruta API inexistente debe seguir dando un
+  // error de API.
   it('supports SPA navigation but never masks an unknown API route as HTML', async () => {
     expect(
       (await authorized('/students/test').set('Accept', 'text/html')).text,
@@ -138,6 +153,8 @@ describe('password-protected compiled demo server', () => {
     expect(asset.body.error.code).toBe('NOT_FOUND')
   })
 
+  // Pasar la protección de acceso no habilita archivos ocultos, mapas de código
+  // ni rutas que intenten salir de la carpeta publicada.
   it.each([
     '/.env',
     '/%2eenv',
@@ -155,6 +172,7 @@ describe('password-protected compiled demo server', () => {
     },
   )
 
+  // Una cabecera reenviada no debe convertir un host ajeno en el host autorizado de la demo.
   it('rejects foreign Hosts even with a forged forwarded Host', async () => {
     const response = await authorized('/')
       .set('Host', 'evil.invalid')
@@ -162,6 +180,8 @@ describe('password-protected compiled demo server', () => {
     expect(response.status).toBe(421)
   })
 
+  // Comprobamos HTTPS antes de solicitar credenciales de presentación a través de la red
+  // pública.
   it('does not issue an access challenge over a non-HTTPS public request', async () => {
     const response = await request(app)
       .get('/')
@@ -171,6 +191,8 @@ describe('password-protected compiled demo server', () => {
     expect(response.headers['www-authenticate']).toBeUndefined()
   })
 
+  // La demo rechaza las peticiones de otros orígenes y las escrituras de navegador que omiten
+  // su origen.
   it('rejects cross-origin reads and writes, including browser writes without Origin', async () => {
     expect(
       (await authorized('/api/v1/health').set('Origin', 'https://evil.invalid'))
@@ -194,6 +216,8 @@ describe('password-protected compiled demo server', () => {
     expect(response.status).toBe(200)
   })
 
+  // El cupo afecta a la generación de KUCO, sin bloquear lecturas ni permitir eludirlo
+  // cambiando mayúsculas en la ruta.
   it('limits paid AI messages without limiting reads, including case-insensitive API paths', async () => {
     for (let index = 0; index < 20; index += 1) {
       const response = await request(app)
@@ -223,6 +247,8 @@ describe('password-protected compiled demo server', () => {
     expect(messages.status).toBe(200)
   })
 
+  // El registro de cuentas está deshabilitado en la demo, también si cambian las
+  // mayúsculas de la ruta o se agrega una barra final.
   it.each(['/api/v1/auth/register', '/api/v1/AUTH/REGISTER/'])(
     'disables new account registration only in the demo wrapper at %s',
     async (path) => {

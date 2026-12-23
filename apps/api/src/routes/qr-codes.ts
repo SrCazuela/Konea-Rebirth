@@ -1,3 +1,6 @@
+// Los códigos personales tienen vigencia y un canje controlado; repetir un canje no debe
+// recuperar una relación revocada.
+
 import { randomInt } from 'node:crypto'
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm'
 import { Router } from 'express'
@@ -21,6 +24,8 @@ import {
 } from '../services/connection-service.js'
 import { createNotification } from '../services/notification-service.js'
 
+// El canje recibe un código personal con el formato esperado, sin permitir que el cliente elija
+// la pareja resultante.
 const redeemSchema = z.strictObject({
   code: z
     .string()
@@ -31,6 +36,7 @@ const redeemSchema = z.strictObject({
 const QR_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 const QR_VALIDITY_MS = 5 * 60 * 1_000
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const redeemLimiter = rateLimit({
   windowMs: 15 * 60 * 1_000,
   limit: 30,
@@ -44,6 +50,8 @@ const redeemLimiter = rateLimit({
   },
 })
 
+// Elegimos caracteres del alfabeto permitido para generar un código corto sin símbolos
+// confusos.
 function generateCode() {
   let code = ''
   for (let index = 0; index < 6; index += 1) {
@@ -52,10 +60,14 @@ function generateCode() {
   return code
 }
 
+// Reemplazamos el código personal dentro de una transacción para que la cuenta tenga una
+// invitación vigente coherente.
 async function createPersonalCode(ownerId: string) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     try {
       return await db.transaction(async (transaction) => {
+        // El bloqueo del dueño coordina la revocación del código anterior y la creación de su
+        // reemplazo.
         const now = new Date()
         await transaction.execute(
           sql`select pg_advisory_xact_lock(hashtext(${`qr-owner:${ownerId}`}))`,
@@ -85,6 +97,7 @@ async function createPersonalCode(ownerId: string) {
 export const qrCodesRouter = Router()
 qrCodesRouter.use(requireAuthentication)
 
+// Solo el dueño consulta su código personal vigente.
 qrCodesRouter.get('/current', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const [code] = await db
@@ -102,6 +115,7 @@ qrCodesRouter.get('/current', async (_request, response) => {
   response.json({ qrCode: code ?? null })
 })
 
+// Generamos una invitación personal con vencimiento y una identidad controlada por el servidor.
 qrCodesRouter.post('/personal', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   response
@@ -109,6 +123,7 @@ qrCodesRouter.post('/personal', async (_request, response) => {
     .json({ qrCode: await createPersonalCode(currentUser.id) })
 })
 
+// Revocamos el código vigente para impedir nuevos canjes.
 qrCodesRouter.delete('/current', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   await db
@@ -118,10 +133,14 @@ qrCodesRouter.delete('/current', async (_request, response) => {
   response.status(204).send()
 })
 
+// Bloqueamos la pareja antes del canje para que una revocación o un reintento no restaure
+// relaciones eliminadas.
 qrCodesRouter.post('/redeem', redeemLimiter, async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(redeemSchema, request.body)
   const result = await db.transaction(async (transaction) => {
+    // El canje vuelve a comprobar código y pareja bajo bloqueo antes de crear la relación y el
+    // chat.
     const [found] = await transaction
       .select({ ownerId: qrCodes.ownerId })
       .from(qrCodes)
@@ -138,8 +157,8 @@ qrCodesRouter.post('/redeem', redeemLimiter, async (request, response) => {
       )
     }
     const pair = canonicalConnectionPair(currentUser.id, found.ownerId)
-    // Use the same pair lock as connection deletion and mutual acceptance.
-    // Re-read after acquiring it so a pending redemption observes revocation.
+    // Usamos el bloqueo de la pareja que también emplean la eliminación y la
+    // aceptación mutua. Releemos el código para respetar una revocación reciente.
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`${pair.userOneId}:${pair.userTwoId}`}))`,
     )
@@ -203,8 +222,8 @@ qrCodesRouter.post('/redeem', redeemLimiter, async (request, response) => {
           'Este código ya fue utilizado. Solicita uno nuevo para volver a conectar.',
         )
       }
-      // An idempotent retry only reads the existing result. It never restores
-      // archived participants or recreates a relationship the owner removed.
+      // El reintento solo consulta el resultado existente: no recupera
+      // participantes archivados ni conexiones que el dueño retiró.
       return {
         chatId: chat.id,
         created: false,

@@ -1,3 +1,5 @@
+// Vite coordina el entorno de desarrollo, el proxy de la API y la división del build de la web.
+
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
@@ -17,6 +19,7 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
+          // Separamos React y el generador QR para aprovechar su caché entre pantallas.
           manualChunks(moduleId) {
             if (
               moduleId.includes('/node_modules/react/') ||

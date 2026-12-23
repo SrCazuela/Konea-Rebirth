@@ -1,3 +1,5 @@
+// Los diálogos comparten bloqueo de fondo y gestión de foco, incluso cuando se apilan.
+
 import { useEffect, useRef, type RefObject } from 'react'
 
 const focusableSelector = [
@@ -13,6 +15,7 @@ let bodyLockCount = 0
 let bodyOverflowBeforeLock = ''
 const modalStack: symbol[] = []
 
+// Los diálogos apilados comparten el bloqueo del fondo mediante un contador.
 function lockBodyScroll() {
   if (bodyLockCount === 0) {
     bodyOverflowBeforeLock = document.body.style.overflow
@@ -21,6 +24,7 @@ function lockBodyScroll() {
   bodyLockCount += 1
 }
 
+// El desplazamiento original vuelve únicamente cuando se cierra el último diálogo.
 function unlockBodyScroll() {
   bodyLockCount = Math.max(0, bodyLockCount - 1)
   if (bodyLockCount === 0) {
@@ -28,18 +32,20 @@ function unlockBodyScroll() {
   }
 }
 
+// El recorrido de Tab incluye sólo controles visibles y habilitados del diálogo.
 function focusableElements(container: HTMLElement) {
   return Array.from(
     container.querySelectorAll<HTMLElement>(focusableSelector),
   ).filter(
     (element) =>
-      // :disabled also covers controls disabled by an ancestor fieldset.
+      // :disabled también reconoce controles deshabilitados por el fieldset que los contiene.
       !element.matches(':disabled') &&
       element.tabIndex >= 0 &&
       element.getClientRects().length > 0,
   )
 }
 
+// El modal conserva el foco, gestiona Escape y lo devuelve al control que lo abrió.
 export function useModalDialog<TElement extends HTMLElement>({
   open,
   onClose,
@@ -53,14 +59,17 @@ export function useModalDialog<TElement extends HTMLElement>({
   const onCloseRef = useRef(onClose)
   const closeDisabledRef = useRef(closeDisabled)
 
+  // El cierre usa el callback más reciente sin reinstalar los eventos del modal.
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
 
+  // Una operación pendiente puede bloquear Escape sin perder el resto de la gestión del foco.
   useEffect(() => {
     closeDisabledRef.current = closeDisabled
   }, [closeDisabled])
 
+  // Sólo el modal superior de la pila controla el teclado y el bloqueo del fondo.
   useEffect(() => {
     if (!open) return
 
@@ -82,6 +91,7 @@ export function useModalDialog<TElement extends HTMLElement>({
       target.focus()
     })
 
+    // Escape cierra el diálogo activo y Tab mantiene el recorrido dentro de sus controles disponibles.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (modalStack.at(-1) !== modalToken) return
       const dialog = dialogRef.current

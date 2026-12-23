@@ -1,3 +1,4 @@
+/* La flotación afecta al personaje completo y conserva su punto de apoyo. */
 .chibi-sprite {
   position: relative;
   display: block;
@@ -6,6 +7,7 @@
   animation: konea-chibi-float 3.2s ease-in-out infinite;
 }
 
+/* El encuadre mantiene las dimensiones del dibujo visible. */
 .chibi-sprite__viewport {
   position: relative;
   display: block;
@@ -14,6 +16,7 @@
   overflow: hidden;
 }
 
+/* La imagen original se coloca según el recorte compartido del avatar. */
 .chibi-sprite__image {
   position: absolute;
   width: 120.134983%;
@@ -25,10 +28,43 @@
   user-select: none;
 }
 
-.chibi-sprite[data-animated='false'] {
+/* La llegada usa una capa propia para no interrumpir la pose normal. */
+.chibi-sprite__entrance {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: center bottom;
+  pointer-events: none;
+}
+
+.chibi-sprite__entrance[hidden] {
+  display: none;
+}
+
+/* Los frames de cuerpo entero se ajustan desde su base. */
+.chibi-sprite__entrance-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+.chibi-sprite[data-entrance='waiting'] .chibi-sprite__image,
+.chibi-sprite[data-entrance='loading'] .chibi-sprite__image,
+.chibi-sprite[data-entrance='playing'] .chibi-sprite__image {
+  visibility: hidden;
+}
+
+.chibi-sprite[data-entrance='playing'],
+.chibi-sprite[data-animated='false'],
+.chibi-sprite[data-reduced-motion='true'] {
   animation: none;
 }
 
+/* La oscilación es suave y vuelve a su posición inicial en cada ciclo. */
 @keyframes konea-chibi-float {
   0%,
   100% {
@@ -39,6 +75,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .chibi-sprite {
     animation: none;

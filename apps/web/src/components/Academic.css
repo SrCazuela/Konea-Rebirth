@@ -1,3 +1,4 @@
+/* La agenda distribuye resumen, materias y pendientes según el ancho disponible. */
 .academic-layout {
   width: min(100%, 1240px);
   min-width: 0;
@@ -6,6 +7,7 @@
   gap: 24px;
   color: var(--ink);
 }
+/* Los fallos se distinguen sin ocultar el contenido recuperado. */
 .academic-error {
   margin: 0;
   padding: 12px 15px;
@@ -27,6 +29,7 @@
   cursor: pointer;
   font-weight: 750;
 }
+/* La carga ocupa el espacio de la agenda mientras llegan sus datos. */
 .academic-loading,
 .academic-empty,
 .academic-course-list .academic-empty {
@@ -34,6 +37,7 @@
   color: #6d627b;
   text-align: center;
 }
+/* El fallo inicial deja visible una forma de volver a intentar. */
 .academic-load-failure {
   min-height: 240px;
   padding: 35px;
@@ -50,11 +54,13 @@
 .academic-load-failure p {
   margin: 0;
 }
+/* Los contadores resumen la carga académica antes del detalle. */
 .academic-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(230px, 1.35fr);
   gap: 14px;
 }
+/* La sincronización comparte espacio con las acciones de la agenda. */
 .academic-summary > div:not(.academic-sync) {
   position: relative;
   min-width: 0;
@@ -97,17 +103,20 @@
   letter-spacing: -0.06em;
   font-variant-numeric: tabular-nums;
 }
+/* La tarjeta resume la conexión del calendario y su última lectura. */
 .academic-sync .ava-sync-card {
   height: 100%;
   margin: 0;
   background: #f7f1ff;
 }
+/* Materias y pendientes se leen como áreas relacionadas. */
 .academic-columns {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr);
   gap: 20px;
   align-items: start;
 }
+/* Cada área mantiene su cabecera y contenido agrupados. */
 .academic-panel {
   min-width: 0;
   padding: 24px;
@@ -157,6 +166,7 @@
   cursor: wait;
   opacity: 0.6;
 }
+/* Los formularios separan los campos de la lista que están editando. */
 .academic-form {
   margin-top: 17px;
   padding: 18px;
@@ -201,11 +211,13 @@
 .academic-form textarea {
   resize: vertical;
 }
+/* Las acciones de guardar y cancelar se reconocen juntas. */
 .academic-form-actions {
   display: flex !important;
   justify-content: flex-end;
   grid-template-columns: none !important;
 }
+/* La acción secundaria mantiene menos peso que confirmar. */
 .academic-form-actions button.secondary {
   border: 1px solid #dacde5;
   color: #684298;
@@ -217,6 +229,7 @@
   border-color: #8f67c7;
   box-shadow: 0 0 0 3px rgb(119 72 183 / 10%);
 }
+/* La lista conserva el orden visual de las materias. */
 .academic-course-list,
 .academic-agenda-list {
   margin-top: 16px;
@@ -245,6 +258,7 @@
   --course-accent: #ab7135;
   --course-tint: #fcf6ed;
 }
+/* La marca abreviada permite identificar cada asignatura. */
 .academic-course-mark {
   width: 42px;
   height: 42px;
@@ -257,6 +271,7 @@
   font-size: 0.68rem;
   font-weight: 850;
 }
+/* Editar y desactivar se agrupan junto a la materia. */
 .academic-course-list article > div:not(.academic-course-actions) {
   min-width: 0;
   flex: 1;
@@ -308,6 +323,7 @@
 .academic-course-actions button:last-child {
   color: #a63b4b;
 }
+/* Las pestañas separan tareas pendientes y completadas. */
 .academic-agenda-tabs {
   margin-top: 14px;
   padding: 3px;
@@ -330,6 +346,7 @@
   background: #fff;
   box-shadow: 0 2px 8px rgb(64 34 95 / 10%);
 }
+/* Cada pendiente conserva título, fecha y acciones próximos entre sí. */
 .academic-agenda-item {
   padding: 16px;
   display: grid;
@@ -349,6 +366,7 @@
   border-color: #d7c3ea;
   background: #fcf9ff;
 }
+/* La prioridad añade una señal visual a su etiqueta. */
 .academic-priority {
   width: 5px;
   height: 100%;
@@ -385,6 +403,7 @@
   color: #8a8091;
   font-size: 0.62rem;
 }
+/* El estado permite distinguir pendientes activos y completados. */
 .academic-status {
   width: fit-content;
   padding: 2px 7px;
@@ -402,6 +421,7 @@
   color: #2b7553;
   background: #e4f5ed;
 }
+/* Las acciones del pendiente mantienen un área clara de pulsación. */
 .academic-task-actions {
   display: flex;
   flex-direction: column;
@@ -421,6 +441,7 @@
 .academic-task-actions button:last-child {
   color: #a63b4b;
 }
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 980px) {
   .academic-summary {
     grid-template-columns: repeat(2, 1fr);
@@ -429,6 +450,7 @@
     grid-template-columns: 1fr;
   }
 }
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 680px) {
   .academic-summary {
     grid-template-columns: 1fr 1fr;

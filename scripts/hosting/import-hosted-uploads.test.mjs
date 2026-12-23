@@ -1,3 +1,4 @@
+// Comprobamos manifiestos y rutas antes de permitir una copia remota de adjuntos.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
@@ -11,6 +12,7 @@ import {
 
 const name = '11111111-2222-4333-8444-555555555555.png'
 const contents = Buffer.from('fixture')
+// El manifiesto mínimo de prueba describe un adjunto conocido y su hash esperado.
 function manifest() {
   return {
     formatVersion: 1,
@@ -30,6 +32,7 @@ function manifest() {
   }
 }
 
+// La dirección del almacenamiento se valida antes de enviarle credenciales.
 test('migration credentials are sent only to a configured HTTPS Neon endpoint', () => {
   assert.equal(
     validateStorageEndpoint(
@@ -47,6 +50,7 @@ test('migration credentials are sent only to a configured HTTPS Neon endpoint', 
     assert.throws(() => validateStorageEndpoint(value))
 })
 
+// Todos los archivos deben coincidir con su manifiesto antes de empezar las cargas.
 test('a complete snapshot is verified before any remote copy', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'konea-upload-migration-'))
   try {
@@ -60,6 +64,7 @@ test('a complete snapshot is verified before any remote copy', async () => {
   }
 })
 
+// Un adjunto ausente o una ruta que escape del respaldo interrumpe la preparación de la copia.
 test('missing uploads and path traversal stop the migration', async () => {
   const invalid = manifest()
   invalid.uploads.missingFiles.push('missing')

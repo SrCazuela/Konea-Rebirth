@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+// La petición cruza al proceso principal y vuelve en un sobre que conserva los errores de formulario.
 async function invokeApi(operation, payload) {
   let result
   try {
@@ -34,13 +35,16 @@ async function invokeApi(operation, payload) {
   return { ok: false, error }
 }
 
+// La vista recibe el dato del evento y una función para retirar su listener.
 function subscribe(channel, callback) {
   if (typeof callback !== 'function') return () => {}
+  // Los detalles internos del evento de Electron no se entregan al renderer.
   const listener = (_event, value) => callback(value)
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }
 
+// Cada método del renderer se traduce a una operación permitida del proceso principal.
 const api = Object.freeze({
   health: () => invokeApi('health.get'),
   getCurrentUser: () => invokeApi('auth.me'),
@@ -67,6 +71,7 @@ const api = Object.freeze({
     ),
 })
 
+// Publicamos un objeto limitado e inmutable, sin exponer ipcRenderer ni acceso directo a Node.
 contextBridge.exposeInMainWorld(
   'focusBuddyDesktop',
   Object.freeze({

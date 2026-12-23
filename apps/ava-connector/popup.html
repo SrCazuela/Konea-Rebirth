@@ -8,6 +8,7 @@
   </head>
   <body>
     <main>
+      <!-- La marca identifica que esta captura pertenece al conector experimental de Konea. -->
       <header>
         <img
           class="connector-brand"
@@ -22,23 +23,28 @@
         </div>
       </header>
 
+      <!-- El alcance de la lectura se explica antes de mostrar los resultados. -->
       <p class="privacy">
         Solo lee textos y fechas visibles. Nunca accede a contraseñas, cookies,
         notas, mensajes ni entregas.
       </p>
 
+      <!-- El estado anuncia carga o errores sin necesitar un cuadro de diálogo. -->
       <section id="status" role="status">Revisando la pestaña activa…</section>
+      <!-- Las fechas de publicación no deben confundirse con próximas entregas. -->
       <p id="stream-warning" class="warning" hidden>
         La fecha lateral de Actividad corresponde a la publicación del aviso, no
         a su vencimiento. Para importar próximas evaluaciones abre Calendario en
         AVA.
       </p>
+      <!-- El alumno revisa y desmarca resultados antes de exportar la captura. -->
       <form id="preview" hidden>
         <section>
           <div class="section-title">
             <h2>Materias</h2>
             <span id="course-count">0</span>
           </div>
+          <!-- Las materias detectadas se insertan aquí como opciones seleccionables. -->
           <div id="courses" class="items"></div>
         </section>
         <section>
@@ -46,8 +52,10 @@
             <h2 id="activity-heading">Tareas con vencimiento</h2>
             <span id="activity-count">0</span>
           </div>
+          <!-- Esta lista solo contiene actividades con vencimiento utilizable. -->
           <div id="activities" class="items"></div>
         </section>
+        <!-- Las novedades se muestran aparte y nunca se exportan como tareas. -->
         <section id="recent-activity-section" hidden>
           <div class="section-title">
             <h2>Actividad reciente <small>Solo lectura</small></h2>
@@ -59,17 +67,20 @@
             exportan como tareas ni fechas de entrega.
           </p>
         </section>
+        <!-- La revisión de esta captura no sustituye la confirmación posterior en Konea. -->
         <p id="selection-hint" class="hint">
           Revisa la selección. Konea volverá a pedir tu confirmación antes de
           guardar cualquier dato.
         </p>
         <button id="export" type="submit">Exportar para Konea</button>
       </form>
+      <!-- Las acciones de recuperación solo aparecen cuando hacen falta. -->
       <button id="retry" type="button" hidden>Volver a intentar</button>
       <button id="open-konea" type="button" hidden>
         Abrir Konea para importar
       </button>
     </main>
+    <!-- El popup carga su lógica local sin depender de scripts externos. -->
     <script src="popup.js"></script>
   </body>
 </html>

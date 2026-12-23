@@ -1,10 +1,13 @@
+// Las pruebas de la API usan Node y comparten la configuración de entorno del proyecto.
+
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',
-    // Child workers do not inherit the CLI's Node flags.
+    // Los procesos de las pruebas necesitan sus propios flags de Node; no heredan los del
+    // comando principal.
     execArgv: process.platform === 'win32' ? ['--no-maglev'] : [],
     maxWorkers: 4,
     env: {

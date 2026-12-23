@@ -59,6 +59,7 @@ describe('FocusBuddy desktop preload contract', () => {
     delete require.cache[require.resolve('./preload.cjs')]
   })
 
+  // Las capacidades públicas están congeladas y los resultados cruzan el puente como datos simples.
   it('exposes frozen named capabilities and serializable successful API envelopes', async () => {
     assert.ok(Object.isFrozen(bridge))
     assert.ok(Object.isFrozen(bridge.api))
@@ -72,6 +73,7 @@ describe('FocusBuddy desktop preload contract', () => {
     })
   })
 
+  // Un error de credenciales conserva código, estado y campos al pasar por contextBridge.
   it('keeps error metadata in a serializable envelope across the context bridge', async () => {
     const result = structuredClone(
       await bridge.api.login({ identifier: 'student', password: 'incorrect' }),
@@ -87,6 +89,7 @@ describe('FocusBuddy desktop preload contract', () => {
     })
   })
 
+  // Los argumentos cómodos de la interfaz se traducen a operaciones permitidas del proceso principal.
   it('maps renderer-friendly arguments onto allowlisted operations', async () => {
     await bridge.api.updateTaskStatus(
       '11111111-1111-4111-8111-111111111111',
@@ -129,6 +132,7 @@ describe('FocusBuddy desktop preload contract', () => {
     ])
   })
 
+  // Preferencias y resúmenes de presentación usan sus propios canales y permiten retirar listeners.
   it('keeps preferences and presentation snapshots on dedicated channels', async () => {
     await bridge.updatePreferences({ reducedMotion: true })
     assert.deepEqual(calls.at(-1), {

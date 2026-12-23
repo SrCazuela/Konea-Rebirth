@@ -1,3 +1,5 @@
+// Restaura un respaldo verificado en una base remota vacía.
+// Las sesiones de acceso se excluyen para exigir un nuevo inicio de sesión en ese entorno.
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +16,7 @@ import {
   validateHostedTarget,
 } from './database-transfer-common.mjs'
 
+// Generamos comprobaciones de conteos; la política remota espera que la tabla de sesiones quede vacía.
 export function verificationSql(tables, { excludeSessions = true } = {}) {
   const checks = tables
     .map((table) => {
@@ -32,6 +35,7 @@ export function verificationSql(tables, { excludeSessions = true } = {}) {
   return `DO $konea_verify$ BEGIN\n${checks}\nEND $konea_verify$;\n`
 }
 
+// Verificamos respaldo y destino antes de restaurar todo dentro de una transacción.
 export async function restoreHostedDatabase(backupArgument) {
   if (!backupArgument)
     throw new Error(
@@ -58,6 +62,7 @@ export async function restoreHostedDatabase(backupArgument) {
       'El SHA-256 del respaldo no coincide; restauracion cancelada.',
     )
   }
+  // Leemos ambas conexiones para rechazar que el destino remoto termine siendo el origen local.
   const local = await readEnvironment('.env')
   const hosted = await readEnvironment('.env.hosting.local')
   const targetValue =
@@ -78,6 +83,7 @@ export async function restoreHostedDatabase(backupArgument) {
   })
   await client.connect()
   try {
+    // La restauración requiere un destino vacío; no sustituye una base que ya tenga objetos.
     const existing = await client.query(`
       SELECT count(*)::int AS count FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -94,6 +100,7 @@ export async function restoreHostedDatabase(backupArgument) {
         'El destino contiene objetos. No se sobreescribira: usa una base remota nueva y vacia.',
       )
     }
+    // Preparamos la lista del dump y las comprobaciones antes de abrir la transacción de restauración.
     const work = await mkdtemp(join(directory, 'restore-'))
     const workName = basename(work)
     const list = sessionSafeRestoreList(
@@ -131,7 +138,7 @@ export async function restoreHostedDatabase(backupArgument) {
         url.searchParams.get('sslmode'),
         url.searchParams.get('channel_binding') || 'prefer',
       ].join('\n') + '\n'
-    // Credentials travel through stdin; they never appear in process arguments or logs.
+    // Pasamos las credenciales por la entrada estándar para no incluirlas en argumentos ni logs.
     const shell =
       'IFS= read -r PGHOST; IFS= read -r PGPORT; IFS= read -r PGUSER; ' +
       'IFS= read -r PGPASSWORD; IFS= read -r PGDATABASE; IFS= read -r PGSSLMODE; IFS= read -r PGCHANNELBINDING; ' +
@@ -153,6 +160,7 @@ export async function restoreHostedDatabase(backupArgument) {
       ],
       { input },
     )
+    // Tras restaurar conservamos un resultado con los conteos comprobables de ese destino.
     const counts = await tableCounts(client)
     const result = {
       restoredAt: new Date().toISOString(),

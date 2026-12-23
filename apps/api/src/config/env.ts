@@ -1,3 +1,6 @@
+// Validamos el entorno al arrancar para detectar configuraciones incompletas antes de atender
+// peticiones.
+
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { config } from 'dotenv'
@@ -7,6 +10,8 @@ const currentDirectory = dirname(fileURLToPath(import.meta.url))
 
 config({ path: resolve(currentDirectory, '../../../../.env'), quiet: true })
 
+// El entorno también es entrada externa: validamos puertos, conexiones, límites y opciones
+// antes de exportarlo.
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -92,6 +97,7 @@ const environmentSchema = z
     }
   })
 
+// Si falta una variable requerida, detenemos el arranque con el diagnóstico de configuración.
 const result = environmentSchema.safeParse(process.env)
 
 if (!result.success) {
@@ -99,6 +105,8 @@ if (!result.success) {
   throw new Error(`Invalid environment configuration:\n${details}`)
 }
 
+// Los demás módulos reciben la configuración ya validada, sin repetir lecturas dispersas de
+// process.env.
 export const env = {
   ...result.data,
   KUCO_AI_PROVIDER:

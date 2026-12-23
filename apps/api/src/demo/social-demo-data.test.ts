@@ -1,3 +1,6 @@
+// Comprobamos las relaciones del escenario y los archivos reales de sus imágenes, sin descargar
+// contenido durante las pruebas.
+
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +18,7 @@ import {
 
 const temporaryDirectories: string[] = []
 
+// Retiramos las carpetas temporales creadas por el caso, sin tocar los recursos originales.
 afterEach(async () => {
   await Promise.all(
     temporaryDirectories
@@ -24,6 +28,8 @@ afterEach(async () => {
 })
 
 describe('social demo dataset', () => {
+  // Verificamos cantidades y referencias del escenario antes de usarlo como contenido de
+  // demostración.
   it('is internally consistent and contains the intended amount of activity', () => {
     expect(validateSocialDemoData()).toEqual([])
     expect(
@@ -40,6 +46,8 @@ describe('social demo dataset', () => {
     expect(SOCIAL_DEMO_LIKES.length).toBeGreaterThan(80)
   })
 
+  // El perfil institucional debe indicar su carácter demostrativo y los avisos conservar sus
+  // fuentes.
   it('identifies the institutional account as a non-official demo and cites every announcement', () => {
     const newsProfile = SOCIAL_DEMO_PROFILES.find(
       (profile) => profile.id === SOCIAL_DEMO_USER_IDS.news,
@@ -73,6 +81,7 @@ describe('social demo dataset', () => {
     ).toHaveLength(3)
   })
 
+  // Los perfiles ficticios deben permitir recorrer formación, proyectos, logros y sus imágenes.
   it('gives every demo student a complete, media-rich fictional portfolio', () => {
     const students = SOCIAL_DEMO_PROFILES.filter(
       (profile) => profile.role === 'student',
@@ -107,6 +116,8 @@ describe('social demo dataset', () => {
     }
   })
 
+  // Además de encontrar el archivo, comprobamos que sus bytes correspondan al tipo de imagen
+  // anunciado.
   it('resolves every repository asset and validates its real file signature', async () => {
     const assets = await resolveSocialDemoAssets()
     expect(assets.size).toBe(Object.keys(SOCIAL_DEMO_MEDIA).length)
@@ -121,6 +132,8 @@ describe('social demo dataset', () => {
     )
   })
 
+  // El diagnóstico debe reunir los nombres esperados en vez de detenerse en el primer recurso
+  // faltante.
   it('reports all accepted filenames when a required asset is missing', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'konea-social-demo-'))
     temporaryDirectories.push(directory)

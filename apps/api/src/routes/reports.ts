@@ -1,3 +1,6 @@
+// Los reportes conservan quién informó y qué recurso podía ver; su revisión requiere un rol
+// autorizado.
+
 import {
   and,
   desc,
@@ -49,6 +52,7 @@ const reportStatusSchema = z.enum([
 ])
 const uuidSchema = z.string().uuid()
 
+// El reporte identifica un tipo de recurso conocido y una explicación con límites de texto.
 const createReportSchema = z.strictObject({
   resourceType: resourceTypeSchema,
   resourceId: uuidSchema,
@@ -59,10 +63,13 @@ const createReportSchema = z.strictObject({
     .optional(),
 })
 
+// La revisión recibe un estado permitido; la asignación se decide en el servidor.
 const updateReportSchema = z.strictObject({ status: reportStatusSchema })
 
 type ReportStatus = z.infer<typeof reportStatusSchema>
 
+// Acotamos los cambios de estado del reporte en lugar de aceptar cualquier salto desde el
+// cliente.
 const validReportTransitions: Record<ReportStatus, readonly ReportStatus[]> = {
   pending: ['reviewing', 'resolved', 'dismissed'],
   reviewing: ['pending', 'resolved', 'dismissed'],
@@ -73,6 +80,7 @@ const validReportTransitions: Record<ReportStatus, readonly ReportStatus[]> = {
 const reporterProfiles = alias(profiles, 'reporter_profiles')
 const assigneeProfiles = alias(profiles, 'report_assignee_profiles')
 
+// La bandeja comparte una selección coherente de reporte, informante y responsable.
 const reportSelection = {
   id: reports.id,
   resourceType: reports.resourceType,
@@ -96,6 +104,7 @@ const reportSelection = {
   },
 }
 
+// Rechazamos identificadores de reporte mal formados antes de consultar su contenido.
 function parseReportId(value: string | undefined) {
   const result = uuidSchema.safeParse(value)
 
@@ -110,6 +119,7 @@ function parseReportId(value: string | undefined) {
   return result.data
 }
 
+// Solo admitimos estados de revisión conocidos al filtrar la bandeja de reportes.
 function parseStatusFilter(value: unknown) {
   const result = reportStatusSchema.optional().safeParse(value)
 
@@ -124,6 +134,8 @@ function parseStatusFilter(value: unknown) {
   return result.data
 }
 
+// Enriquecemos la bandeja de revisión con informante y responsable, sin depender de que ambos
+// perfiles sigan presentes.
 async function loadReports(condition?: SQL) {
   const rows = await db
     .select(reportSelection)
@@ -264,6 +276,8 @@ async function loadReports(condition?: SQL) {
   }))
 }
 
+// Antes de admitir el reporte comprobamos que esta persona pueda ver el recurso al que se
+// refiere.
 async function resourceIsVisible(
   resourceType: z.infer<typeof resourceTypeSchema>,
   resourceId: string,
@@ -370,6 +384,7 @@ export const reportsRouter = Router()
 
 reportsRouter.use(requireAuthentication)
 
+// Un reporte debe referirse a un recurso visible y queda asociado a quien lo envía.
 reportsRouter.post('/', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(createReportSchema, request.body)
@@ -389,6 +404,8 @@ reportsRouter.post('/', async (request, response) => {
   }
 
   const created = await db.transaction(async (transaction) => {
+    // El bloqueo por informante y recurso evita crear dos reportes abiertos iguales
+    // cuando llegan peticiones simultáneas.
     const reportKey = `${currentUser.id}:${input.resourceType}:${input.resourceId}`
     await transaction.execute(
       sql`select pg_advisory_xact_lock(hashtext(${reportKey}))`,
@@ -434,6 +451,7 @@ reportsRouter.post('/', async (request, response) => {
 
 reportsRouter.use(requireModerator)
 
+// La bandeja de revisión filtra estados y requiere un rol con permiso para consultarla.
 reportsRouter.get('/', async (request, response) => {
   const status = parseStatusFilter(request.query.status)
   response.json({
@@ -441,11 +459,13 @@ reportsRouter.get('/', async (request, response) => {
   })
 })
 
+// El estado sigue las transiciones admitidas y la asignación identifica a quien lo revisa.
 reportsRouter.patch('/:reportId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const reportId = parseReportId(request.params.reportId)
   const input = parseBody(updateReportSchema, request.body)
   const result = await db.transaction(async (transaction) => {
+    // El bloqueo permite revisar el estado actual antes de confirmar el cambio del reporte.
     await transaction.execute(
       sql`select 1 from ${reports} where ${reports.id} = ${reportId} for update`,
     )

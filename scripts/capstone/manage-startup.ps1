@@ -1,3 +1,4 @@
+# Activa o retira el acceso directo del sincronizador en el Inicio del usuario actual.
 [CmdletBinding()]
 param(
   [switch]$Install,
@@ -7,10 +8,12 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+# Las operaciones de alta y baja son excluyentes para evitar una instrucción ambigua.
 if ($Install.IsPresent -eq $Uninstall.IsPresent) {
   throw 'Usa exactamente una opcion: -Install o -Uninstall.'
 }
 
+# Las rutas se citan según las reglas de argumentos de Windows, incluidas las barras antes de una comilla.
 function ConvertTo-WindowsArgument {
   param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value)
 
@@ -19,6 +22,7 @@ function ConvertTo-WindowsArgument {
   return '"' + $escaped + '"'
 }
 
+# Resolvemos el helper desde el repositorio y comprobamos el ejecutable que abrirá Windows.
 $repoRoot = [IO.Path]::GetFullPath((Join-Path -Path $PSScriptRoot -ChildPath '..\..'))
 $watchHelper = Join-Path -Path $PSScriptRoot -ChildPath 'start-watch.ps1'
 if (-not (Test-Path -LiteralPath $watchHelper -PathType Leaf)) {
@@ -42,8 +46,8 @@ $shortcutArguments = @(
   (ConvertTo-WindowsArgument -Value $watchHelper)
 ) -join ' '
 
-# Only the current user's Startup folder is used. Resolve and verify it before
-# inspecting or changing the one shortcut owned by this helper.
+# Trabajamos solo con el Inicio del usuario actual. Verificamos su ruta real
+# antes de inspeccionar o modificar el acceso directo de este helper.
 $startupFolder = [Environment]::GetFolderPath([Environment+SpecialFolder]::Startup)
 if ([string]::IsNullOrWhiteSpace($startupFolder) -or -not [IO.Path]::IsPathRooted($startupFolder)) {
   throw 'Windows no devolvio una carpeta de Inicio de usuario absoluta y valida.'
@@ -83,6 +87,7 @@ try {
     }
   }
 
+# Solo retiramos el acceso directo que ya fue identificado como propio de este sincronizador.
   if ($Uninstall) {
     if ($shortcutExists) {
       Remove-Item -LiteralPath $shortcutPath -ErrorAction Stop
@@ -96,6 +101,7 @@ try {
   if (-not $shortcut) {
     $shortcut = $shell.CreateShortcut($shortcutPath)
   }
+# El acceso directo abre la vigilancia en segundo plano y mantiene el repositorio como carpeta de trabajo.
   $shortcut.TargetPath = $powerShellExecutable
   $shortcut.Arguments = $shortcutArguments
   $shortcut.WorkingDirectory = $repoRoot
@@ -104,6 +110,7 @@ try {
   $shortcut.Save()
   Write-Output "Inicio automatico de usuario configurado: $shortcutPath"
 }
+# Liberamos los objetos COM incluso si Windows rechaza la modificación del acceso directo.
 finally {
   if ($shortcut) {
     [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) | Out-Null

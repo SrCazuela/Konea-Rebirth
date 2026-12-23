@@ -1,3 +1,6 @@
+// Controlamos el reloj y usamos usuarios distintos para comprobar tiempo, propiedad, reintentos
+// y sesiones abandonadas.
+
 import { randomUUID } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import request from 'supertest'
@@ -12,6 +15,8 @@ import {
   users,
 } from '../db/schema.js'
 
+// Cada caso recibe credenciales sintéticas con identificadores únicos para no chocar con
+// cuentas de otra ejecución.
 function testAccount(label: string) {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 10)
   return {
@@ -36,6 +41,7 @@ describe.sequential('study sessions API', () => {
   let sessionId = ''
   const firstRequestId = randomUUID()
 
+  // Registramos cuentas de prueba con sesiones independientes antes de recorrer las rutas.
   beforeAll(async () => {
     const studentRegistration = await studentAgent
       .post('/api/v1/auth/register')
@@ -88,6 +94,7 @@ describe.sequential('study sessions API', () => {
     taskId = task!.id
   })
 
+  // Retiramos las cuentas creadas por la suite y cerramos su pool de conexiones.
   afterAll(async () => {
     await db
       .delete(users)
@@ -95,6 +102,8 @@ describe.sequential('study sessions API', () => {
     await closeDatabaseConnection()
   })
 
+  // El cronómetro debe exigir sesión y rechazar configuraciones incompatibles con el método de
+  // estudio.
   it('requires authentication and validates strict timer settings', async () => {
     await request(app).get('/api/v1/study/overview').expect(401)
 
@@ -122,6 +131,8 @@ describe.sequential('study sessions API', () => {
     )
   })
 
+  // No basta con tener un UUID válido: la materia y la tarea deben pertenecer al usuario y
+  // corresponderse.
   it('enforces ownership and task-course consistency', async () => {
     const foreignCourse = await studentAgent
       .post('/api/v1/study/sessions')
@@ -145,6 +156,7 @@ describe.sequential('study sessions API', () => {
     expect(mismatched.body.error.code).toBe('STUDY_LINK_MISMATCH')
   })
 
+  // Las solicitudes repetidas deben recuperar la misma sesión y no abrir otra sesión actual.
   it('creates one current session and makes client retries idempotent', async () => {
     const body = {
       clientRequestId: firstRequestId,
@@ -196,6 +208,8 @@ describe.sequential('study sessions API', () => {
     expect(competing.body.error.code).toBe('STUDY_SESSION_ALREADY_CURRENT')
   })
 
+  // Avanzamos el reloj y contrastamos el tiempo del servidor con el historial de acciones
+  // guardado.
   it('accounts focused time on the server and records immutable transitions', async () => {
     await db
       .update(studySessions)
@@ -259,6 +273,8 @@ describe.sequential('study sessions API', () => {
     )
   })
 
+  // Flowtime puede comenzar sin duración planificada, manteniendo separados los historiales de
+  // las cuentas.
   it('supports unplanned flowtime and isolates every user history', async () => {
     const creation = await studentAgent.post('/api/v1/study/sessions').send({
       clientRequestId: randomUUID(),
@@ -285,6 +301,8 @@ describe.sequential('study sessions API', () => {
     expect(foreignList.body.sessions).toEqual([])
   })
 
+  // Comprobamos la paginación y que el resumen agrupe las sesiones según la zona horaria
+  // solicitada.
   it('returns bounded history and a timezone-aware overview', async () => {
     const overview = await studentAgent.get(
       '/api/v1/study/overview?timeZone=America%2FSantiago',
@@ -331,6 +349,7 @@ describe.sequential('study sessions API', () => {
     expect(invalidTimeZone.body.error.code).toBe('INVALID_TIME_ZONE')
   })
 
+  // La ausencia de heartbeat debe pausar la sesión sin sumar como estudio toda la desconexión.
   it('persists heartbeats and pauses an abandoned session without inflating time', async () => {
     const creation = await studentAgent.post('/api/v1/study/sessions').send({
       clientRequestId: randomUUID(),

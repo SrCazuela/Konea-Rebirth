@@ -2,6 +2,7 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <!-- La ventana flotante solo carga recursos del paquete y no permite scripts inline. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self';"
@@ -16,17 +17,22 @@
     <link rel="stylesheet" href="companion.css" />
   </head>
   <body>
+    <!-- El documento presenta el resumen y el personaje dentro de una ventana transparente. -->
     <main
       class="companion"
       data-status="idle"
+      data-character="chibi"
+      data-entrance="waiting"
       aria-label="Compañero FocusBuddy"
     >
+      <!-- La burbuja anuncia cambios del resumen de sesión sin exponer formularios de cuenta. -->
       <section class="bubble" aria-live="polite" aria-atomic="true">
         <strong id="session-title">Listo para estudiar</strong>
         <span id="session-course" hidden></span>
         <time id="session-timer">--:--</time>
       </section>
 
+      <!-- La zona de arrastre pertenece a la ventana nativa, no al movimiento de un elemento de la web. -->
       <div
         class="avatar-button drag-region"
         aria-hidden="true"
@@ -41,6 +47,7 @@
           role="img"
           aria-label="FocusBuddy está listo para estudiar"
         >
+          <!-- El búho y el chibi tienen recursos separados y solo se muestra la elección activa. -->
           <span class="avatar-kuco" aria-hidden="true"></span>
           <span class="avatar-chibi">
             <img
@@ -50,9 +57,19 @@
               alt=""
               draggable="false"
           /></span>
+          <!-- La entrada usa su propia imagen para devolver el control al parpadeo cuando termina. -->
+          <span
+            class="avatar-entrance"
+            id="companion-entrance"
+            hidden
+            aria-hidden="true"
+          >
+            <img id="companion-entrance-image" alt="" draggable="false" />
+          </span>
         </span>
       </div>
 
+      <!-- Abrir, Mini y Ocultar son acciones del puente local y no modifican el bloque de estudio. -->
       <nav class="companion-actions" aria-label="Acciones del compañero">
         <button id="open-button" type="button" title="Abrir FocusBuddy">
           Abrir
@@ -69,8 +86,10 @@
         </button>
       </nav>
     </main>
+    <!-- La biblioteca, los motores y la política de movimiento deben estar listos antes del renderer. -->
     <script src="avatar-library.js"></script>
     <script src="avatar-animation.js"></script>
+    <script src="avatar-entrance.js"></script>
     <script src="motion-policy.js"></script>
     <script src="companion.js"></script>
   </body>

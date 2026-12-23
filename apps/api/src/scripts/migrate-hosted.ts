@@ -1,10 +1,13 @@
+// El contenedor alojado aplica migraciones antes de abrir la API; este paso no incorpora
+// cuentas ni contenido de demostración.
+
 import { fileURLToPath } from 'node:url'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { env } from '../config/env.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
 
-// Called by the hosted container before the API binds its port. Never run local
-// demo seeders in production; a restored database keeps its real accounts/data.
+// El contenedor alojado ejecuta este paso antes de abrir el puerto de la API.
+// La base restaurada conserva sus cuentas y datos; aquí no se cargan seeds locales.
 try {
   if (env.NODE_ENV !== 'production') {
     throw new Error('Hosted migration entry point requires production mode')

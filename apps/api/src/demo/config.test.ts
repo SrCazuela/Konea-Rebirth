@@ -1,3 +1,6 @@
+// Variamos las direcciones y rutas de la demo para comprobar que solo se admiten los destinos
+// previstos.
+
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { readDemoConfiguration } from './config.js'
@@ -17,6 +20,7 @@ const configuration: NodeJS.ProcessEnv = {
 }
 
 describe('public demo configuration isolation', () => {
+  // La configuración válida combina base aislada, loopback y el origen exacto del túnel.
   it('accepts an isolated loopback server with an exact Cloudflare origin', () => {
     expect(readDemoConfiguration(configuration, repositoryRoot)).toMatchObject({
       apiPort: 4310,
@@ -26,6 +30,8 @@ describe('public demo configuration isolation', () => {
     })
   })
 
+  // Cambiamos una opción a la vez para comprobar que un entorno, origen, clave o
+  // destino de datos inseguros no pase como configuración aislada de la demo.
   it.each([
     ['NODE_ENV', 'development'],
     ['API_HOST', '0.0.0.0'],
@@ -64,6 +70,8 @@ describe('public demo configuration isolation', () => {
     ).toThrow()
   })
 
+  // HTTP queda limitado a pruebas locales expresas; no abre una excepción para orígenes
+  // remotos.
   it('permits explicit local-only HTTP tests, never a non-loopback HTTP origin', () => {
     expect(
       readDemoConfiguration(

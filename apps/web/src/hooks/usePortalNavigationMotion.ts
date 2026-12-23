@@ -1,13 +1,16 @@
+// La navegación conserva sus efectos separados del refresco de datos del portal.
+
 import { useLayoutEffect, type RefObject } from 'react'
 import { gsap } from 'gsap'
 
-/** Animate navigation once, rather than replaying whenever live data updates. */
+/** La navegación se anima por cambio de sección, no por cada actualización de datos. */
 export function usePortalNavigationMotion(
   container: RefObject<HTMLDivElement | null>,
   section: string,
   enabled: boolean,
   collapsed: boolean,
 ) {
+  // Los efectos de navegación se ajustan a las preferencias actuales y se limpian al cambiar de sección.
   useLayoutEffect(() => {
     const root = container.current
     if (!root) return
@@ -31,7 +34,7 @@ export function usePortalNavigationMotion(
         )
       })
     }
-    // Scroll only the horizontal navigation, never the page or conversation.
+    // Desplazamos sólo la navegación horizontal, sin mover la página ni la conversación.
     const navigation = root.querySelector<HTMLElement>('.portal-bottom-nav')
     const active = navigation?.querySelector<HTMLElement>('.is-active')
     if (navigation && active) {

@@ -1,3 +1,5 @@
+// Escribir ayuda a buscar; la selección confirmada siempre procede del catálogo.
+
 import { useId, useMemo, useState } from 'react'
 
 type SearchableSelectProps = {
@@ -10,12 +12,14 @@ type SearchableSelectProps = {
   onChange: (value: string | null) => void
 }
 
+// La búsqueda ignora tildes y mayúsculas para encontrar opciones sin exigir una escritura exacta.
 const normalize = (value: string) =>
   value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('es-CL')
 
+// Escribir filtra el catálogo; el valor guardado siempre procede de una opción real.
 export function SearchableSelect({
   label,
   value,
@@ -30,6 +34,7 @@ export function SearchableSelect({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
 
+  // Limitamos las sugerencias visibles para que el catálogo siga siendo manejable con teclado.
   const filtered = useMemo(() => {
     const search = normalize(draft.trim())
     if (!search) return options.slice(0, 12)
@@ -38,12 +43,14 @@ export function SearchableSelect({
       .slice(0, 12)
   }, [draft, options])
 
+  // Elegir una opción confirma el valor y cierra las sugerencias.
   const select = (option: string) => {
     setDraft(option)
     onChange(option)
     setOpen(false)
   }
 
+  // Al cancelar la búsqueda recuperamos la última opción confirmada.
   const restoreCommittedValue = () => {
     setDraft(value ?? '')
     setOpen(false)

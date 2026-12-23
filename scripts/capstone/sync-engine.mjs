@@ -1,8 +1,11 @@
+// Compara las dos carpetas con una base de hashes y prepara copias verificadas.
+// Los conflictos y borrados quedan pendientes de revisión para conservar ambas versiones.
 import * as fs from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { createHash, randomUUID } from 'node:crypto'
 import path from 'node:path'
 
+// El formato del estado y los nombres ignorados se comparten en todas las rondas.
 const VERSION = 1
 const HASH = /^[a-f0-9]{64}$/
 const ignoredNames = new Set([
@@ -19,12 +22,14 @@ const keyFor = (value) => fold(value.replaceAll('\\', '/'))
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const record = (value = {}) => Object.assign(Object.create(null), value)
 
+// Añadimos un código al error para distinguir conflictos, rutas inseguras y archivos que cambiaron.
 function fail(code, message, cause) {
   const error = new Error(message, cause ? { cause } : undefined)
   error.code = code
   return error
 }
 
+// Comparamos rutas completas; compartir un prefijo de texto no basta para estar dentro de una carpeta.
 function inside(parent, child) {
   const relative = path.relative(fold(parent), fold(child))
   return (
@@ -35,6 +40,7 @@ function inside(parent, child) {
   )
 }
 
+// Aceptamos rutas relativas sin segmentos que puedan salir de las carpetas autorizadas.
 function relativePath(value) {
   if (
     typeof value !== 'string' ||
@@ -52,6 +58,7 @@ function relativePath(value) {
   return portable
 }
 
+// Resolvemos el destino y volvemos a comprobar que siga dentro de su raíz.
 function within(root, relative) {
   const result = path.resolve(root, ...relativePath(relative).split('/'))
   if (!inside(root, result) || fold(result) === fold(root))
@@ -59,6 +66,7 @@ function within(root, relative) {
   return result
 }
 
+// Un archivo ausente es un estado esperado; los demás errores de lectura sí se propagan.
 async function maybeStat(file) {
   try {
     return await fs.lstat(file)
@@ -68,6 +76,7 @@ async function maybeStat(file) {
   }
 }
 
+// Revisamos cada tramo de la ruta para no seguir enlaces hacia otra ubicación.
 async function noLinks(file, allowMissing = false) {
   const absolute = path.resolve(file)
   const parsed = path.parse(absolute)
@@ -87,6 +96,7 @@ async function noLinks(file, allowMissing = false) {
   }
 }
 
+// Guardamos la identidad real de la carpeta, además del nombre con el que se abrió.
 async function directoryIdentity(directory) {
   await noLinks(directory)
   const stat = await fs.lstat(directory)
@@ -95,6 +105,7 @@ async function directoryIdentity(directory) {
   return { real: await fs.realpath(directory), dev: stat.dev, ino: stat.ino }
 }
 
+// Si reemplazan o desconectan una raíz durante la copia, dejamos de trabajar sobre ella.
 async function assertRoot(root, identity) {
   const current = await directoryIdentity(root)
   if (
@@ -105,6 +116,7 @@ async function assertRoot(root, identity) {
     throw fail('ESTALE', `A synchronization root was replaced: ${root}`)
 }
 
+// Estos metadatos permiten detectar cambios entre las distintas lecturas del mismo archivo.
 function signature(stat) {
   return {
     size: stat.size,
@@ -115,10 +127,12 @@ function signature(stat) {
   }
 }
 
+// La firma debe seguir coincidiendo antes de reutilizar una lectura anterior.
 function sameSignature(first, second) {
   return Object.keys(first).every((key) => first[key] === second[key])
 }
 
+// Calculamos el hash por bloques y comprobamos que el archivo no cambie mientras lo leemos.
 async function inspect(file, relative) {
   await noLinks(file)
   const before = await fs.lstat(file)
@@ -157,6 +171,7 @@ async function inspect(file, relative) {
   }
 }
 
+// Descartamos temporales, bloqueos de Office y accesos de Google que no son documentos completos.
 function ignored(name) {
   return (
     ignoredNames.has(name.toLowerCase()) ||
@@ -166,8 +181,10 @@ function ignored(name) {
   )
 }
 
+// El inventario conserva rutas y hashes, sin entrar en enlaces ni aceptar nombres ambiguos.
 async function scan(root) {
   const files = new Map()
+  // Recorremos cada subcarpeta manteniendo su ruta relativa respecto de la raíz autorizada.
   async function visit(directory, prefix = '') {
     const entries = await fs.readdir(directory, { withFileTypes: true })
     entries.sort((first, second) => first.name.localeCompare(second.name, 'en'))
@@ -190,6 +207,7 @@ async function scan(root) {
   return files
 }
 
+// Dos inventarios estables evitan copiar una carpeta que todavía está recibiendo cambios.
 function assertSnapshots(first, second) {
   if (first.size !== second.size)
     throw fail('EUNSTABLE', 'The file list changed during synchronization.')
@@ -207,6 +225,7 @@ function assertSnapshots(first, second) {
   }
 }
 
+// Revalidamos el archivo justo antes de usarlo; también detectamos destinos que aparecieron después.
 async function assertFile(file, expected) {
   const stat = await maybeStat(file)
   if (!expected) {
@@ -223,12 +242,14 @@ async function assertFile(file, expected) {
     throw fail('EUNSTABLE', `A file changed before copying: ${file}`)
 }
 
+// Creamos la carpeta y comprobamos que el recorrido siga sin enlaces.
 async function makeDirectory(directory) {
   await noLinks(directory, true)
   await fs.mkdir(directory, { recursive: true })
   await directoryIdentity(directory)
 }
 
+// La copia se prepara en un temporal y se verifica antes de reemplazar el destino.
 async function verifiedStage(source, expected, destination) {
   await assertFile(source, expected)
   await makeDirectory(path.dirname(destination))
@@ -256,6 +277,7 @@ async function verifiedStage(source, expected, destination) {
   }
 }
 
+// El renombrado publica la copia preparada y una última lectura confirma su contenido y fecha.
 async function finalizeStage(temporary, destination, expected) {
   await noLinks(destination, true)
   await fs.rename(temporary, destination)
@@ -269,6 +291,7 @@ async function finalizeStage(temporary, destination, expected) {
   return result
 }
 
+// Escribimos sobre el archivo abierto sin sustituir su identidad; también atendemos escrituras parciales.
 async function overwriteHandle(handle, source, expected) {
   const input = await fs.open(
     source,
@@ -303,6 +326,7 @@ async function overwriteHandle(handle, source, expected) {
   }
 }
 
+// Una actualización de Drive conserva el archivo existente y usa el respaldo si falla la escritura.
 async function finalizeExistingDrive(
   temporary,
   destination,
@@ -327,8 +351,8 @@ async function finalizeExistingDrive(
       throw fail('EUNSTABLE', 'Drive destination changed before opening.')
     await assertFile(destination, previous)
     changed = true
-    // Keep the existing file handle/inode: a rename on Google Drive can create
-    // a different cloud object and lose its sharing metadata or comments.
+    // Conservamos el archivo abierto: reemplazarlo por otro en Drive puede crear
+    // un objeto distinto y perder sus permisos compartidos o comentarios.
     await overwriteHandle(handle, temporary, source)
     const result = await inspect(destination, source.relative)
     if (
@@ -385,6 +409,7 @@ async function finalizeExistingDrive(
   }
 }
 
+// Comprobamos si el dueño del bloqueo sigue vivo sin enviarle una señal de terminación.
 function liveProcess(pid) {
   try {
     process.kill(pid, 0)
@@ -394,6 +419,7 @@ function liveProcess(pid) {
   }
 }
 
+// Leemos el bloqueo como un archivo verificable; un contenido dudoso no autoriza a retirarlo.
 async function lockRecord(file) {
   const entry = await inspect(file, 'sync.lock')
   let value
@@ -410,6 +436,7 @@ async function lockRecord(file) {
   return { entry, value }
 }
 
+// Solo una ejecución puede copiar a la vez; un bloqueo antiguo se recupera tras comprobar su propietario.
 async function acquireLock(lockFile, roots, token) {
   const open = () => fs.open(lockFile, 'wx', 0o600)
   let result
@@ -494,11 +521,12 @@ async function acquireLock(lockFile, roots, token) {
     return result
   } catch (error) {
     await result.close()
-    // A partially written lock is retained rather than guessing its owner.
+    // Conservamos un bloqueo incompleto porque no podemos atribuirle un propietario con certeza.
     throw error
   }
 }
 
+// Guardamos las versiones que podrían reemplazarse junto con sus rutas y hashes.
 async function backupVersions(backupDirectory, relative, versions) {
   const id = `${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}`
   const directory = path.join(backupDirectory, id)
@@ -543,6 +571,7 @@ async function backupVersions(backupDirectory, relative, versions) {
   return backups
 }
 
+// Reutilizamos respaldos de un conflicto únicamente si siguen correspondiendo a las dos versiones actuales.
 async function reusableBackups(directory, previous, project, drive) {
   if (
     !previous ||
@@ -563,6 +592,7 @@ async function reusableBackups(directory, previous, project, drive) {
   return true
 }
 
+// La base recuerda la última versión compartida y debe pertenecer a estas mismas dos carpetas.
 async function readBaseline(file, roots) {
   const stat = await maybeStat(file)
   if (!stat)
@@ -622,6 +652,7 @@ async function readBaseline(file, roots) {
   return { value, existing }
 }
 
+// Publicamos el nuevo estado con un temporal, después de comprobar que nadie lo haya cambiado.
 async function persistBaseline(file, baseline, previous) {
   await assertFile(file, previous)
   await noLinks(file, true)
@@ -643,7 +674,8 @@ async function persistBaseline(file, baseline, previous) {
   }
 }
 
-/** Hash-based, non-destructive two-way synchronization of two authorized trees. */
+/** Sincronización de dos carpetas autorizadas, con hashes y revisión de conflictos. */
+// Planificamos las diferencias primero y aplicamos después las copias que tienen un origen claro.
 export async function synchronize({
   projectRoot,
   driveRoot,
@@ -709,6 +741,7 @@ export async function synchronize({
   }
   if (fold(state) === fold(backups))
     throw fail('EROOTS', 'State and backup directories must be distinct.')
+  // Las resoluciones explícitas eligen una versión; el motor no deduce una elección por su fecha.
   const choices = new Map()
   for (const [relative, choice] of Object.entries(resolutions)) {
     if (choice !== 'project' && choice !== 'drive')
@@ -724,6 +757,7 @@ export async function synchronize({
       await makeDirectory(state)
       lock = await acquireLock(lockFile, resolved, token)
     }
+    // Tomamos dos inventarios separados por una espera para detectar archivos que siguen cambiando.
     const baseline = await readBaseline(baselineFile, resolved)
     const first = {
       project: await scan(resolved.project),
@@ -750,8 +784,9 @@ export async function synchronize({
       dryRun: Boolean(dryRun),
       forceHash: true,
     }
-    // forceHash=false is intentionally conservative: hashes remain authoritative.
+    // Aunque se solicite omitir hashes, seguimos usándolos como referencia para decidir las copias.
     void forceHash
+    // Primero construimos el plan completo: copias, conflictos y ausencias que requieren revisión.
     const plans = []
     const all = new Set([
       ...snapshots.project.keys(),
@@ -782,6 +817,7 @@ export async function synchronize({
           reason: 'Both copies are absent; baseline entry removed.',
         })
       } else if ((!project || !drive) && (previous || oldConflict)) {
+        // Una ausencia que antes tenía copia se registra como borrado pendiente, sin eliminar la otra versión.
         const pending = {
           ...action,
           type: 'pending-deletion',
@@ -832,7 +868,7 @@ export async function synchronize({
     }
 
     if (dryRun) return report
-    // Preflight every destination before any file is copied or backed up.
+    // Revisamos todos los destinos antes de empezar las copias o preparar sus respaldos.
     for (const plan of plans) {
       if (!plan.conflict) {
         const target = snapshots[plan.target].get(plan.key)
@@ -854,6 +890,7 @@ export async function synchronize({
         await assertRoot(resolved[side], identities[side])
       const project = snapshots.project.get(plan.key)
       const drive = snapshots.drive.get(plan.key)
+      // Las dos versiones de un conflicto se respaldan y se conservan; aquí no se fuerza una ganadora.
       if (plan.conflict) {
         const previous = next.conflicts[plan.key]
         const retained = await reusableBackups(
@@ -883,6 +920,7 @@ export async function synchronize({
         }
         continue
       }
+      // Antes de reemplazar algo comprobamos de nuevo el origen y guardamos el destino anterior.
       const sourceEntry = snapshots[plan.source].get(plan.key)
       const targetEntry = snapshots[plan.target].get(plan.key)
       const sourceFile = within(resolved[plan.source], sourceEntry.relative)
@@ -934,6 +972,7 @@ export async function synchronize({
       await assertRoot(resolved[side], identities[side])
       assertSnapshots(snapshots[side], await scan(resolved[side]))
     }
+    // La base avanza solo después de verificar las copias y la estabilidad final de ambas carpetas.
     next.updatedAt = new Date().toISOString()
     await persistBaseline(baselineFile, next, baseline.existing)
     return report

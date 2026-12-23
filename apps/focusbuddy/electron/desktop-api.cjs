@@ -1,5 +1,6 @@
 const { buildApiUrl, normalizeApiBaseUrl } = require('./api-url.cjs')
 
+// La lista de operaciones es el contrato del puente; no exponemos un fetch o una ruta genéricos.
 const DESKTOP_API_OPERATIONS = Object.freeze([
   'health.get',
   'auth.login',
@@ -16,6 +17,7 @@ const DESKTOP_API_OPERATIONS = Object.freeze([
   'study.sessions.transition',
 ])
 
+// Métodos, estados y acciones se validan antes de construir una petición a Konea.
 const STUDY_METHODS = new Set([
   'pomodoro',
   'pomodoro_extended',
@@ -36,6 +38,7 @@ const UUID_PATTERN =
 const USERNAME_PATTERN = /^[a-z0-9._]{3,30}$/
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+// Distinguimos datos locales inválidos, respuestas HTTP fallidas y peticiones que vencieron.
 class DesktopApiInputError extends Error {
   constructor(message) {
     super(message)
@@ -54,12 +57,14 @@ class DesktopApiResponseError extends Error {
 
 class DesktopApiTimeoutError extends Error {}
 
+// El puente recibe datos simples, no instancias ni listas con propiedades inesperadas.
 function isPlainObject(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const prototype = Object.getPrototypeOf(value)
   return prototype === Object.prototype || prototype === null
 }
 
+// Las operaciones sin datos pueden omitir el objeto; las demás necesitan un cuerpo válido.
 function objectInput(value, operation, { optional = false } = {}) {
   if (optional && (value === undefined || value === null)) return {}
   if (!isPlainObject(value)) {
@@ -70,6 +75,7 @@ function objectInput(value, operation, { optional = false } = {}) {
   return value
 }
 
+// Rechazamos campos extra para que una operación no se convierta en una petición arbitraria.
 function assertOnlyKeys(input, allowedKeys, operation) {
   const allowed = new Set(allowedKeys)
   const unknown = Object.keys(input).find((key) => !allowed.has(key))
@@ -80,6 +86,7 @@ function assertOnlyKeys(input, allowedKeys, operation) {
   }
 }
 
+// Normalizamos los textos de formularios y comprobamos sus longitudes antes de enviarlos.
 function requiredString(value, label, { min = 1, max = 1_000 } = {}) {
   if (typeof value !== 'string') {
     throw new DesktopApiInputError(`${label} debe ser texto.`)
@@ -91,6 +98,7 @@ function requiredString(value, label, { min = 1, max = 1_000 } = {}) {
   return normalized
 }
 
+// Las referencias deben ser UUID válidos; no aceptamos fragmentos de ruta como identificadores.
 function uuid(value, label) {
   if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
     throw new DesktopApiInputError(`${label} debe ser un UUID válido.`)
@@ -98,11 +106,13 @@ function uuid(value, label) {
   return value.toLowerCase()
 }
 
+// Una asignatura o tarea opcional puede quedar vacía, pero no llevar un identificador mal formado.
 function optionalUuid(value, label) {
   if (value === undefined || value === null || value === '') return null
   return uuid(value, label)
 }
 
+// Las duraciones y límites necesitan enteros dentro del rango de cada operación.
 function integer(value, label, minimum, maximum) {
   if (!Number.isInteger(value) || value < minimum || value > maximum) {
     throw new DesktopApiInputError(
@@ -112,12 +122,14 @@ function integer(value, label, minimum, maximum) {
   return value
 }
 
+// Las consultas sin parámetros tampoco admiten campos ocultos en el objeto recibido.
 function validateNoInput(value, operation) {
   const input = objectInput(value, operation, { optional: true })
   assertOnlyKeys(input, [], operation)
   return undefined
 }
 
+// El identificador se normaliza; la contraseña se conserva exactamente como se escribió.
 function validateLogin(value) {
   const input = objectInput(value, 'inicio de sesión')
   assertOnlyKeys(input, ['identifier', 'password'], 'inicio de sesión')
@@ -140,6 +152,7 @@ function validateLogin(value) {
   return { identifier, password: input.password }
 }
 
+// El resumen usa una zona horaria explícita para agrupar los días de estudio.
 function validateOverview(value) {
   const input = objectInput(value, 'resumen de estudio', { optional: true })
   assertOnlyKeys(input, ['timeZone'], 'resumen de estudio')
@@ -151,6 +164,7 @@ function validateOverview(value) {
   }
 }
 
+// Las contraseñas se validan por longitud sin recortar espacios que podrían formar parte de ellas.
 function password(value, label, minimum = 1) {
   if (
     typeof value !== 'string' ||
@@ -164,6 +178,7 @@ function password(value, label, minimum = 1) {
   return value
 }
 
+// Actualizar la cuenta requiere los campos previstos y la contraseña actual.
 function validateAccountUpdate(value) {
   const input = objectInput(value, 'datos de cuenta')
   assertOnlyKeys(
@@ -194,6 +209,7 @@ function validateAccountUpdate(value) {
   }
 }
 
+// El cambio conserva la contraseña actual y exige la longitud mínima de la nueva.
 function validatePasswordChange(value) {
   const input = objectInput(value, 'cambio de contraseña')
   assertOnlyKeys(
@@ -207,6 +223,7 @@ function validatePasswordChange(value) {
   }
 }
 
+// El escritorio solo puede cambiar un pendiente a uno de los estados conocidos.
 function validateTaskStatus(value) {
   const input = objectInput(value, 'estado de pendiente')
   assertOnlyKeys(input, ['taskId', 'status'], 'estado de pendiente')
@@ -215,6 +232,7 @@ function validateTaskStatus(value) {
   return { taskId: uuid(input.taskId, 'El pendiente'), status: input.status }
 }
 
+// Acotamos la paginación del historial y exigimos una fecha con zona para el cursor.
 function validateSessionList(value) {
   const input = objectInput(value, 'historial de estudio', { optional: true })
   assertOnlyKeys(input, ['limit', 'cursor', 'status'], 'historial de estudio')
@@ -244,12 +262,14 @@ function validateSessionList(value) {
   return result
 }
 
+// Las consultas sobre una sesión necesitan únicamente su identificador.
 function validateSessionReference(value, operation) {
   const input = objectInput(value, operation)
   assertOnlyKeys(input, ['sessionId'], operation)
   return { sessionId: uuid(input.sessionId, 'El identificador de sesión') }
 }
 
+// Antes de iniciar comprobamos método, duraciones y referencias, conservando el identificador de reintento.
 function validateSessionStart(value) {
   const input = objectInput(value, 'inicio de sesión de estudio')
   assertOnlyKeys(
@@ -302,6 +322,7 @@ function validateSessionStart(value) {
   }
 }
 
+// Enviamos una acción permitida; el servidor calcula el tiempo y valida la transición.
 function validateSessionTransition(value) {
   const input = objectInput(value, 'transición de estudio')
   assertOnlyKeys(input, ['sessionId', 'action'], 'transición de estudio')
@@ -312,6 +333,7 @@ function validateSessionTransition(value) {
   return { sessionId, action: input.action }
 }
 
+// Solo agregamos los parámetros presentes y dejamos que URLSearchParams los codifique.
 function queryString(input) {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(input)) {
@@ -321,38 +343,47 @@ function queryString(input) {
   return encoded ? `?${encoded}` : ''
 }
 
+// Cada capacidad fija su método, su ruta y el validador de los datos que admite.
 const operationDefinitions = Object.freeze({
+  // La comprobación de disponibilidad no acepta parámetros adicionales.
   'health.get': (value) => {
     validateNoInput(value, 'estado de la API')
     return { method: 'GET', path: '/health' }
   },
+  // El ingreso envía únicamente el identificador normalizado y la contraseña.
   'auth.login': (value) => ({
     method: 'POST',
     path: '/auth/login',
     body: validateLogin(value),
   }),
+  // La cuenta actual la determina la cookie de la sesión de Electron.
   'auth.me': (value) => {
     validateNoInput(value, 'consulta de sesión')
     return { method: 'GET', path: '/auth/me' }
   },
+  // Cerrar sesión se solicita al servidor y no necesita un cuerpo libre.
   'auth.logout': (value) => {
     validateNoInput(value, 'cierre de sesión')
     return { method: 'POST', path: '/auth/logout' }
   },
+  // Los datos de cuenta usan una operación propia con los campos permitidos.
   'auth.account.update': (value) => ({
     method: 'PATCH',
     path: '/auth/account',
     body: validateAccountUpdate(value),
   }),
+  // El cambio de contraseña conserva un contrato separado del resto del perfil.
   'auth.password.change': (value) => ({
     method: 'POST',
     path: '/auth/password',
     body: validatePasswordChange(value),
   }),
+  // Las materias y los pendientes se consultan juntos para preparar los selectores.
   'academic.dashboard': (value) => {
     validateNoInput(value, 'panel académico')
     return { method: 'GET', path: '/academic' }
   },
+  // La ruta usa un UUID validado y el cuerpo contiene solo el estado del pendiente.
   'academic.tasks.updateStatus': (value) => {
     const input = validateTaskStatus(value)
     return {
@@ -361,6 +392,7 @@ const operationDefinitions = Object.freeze({
       body: { status: input.status },
     }
   },
+  // La zona horaria forma parte del resumen con el que se dibujan las estadísticas.
   'study.overview': (value) => {
     const input = validateOverview(value)
     return {
@@ -368,6 +400,7 @@ const operationDefinitions = Object.freeze({
       path: `/study/overview${queryString(input)}`,
     }
   },
+  // El historial permite filtros acotados, no consultas arbitrarias.
   'study.sessions.list': (value) => {
     const input = validateSessionList(value)
     return {
@@ -375,6 +408,7 @@ const operationDefinitions = Object.freeze({
       path: `/study/sessions${queryString(input)}`,
     }
   },
+  // Los eventos se consultan para una sesión concreta cuyo identificador ya se validó.
   'study.sessions.events': (value) => {
     const input = validateSessionReference(value, 'eventos de estudio')
     return {
@@ -382,11 +416,13 @@ const operationDefinitions = Object.freeze({
       path: `/study/sessions/${encodeURIComponent(input.sessionId)}/events`,
     }
   },
+  // El inicio incluye el identificador que mantiene seguros los reintentos.
   'study.sessions.start': (value) => ({
     method: 'POST',
     path: '/study/sessions',
     body: validateSessionStart(value),
   }),
+  // La transición envía una acción; los segundos estudiados se calculan en la API.
   'study.sessions.transition': (value) => {
     const input = validateSessionTransition(value)
     return {
@@ -397,18 +433,21 @@ const operationDefinitions = Object.freeze({
   },
 })
 
+// Los mensajes que vuelven al renderer se acotan y se limpian de caracteres de control.
 function cleanText(value, fallback, maximum = 300) {
   if (typeof value !== 'string') return fallback
   const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim()
   return cleaned ? cleaned.slice(0, maximum) : fallback
 }
 
+// Un código de error solo se conserva si tiene el formato que entiende la interfaz.
 function cleanCode(value, fallback) {
   return typeof value === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(value)
     ? value
     : fallback
 }
 
+// Los errores de formulario tienen límites de campos, mensajes y longitud antes de cruzar el puente.
 function cleanFields(value) {
   if (!isPlainObject(value)) return undefined
   const fields = {}
@@ -424,6 +463,7 @@ function cleanFields(value) {
   return Object.keys(fields).length > 0 ? fields : undefined
 }
 
+// Devolvemos errores serializables sin incluir objetos internos ni detalles de la conexión.
 function sanitizedError(error) {
   if (error instanceof DesktopApiTimeoutError) {
     return {
@@ -468,6 +508,7 @@ function sanitizedError(error) {
   }
 }
 
+// Un cierre sin contenido es válido; un éxito con JSON roto se trata como respuesta inválida.
 async function parseResponseBody(response) {
   if (response.status === 204) return null
   try {
@@ -485,6 +526,7 @@ async function parseResponseBody(response) {
   }
 }
 
+// El proceso principal usa el fetch de su sesión para conservar la cookie fuera del renderer.
 function createDesktopApiClient({
   apiBaseUrl,
   fetchImpl,
@@ -500,6 +542,7 @@ function createDesktopApiClient({
     throw new TypeError('El tiempo límite de la API no es válido.')
   }
 
+  // La operación elegida fija método y ruta; el renderer nunca aporta una URL libre.
   async function request(operation, payload) {
     const defineOperation = operationDefinitions[operation]
     if (!Object.hasOwn(operationDefinitions, operation) || !defineOperation) {
@@ -511,12 +554,14 @@ function createDesktopApiClient({
     const hasBody = definition.body !== undefined
     const controller = new AbortController()
     let timeout
+    // El tiempo límite cubre también implementaciones de fetch que no respetan la cancelación.
     const deadline = new Promise((_, reject) => {
       timeout = setTimeout(() => {
         reject(new DesktopApiTimeoutError())
         controller.abort()
       }, timeoutMs)
     })
+    // La cookie viaja con la petición y las redirecciones se rechazan para no enviarla a otro origen.
     const perform = async () => {
       const response = await fetchImpl(
         buildApiUrl(normalizedBase, definition.path),
@@ -545,14 +590,15 @@ function createDesktopApiClient({
       return body
     }
     try {
-      // Also bound body decoding and fetch implementations that ignore abort.
-      // Writes are never retried here; the renderer reconciles their outcome.
+      // El límite incluye la lectura del cuerpo y los fetch que ignoren abort.
+      // No repetimos escrituras aquí: el renderer debe reconciliar su resultado.
       return await Promise.race([perform(), deadline])
     } finally {
       clearTimeout(timeout)
     }
   }
 
+  // El resultado del puente se puede serializar y conserva separados los datos y los errores.
   return Object.freeze({
     operations: DESKTOP_API_OPERATIONS,
     async invoke(operation, payload) {

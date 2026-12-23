@@ -1,3 +1,6 @@
+// La demo pública usa sus propios usuarios, archivos y base. Las comprobaciones de aislamiento
+// van antes de cualquier escritura.
+
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -22,6 +25,8 @@ const dedicatedUploadDirectory = resolve(
   '.local/public-demo/uploads',
 )
 
+// Las cuentas de la demo pública tienen identificadores propios para separarlas de las cuentas
+// personales.
 const DEMO_ACCOUNTS = [
   {
     id: 'f4d00000-0000-4000-8000-000000000001',
@@ -39,6 +44,7 @@ const DEMO_ACCOUNTS = [
   },
 ] as const
 
+// Las materias del escenario permiten probar vínculos con pendientes y sesiones de estudio.
 const DEMO_COURSES = [
   { name: 'Capstone', code: 'PTY4614', section: '002D' },
   { name: 'Integrated English Practice', code: 'ESP1513', section: '002D' },
@@ -46,6 +52,8 @@ const DEMO_COURSES = [
   { name: 'Programación de algoritmos', code: 'PGY1121', section: '003D' },
 ] as const
 
+// Además del nombre de la base, comprobamos que las cuentas existentes sean las reservadas para
+// esta demo.
 async function assertDedicatedDatabaseContainsOnlyFixtures(
   databaseName: string,
 ) {
@@ -85,6 +93,7 @@ async function assertDedicatedDatabaseContainsOnlyFixtures(
   }
 }
 
+// Las cuentas y materias de presentación se preparan juntas con contraseñas derivadas.
 async function prepareAccountsAndCourses(passwords: {
   adminPassword: string
   studentPassword: string
@@ -128,8 +137,8 @@ async function prepareAccountsAndCourses(passwords: {
         .onConflictDoNothing({ target: profiles.userId })
     }
 
-    // A new launch may rotate credentials. Sessions from the previous demo
-    // should not grant continued access after that rotation.
+    // Un arranque nuevo puede cambiar las claves de la demo. Retiramos las sesiones
+    // anteriores para que esas cookies no sigan dando acceso después del cambio.
     await transaction.delete(userSessions).where(
       inArray(
         userSessions.userId,
@@ -153,6 +162,7 @@ async function prepareAccountsAndCourses(passwords: {
   })
 }
 
+// Cada seed se ejecuta en su propio proceso porque cierra su pool y tiene efectos al arrancar.
 async function runFixtureScript(scriptName: string) {
   const childEnvironment: NodeJS.ProcessEnv = {
     ...process.env,
@@ -191,6 +201,7 @@ async function runFixtureScript(scriptName: string) {
   })
 }
 
+// Aplicamos las barreras de aislamiento antes de cargar usuarios y contenido de presentación.
 async function preparePublicDemo() {
   if (env.NODE_ENV !== 'development') {
     throw new Error('La preparación de fixtures requiere NODE_ENV=development.')
@@ -214,8 +225,8 @@ async function preparePublicDemo() {
   await assertDedicatedDatabaseContainsOnlyFixtures(databaseName)
   await prepareAccountsAndCourses(passwords)
 
-  // Existing seeds are CLI entrypoints which close their own connection pool.
-  // Run each in a separate process, never import their side effects here.
+  // Cada seed es un comando que cierra su propio pool. Lo lanzamos en otro proceso
+  // para que sus efectos al importarse no interfieran con esta preparación.
   for (const script of [
     'seed-social-demo.ts',
     'seed-capstone-demo-chats.ts',

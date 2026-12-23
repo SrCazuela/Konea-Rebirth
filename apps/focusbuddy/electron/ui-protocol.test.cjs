@@ -17,6 +17,7 @@ const { releaseIdentity } = require('./release-channel.cjs')
 const manifest = require('./assets/avatar-hq/source-manifest.json')
 
 describe('FocusBuddy bundled UI protocol', () => {
+  // Solo las dos páginas exactas se consideran confiables y el protocolo no omite las restricciones de contenido.
   it('trusts only its two exact internal pages and never grants CSP or fetch bypasses', () => {
     assert.equal(uiPageUrl('desktop'), `${UI_ORIGIN}/desktop.html`)
     assert.equal(uiPageUrl('companion'), `${UI_ORIGIN}/companion.html`)
@@ -43,6 +44,7 @@ describe('FocusBuddy bundled UI protocol', () => {
     })
   })
 
+  // Los intentos de escapar de rutas u obtener archivos internos se rechazan antes de leer el disco.
   it('rejects traversal, hidden runtime files, external origins, suffixes and noncanonical paths before disk access', async () => {
     const reads = []
     const handler = createUiProtocolHandler({
@@ -78,7 +80,8 @@ describe('FocusBuddy bundled UI protocol', () => {
     assert.deepEqual(reads, [])
   })
 
-  it('serves real packaged HTML, scripts, branding and all 35 sprites with strict MIME and response policies', async () => {
+  // Los recursos reales se sirven con su tipo correcto y la misma política de respuesta.
+  it('serves real packaged HTML, scripts, branding and every registered sprite with strict MIME and response policies', async () => {
     const handler = createUiProtocolHandler()
     const fixtures = [
       ['desktop.html', 'text/html; charset=utf-8'],
@@ -86,6 +89,7 @@ describe('FocusBuddy bundled UI protocol', () => {
       ['desktop.css', 'text/css; charset=utf-8'],
       ['desktop.js', 'text/javascript; charset=utf-8'],
       ['avatar-animation.js', 'text/javascript; charset=utf-8'],
+      ['avatar-entrance.js', 'text/javascript; charset=utf-8'],
       ['motion-policy.js', 'text/javascript; charset=utf-8'],
       ['assets/branding/konea-mark.svg', 'image/svg+xml'],
       ...manifest.files.map((asset) => [
@@ -117,6 +121,7 @@ describe('FocusBuddy bundled UI protocol', () => {
     }
   })
 
+  // HEAD no devuelve contenido, las escrituras no se aceptan y los errores del disco no se filtran.
   it('supports HEAD without a body, blocks writes and hides file-system errors', async () => {
     let calls = 0
     const handler = createUiProtocolHandler({
@@ -142,6 +147,7 @@ describe('FocusBuddy bundled UI protocol', () => {
     assert.equal(await missing.text(), 'Not found')
   })
 
+  // Cada canal registra su manejador en su propia sesión de Electron.
   it('registers the local-only handler separately on the session of each release channel', async () => {
     const sessions = []
     for (const channel of ['local', 'production']) {

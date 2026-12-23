@@ -1,3 +1,5 @@
+// La tarjeta explica la sincronización del calendario y conserva su resultado anterior.
+
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   getAvaCalendar,
@@ -18,6 +20,7 @@ const allDayFormatter = new Intl.DateTimeFormat('es-CL', {
   timeZone: 'UTC',
 })
 
+// El calendario identifica la sincronización sin añadir otra acción al icono.
 function CalendarIcon() {
   return (
     <svg
@@ -36,12 +39,14 @@ function CalendarIcon() {
   )
 }
 
+// Mostramos el mensaje disponible y dejamos una explicación útil cuando el error no lo trae.
 function readableError(error: unknown) {
   return error instanceof Error && error.message
     ? error.message
     : 'No pudimos sincronizar el calendario de AVA.'
 }
 
+// Los eventos sin hora se leen como fechas de calendario, no como horas de entrega.
 function formatSyncDate(value: string, allDay = false) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
@@ -50,6 +55,7 @@ function formatSyncDate(value: string, allDay = false) {
     : dateFormatter.format(date)
 }
 
+// La tarjeta resume lo sincronizado y abre un formulario para revisar el enlace ICS.
 export function AvaCalendarSync({
   onSynchronized,
 }: {
@@ -69,6 +75,7 @@ export function AvaCalendarSync({
     closeDisabled: syncing,
   })
 
+  // La lectura inicial se ignora si la tarjeta desaparece antes de recibir la respuesta.
   useEffect(() => {
     let cancelled = false
     getAvaCalendar()
@@ -89,6 +96,7 @@ export function AvaCalendarSync({
     }
   }, [])
 
+  // Un fallo de lectura se puede reintentar sin volver a pedir el enlace del calendario.
   const retryOverview = async () => {
     if (loading) return
     setLoading(true)
@@ -102,12 +110,14 @@ export function AvaCalendarSync({
     }
   }
 
+  // Al abrir se limpian los resultados del intento anterior para evitar mensajes contradictorios.
   const openDialog = () => {
     setError('')
     setResultMessage('')
     setDialogOpen(true)
   }
 
+  // El enlace se envía una vez y el resultado actualiza tanto la tarjeta como la agenda del portal.
   const synchronize = async (event: FormEvent) => {
     event.preventDefault()
     if (!calendarUrl.trim() || syncing) return
@@ -191,6 +201,7 @@ export function AvaCalendarSync({
               </div>
             </header>
 
+            {/* Los pasos ayudan a obtener el enlace en el orden esperado. */}
             <div className="ava-sync-steps">
               <p>
                 En AVA abre{' '}
@@ -243,6 +254,7 @@ export function AvaCalendarSync({
                 </p>
               )}
 
+              {/* Confirmar y cancelar quedan junto al formulario de importación. */}
               <div className="ava-sync-actions">
                 <button
                   type="button"

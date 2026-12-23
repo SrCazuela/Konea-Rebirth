@@ -1,6 +1,9 @@
+// Las pruebas de auth comprueban el contrato del cliente sin necesitar cuentas ni servicios reales.
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiClientError, changePassword, logout, updateAccount } from './auth'
 
+// Construimos respuestas HTTP pequeñas para probar el cliente sin levantar la API.
 function jsonResponse(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -8,9 +11,12 @@ function jsonResponse(value: unknown, status = 200) {
   })
 }
 
+// Restauramos los cambios de prueba para que no afecten al caso siguiente.
 afterEach(() => vi.unstubAllGlobals())
 
+// El transporte de configuración se prueba con respuestas HTTP simuladas.
 describe('account settings API', () => {
+  // La actualización debe utilizar la cookie de la cuenta, no un usuario enviado por el formulario.
   it('updates the authenticated account using its session cookie', async () => {
     const user = {
       id: 'user-1',
@@ -36,6 +42,7 @@ describe('account settings API', () => {
     )
   })
 
+  // La confirmación visual de la clave no debe filtrarse al contrato de cambio de contraseña.
   it('changes the password through an authenticated POST without a user id or confirmation field', async () => {
     const fetchMock = vi
       .fn()
@@ -58,6 +65,7 @@ describe('account settings API', () => {
     )
   })
 
+  // Una clave actual incorrecta deja vigente la sesión que ya estaba abierta.
   it('reports an incorrect current password without expiring the valid login', async () => {
     const dispatchEvent = vi.fn()
     vi.stubGlobal('window', { dispatchEvent })
@@ -88,6 +96,7 @@ describe('account settings API', () => {
     expect(dispatchEvent).not.toHaveBeenCalled()
   })
 
+  // Los conflictos de correo o usuario deben llegar al formulario con sus detalles.
   it('preserves account uniqueness errors for an actionable form message', async () => {
     vi.stubGlobal(
       'fetch',
@@ -113,6 +122,7 @@ describe('account settings API', () => {
     ).rejects.toBeInstanceOf(ApiClientError)
   })
 
+  // Cerrar exige confirmar la operación del servidor antes de limpiar la interfaz.
   it('closes the current session through the server before the UI clears it', async () => {
     const fetchMock = vi
       .fn()

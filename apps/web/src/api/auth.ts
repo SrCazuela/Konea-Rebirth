@@ -1,3 +1,5 @@
+// La cuenta se obtiene y modifica mediante la sesión que conserva el navegador.
+
 import type {
   ProfileAchievement,
   ProfileEducation,
@@ -31,10 +33,12 @@ export type KoneaUser = {
 
 export { ApiClientError }
 
+// La comprobación de salud no requiere iniciar sesión.
 export async function checkApiHealth() {
   await apiRequest('/health')
 }
 
+// Restauramos la cuenta desde su cookie; un 401 significa que no hay sesión vigente.
 export async function getCurrentUser() {
   try {
     const response = await apiRequest<{ user: KoneaUser }>('/auth/me')
@@ -49,12 +53,14 @@ export type AuthRequestOptions = ServerReadinessOptions & {
   onReady?: () => void
 }
 
+// Esperamos al servidor antes de enviar credenciales, sin repetir el formulario automáticamente.
 async function prepareAuthentication(options: AuthRequestOptions) {
   await waitForServerReady(options)
   options.signal?.throwIfAborted()
   options.onReady?.()
 }
 
+// El registro se envía una sola vez después de comprobar que la API está disponible.
 export async function register(
   input: {
     email: string
@@ -73,6 +79,7 @@ export async function register(
   return response.user
 }
 
+// El servidor valida las credenciales y entrega la sesión mediante su cookie.
 export async function login(
   input: { identifier: string; password: string },
   options: AuthRequestOptions = {},
@@ -86,6 +93,7 @@ export async function login(
   return response.user
 }
 
+// Primero cerramos la sesión en el servidor; la pantalla se limpia después de esa confirmación.
 export async function logout() {
   await apiRequest<void>('/auth/logout', { method: 'POST' })
 }
@@ -97,6 +105,7 @@ export type AccountUpdate = {
   currentPassword: string
 }
 
+// Guardamos los datos de la cuenta autenticada, sin aceptar un identificador de usuario externo.
 export async function updateAccount(input: AccountUpdate) {
   const response = await apiRequest<{ user: KoneaUser }>('/auth/account', {
     method: 'PATCH',
@@ -105,6 +114,7 @@ export async function updateAccount(input: AccountUpdate) {
   return response.user
 }
 
+// La contraseña actual acompaña al cambio; la confirmación visual no forma parte del contrato HTTP.
 export async function changePassword(input: {
   currentPassword: string
   newPassword: string

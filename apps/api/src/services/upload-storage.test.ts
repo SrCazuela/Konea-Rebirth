@@ -1,3 +1,6 @@
+// Probamos ambos adaptadores con archivos temporales y un cliente S3 simulado, sin utilizar
+// credenciales reales.
+
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,6 +19,7 @@ import {
 const name = '11111111-2222-4333-8444-555555555555.png'
 
 describe('private upload storage', () => {
+  // El adaptador de disco debe conservar los nombres válidos y rechazar una sobrescritura.
   it('preserves existing filesystem names and never overwrites an existing file', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'konea-storage-'))
     try {
@@ -38,6 +42,7 @@ describe('private upload storage', () => {
     }
   })
 
+  // La carga a S3 conserva la clave registrada y no solicita una ACL pública.
   it('sends only private objects under the original database key', async () => {
     const send = vi.fn().mockResolvedValue({})
     const store = createS3UploadStorage('private-test-bucket', {
@@ -59,6 +64,7 @@ describe('private upload storage', () => {
     expect(send.mock.calls[1]![0]).toBeInstanceOf(DeleteObjectCommand)
   })
 
+  // Leemos el cuerpo de S3 y convertimos la ausencia de un objeto al error público previsto.
   it('consumes the returned S3 body and translates missing objects', async () => {
     const send = vi.fn().mockResolvedValue({
       Body: { transformToByteArray: async () => Uint8Array.from([1, 2, 3]) },
@@ -78,6 +84,7 @@ describe('private upload storage', () => {
     })
   })
 
+  // Los errores del proveedor no deben filtrar credenciales ni detalles privados al consumidor.
   it('does not expose provider errors or credentials in failures', async () => {
     const send = vi
       .fn()
@@ -103,6 +110,8 @@ describe('private upload storage', () => {
     }
   })
 
+  // Las rutas que intentan escapar del nombre controlado deben rechazarse antes de llamar al
+  // proveedor.
   it('rejects path traversal before invoking S3', async () => {
     const send = vi.fn()
     const store = createS3UploadStorage('private-test-bucket', {

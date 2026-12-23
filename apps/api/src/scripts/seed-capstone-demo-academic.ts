@@ -1,3 +1,6 @@
+// El escenario académico añade pendientes y sesiones reproducibles, respetando las ediciones
+// que se hagan durante la presentación.
+
 import { and, eq, inArray, or } from 'drizzle-orm'
 import { env } from '../config/env.js'
 import { closeDatabaseConnection, db } from '../db/client.js'
@@ -74,6 +77,7 @@ const SESSION_EVENT_IDS = Array.from(
     `d3a20000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
 )
 
+// Este seed se detiene si el entorno o el host no corresponden al desarrollo local.
 function assertLocalDevelopmentDatabase() {
   if (env.NODE_ENV !== 'development') {
     throw new Error(
@@ -102,6 +106,8 @@ function assertLocalDevelopmentDatabase() {
   }
 }
 
+// Fijamos el día de referencia en la zona del escenario para que sus sesiones no se desplacen
+// por UTC.
 function dateKeyInTimeZone(date: Date) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: DEMO_TIME_ZONE,
@@ -115,6 +121,7 @@ function dateKeyInTimeZone(date: Date) {
   return `${values.year}-${values.month}-${values.day}`
 }
 
+// Separamos año, mes y día de la fecha que usa el escenario.
 function parseDateKey(dateKey: string) {
   const [yearText, monthText, dayText] = dateKey.split('-')
   const year = Number(yearText)
@@ -126,12 +133,15 @@ function parseDateKey(dateKey: string) {
   return { year, month, day }
 }
 
+// Desplazamos una fecha de calendario usando el mediodía UTC para evitar cruces por la hora
+// local.
 function moveDateKey(dateKey: string, days: number) {
   const { year, month, day } = parseDateKey(dateKey)
   const moved = new Date(Date.UTC(year, month - 1, day + days, 12))
   return moved.toISOString().slice(0, 10)
 }
 
+// Convertimos una hora del escenario a un instante real teniendo en cuenta la zona horaria.
 function zonedDate(dateKey: string, hour: number, minute: number) {
   const { year, month, day } = parseDateKey(dateKey)
   const intendedUtc = Date.UTC(year, month - 1, day, hour, minute)
@@ -172,6 +182,7 @@ function zonedDate(dateKey: string, hour: number, minute: number) {
   return candidate
 }
 
+// Situamos un registro en un día y horario concretos respecto del calendario de la demo.
 function dayAt(seedDate: Date, offset: number, hour: number, minute = 0) {
   return zonedDate(
     moveDateKey(dateKeyInTimeZone(seedDate), offset),
@@ -180,6 +191,7 @@ function dayAt(seedDate: Date, offset: number, hour: number, minute = 0) {
   )
 }
 
+// Definimos pendientes con identidades estables y fechas relativas para preparar el escenario.
 function buildTaskDefinitions(seedDate: Date): DemoTaskDefinition[] {
   const createdAt = new Date(seedDate.getTime() - 5 * DAY_MS)
   const todayDueAt = new Date(seedDate.getTime() + 6 * 60 * MINUTE_MS)
@@ -296,6 +308,8 @@ function buildTaskDefinitions(seedDate: Date): DemoTaskDefinition[] {
   ]
 }
 
+// Distribuimos sesiones históricas para que los paneles tengan días, materias y resultados
+// distintos.
 function buildSessionDefinitions(seedDate: Date): DemoSessionDefinition[] {
   const latestEndedAt = new Date(seedDate.getTime() - 5 * MINUTE_MS)
   const latestStartedAt = new Date(latestEndedAt.getTime() - 25 * MINUTE_MS)
@@ -392,6 +406,7 @@ function buildSessionDefinitions(seedDate: Date): DemoSessionDefinition[] {
   }))
 }
 
+// Relacionamos las materias del escenario con las que ya tiene el estudiante seleccionado.
 function resolveCourses(courses: ResolvedCourse[]) {
   const available = [...courses].sort(
     (left, right) =>
@@ -417,6 +432,7 @@ function resolveCourses(courses: ResolvedCourse[]) {
   return resolved
 }
 
+// Los identificadores reservados no deben reemplazar sesiones de otra persona o escenario.
 async function assertReservedSessionIdsAreSafe(userId: string) {
   const reservedSessions = await db
     .select({
@@ -463,6 +479,8 @@ async function assertReservedSessionIdsAreSafe(userId: string) {
   }
 }
 
+// Preparamos el escenario académico conservando los cambios que el estudiante haya hecho sobre
+// sus datos demo.
 export async function seedCapstoneDemoAcademic() {
   assertLocalDevelopmentDatabase()
   const seededAt = new Date()
@@ -531,8 +549,8 @@ export async function seedCapstoneDemoAcademic() {
         continue
       }
       if (scenarioAlreadyExists) {
-        // A missing task after the scenario was initialized is a deliberate
-        // user deletion. Keep it deleted instead of recreating it at startup.
+        // Si la tarea desapareció después de preparar el escenario, respetamos
+        // su eliminación en lugar de volver a crearla en cada arranque.
         continue
       }
 

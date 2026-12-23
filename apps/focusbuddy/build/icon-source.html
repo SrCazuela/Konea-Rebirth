@@ -2,11 +2,13 @@
 <html lang="es">
   <head>
     <meta charset="utf-8" />
+    <!-- El documento de renderizado solo necesita el SVG local y sus estilos. -->
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>Icono de Konea FocusBuddy</title>
+    <!-- El lienzo de 512 píxeles mantiene fondo transparente para los iconos del instalador. -->
     <style>
       html,
       body {
@@ -26,6 +28,7 @@
     </style>
   </head>
   <body>
+    <!-- Este SVG es la fuente que se rasteriza; no se dibuja una marca alternativa para escritorio. -->
     <img src="../electron/assets/branding/konea-mark.svg" alt="" />
   </body>
 </html>

@@ -1,3 +1,6 @@
+// La migración de DUCO a KUCO se prueba en una base nueva para conservar los datos del entorno
+// habitual.
+
 import { randomUUID } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +15,8 @@ const migrations = readMigrationFiles({
 })
 const databasePattern = /^konea_kuco_migration_test_[a-f0-9]{32}$/
 
+// El nombre de la base temporal se construye con un identificador validado antes de
+// interpolarlo en el SQL de preparación.
 function isolatedDatabaseIdentifier(value: string) {
   if (!databasePattern.test(value))
     throw new Error(
@@ -20,6 +25,8 @@ function isolatedDatabaseIdentifier(value: string) {
   return `"${value}"`
 }
 
+// Comparamos filas y objetos de PostgreSQL antes y después del renombrado para distinguir una
+// migración de una recreación con pérdida de datos.
 it('renames the assistant without losing historical rows, workflow states or constraints', async (context) => {
   const connection = new URL(env.DATABASE_URL)
   if (!['localhost', '127.0.0.1', '[::1]'].includes(connection.hostname)) {
@@ -74,8 +81,8 @@ it('renames the assistant without losing historical rows, workflow states or con
       decodeURIComponent(connection.pathname.slice(1)),
     )
 
-    // Historical migrations and every fixture run exclusively in this fresh DB.
-    // The application's database is never a fallback when isolation is unavailable.
+    // Las migraciones históricas y los datos de prueba solo se ejecutan en esta base nueva.
+    // Si no hay aislamiento, no usamos la base de la aplicación como alternativa.
     for (const migration of migrations.slice(0, 13)) {
       for (const statement of migration.sql) await fixture.query(statement)
     }
@@ -285,8 +292,8 @@ it('renames the assistant without losing historical rows, workflow states or con
       },
     ])
 
-    // OIDs staying equal proves the table, indexes and constraints were renamed,
-    // rather than recreated with data or integrity guarantees silently lost.
+    // Conservar los OID demuestra que se renombraron tabla, índices y restricciones,
+    // en lugar de recrearlos perdiendo datos o garantías de integridad.
     for (const object of beforeObjects.rows) {
       const currentObject = await fixture.query(
         'SELECT relname FROM pg_class WHERE oid=$1',

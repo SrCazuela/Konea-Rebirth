@@ -1,3 +1,4 @@
+/* La bienvenida conserva una identidad propia antes de entrar al portal. */
 .landing {
   --landing-purple: #6335b9;
   --landing-ink: #261b3a;
@@ -11,6 +12,7 @@
   font-size: 16px;
 }
 
+/* El contenido mantiene un ancho cómodo en pantallas grandes. */
 .landing-container {
   width: min(1280px, calc(100% - 112px));
   margin-inline: auto;
@@ -32,12 +34,14 @@
   outline-offset: 5px;
 }
 
+/* Los iconos de presentación comparten tamaño y trazo. */
 .landing-icon {
   width: 21px;
   height: 21px;
   flex: 0 0 auto;
 }
 
+/* El acceso por teclado permite saltar directamente al contenido. */
 .landing-skip {
   position: fixed;
   z-index: 100;
@@ -62,6 +66,7 @@
   white-space: nowrap;
 }
 
+/* Marca y accesos de cuenta comparten la cabecera. */
 .landing-header {
   position: relative;
   z-index: 2;
@@ -75,6 +80,7 @@
   border-bottom: 1px solid var(--landing-line);
 }
 
+/* El logo mantiene proporciones y separación respecto a las acciones. */
 .landing-brand {
   display: inline-flex;
   flex-shrink: 0;
@@ -109,6 +115,7 @@
   gap: 18px;
 }
 
+/* El ingreso permanece disponible desde la cabecera. */
 .landing-login {
   min-height: 44px;
   padding: 0 3px;
@@ -144,6 +151,7 @@
   width: 17px;
 }
 
+/* El mensaje principal y la muestra del producto comparten la primera vista. */
 .landing-hero {
   position: relative;
   min-height: 730px;
@@ -177,6 +185,7 @@
   padding-bottom: 32px;
 }
 
+/* El rótulo sitúa el mensaje antes del título. */
 .landing-kicker {
   display: inline-flex;
   align-items: center;
@@ -244,6 +253,7 @@
   gap: 28px;
 }
 
+/* Las acciones principales conservan contraste y estados de interacción. */
 .landing-button {
   min-height: 53px;
   padding: 0 24px;
@@ -285,6 +295,7 @@
   box-shadow: 0 13px 25px #6335b933;
 }
 
+/* Los enlaces secundarios mantienen una jerarquía más discreta. */
 .landing-text-link {
   min-height: 44px;
   padding: 0;
@@ -322,6 +333,7 @@
   height: 14px;
 }
 
+/* La demostración dispone de espacio propio sin invadir el texto de bienvenida. */
 .landing-stage {
   position: relative;
   width: 100%;
@@ -361,6 +373,7 @@
   line-height: 1;
 }
 
+/* Las pestañas organizan la muestra del campus. */
 .landing-preview {
   position: absolute;
   top: 50px;
@@ -473,11 +486,13 @@
   min-height: 260px;
   animation: landing-panel-in 220ms ease both;
 }
+/* La publicación de ejemplo anticipa la experiencia de comunidad. */
 .landing-post__author {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+/* Las identidades de la muestra conservan el formato de avatar. */
 .landing-avatar {
   width: 31px;
   height: 31px;
@@ -604,6 +619,7 @@
   text-align: center;
 }
 
+/* Las tarjetas decorativas añaden profundidad a la presentación. */
 .landing-float {
   position: absolute;
   z-index: 3;
@@ -719,6 +735,7 @@
   transform: rotate(185deg);
 }
 
+/* La agenda de muestra relaciona pendientes y organización diaria. */
 .landing-day__heading {
   margin: 6px 0 17px;
   display: flex;
@@ -798,6 +815,7 @@
   display: block;
   color: #684390;
 }
+/* El temporizador de ejemplo presenta la experiencia de estudio. */
 .landing-focus-preview {
   min-height: 250px;
   display: flex;
@@ -809,6 +827,7 @@
   display: grid;
   gap: 12px;
 }
+/* Las etiquetas pequeñas distinguen datos dentro de la muestra. */
 .landing-mini-label {
   color: #8f7ca1;
   font-size: 7px;
@@ -839,6 +858,7 @@
   width: 12px;
   height: 12px;
 }
+/* El personaje conserva su espacio en la presentación de estudio. */
 .landing-focus-preview .landing-chibi {
   width: 140px;
   flex-shrink: 0;
@@ -879,6 +899,7 @@
   transform: rotate(90deg);
 }
 
+/* La franja destaca una idea sin cubrir las acciones principales. */
 .landing-ribbon {
   padding: 28px 0;
   border-block: 1px solid #e9e3f2;
@@ -901,10 +922,12 @@
   font-size: 26px;
   font-style: normal;
 }
+/* Las funciones del producto se agrupan después de la bienvenida. */
 .landing-features {
   padding-block: 105px 70px;
   scroll-margin-top: 24px;
 }
+/* Cada sección conserva una introducción fácil de localizar. */
 .landing-section-heading {
   margin-bottom: 40px;
   display: flex;
@@ -932,11 +955,13 @@
   font-size: 13px;
   line-height: 1.85;
 }
+/* Las tarjetas distribuyen funciones con distintas proporciones. */
 .landing-bento {
   display: grid;
   grid-template-columns: 1.12fr 1fr;
   gap: 22px;
 }
+/* Cada función combina explicación y una muestra visual. */
 .landing-feature {
   min-width: 0;
   min-height: 405px;
@@ -985,6 +1010,7 @@
 .landing-feature--community {
   background: #f2eafa;
 }
+/* La ilustración anticipa publicaciones y conversaciones de campus. */
 .landing-community-art {
   position: relative;
   width: min(100%, 400px);
@@ -1074,6 +1100,7 @@
 .landing-feature--kuco > p {
   color: #65704e;
 }
+/* La muestra de KUCO explica la revisión de borradores. */
 .landing-kuco-art {
   max-width: 350px;
   margin: 25px auto 0;
@@ -1151,6 +1178,7 @@
 .landing-feature--focus .landing-feature__top > span:last-child {
   color: #b59bc6;
 }
+/* La descarga de escritorio permanece dentro de la función de estudio. */
 .landing-focus-download {
   width: fit-content;
   max-width: 100%;
@@ -1186,6 +1214,7 @@
   font-size: 9px;
   font-weight: 400;
 }
+/* El temporizador ilustra la organización de bloques de concentración. */
 .landing-focus-art {
   min-height: 175px;
   display: flex;
@@ -1232,6 +1261,7 @@
 .landing-feature--portfolio {
   background: #faf8fd;
 }
+/* La trayectoria se presenta mediante sus proyectos y logros. */
 .landing-portfolio-art {
   margin-top: 25px;
   display: grid;
@@ -1279,6 +1309,7 @@
   font-size: 7px;
 }
 
+/* La presentación de conexiones acompaña la idea de consentimiento mutuo. */
 .landing-connections {
   padding-block: 60px 110px;
   display: grid;
@@ -1396,6 +1427,7 @@
   color: var(--landing-purple);
 }
 
+/* La invitación final reúne las acciones para entrar o registrarse. */
 .landing-cta {
   position: relative;
   padding: 58px 60px;
@@ -1466,6 +1498,7 @@
     0 0 0 80px #ffffff02,
     0 0 0 81px #ffffff0a;
 }
+/* El pie conserva marca e información de cierre. */
 .landing-footer {
   min-height: 160px;
   padding-block: 30px;
@@ -1490,6 +1523,7 @@
   justify-items: end;
   gap: 11px;
 }
+/* El estado del servicio se distingue del contenido promocional. */
 .landing-service {
   display: flex;
   align-items: center;
@@ -1533,6 +1567,7 @@
   transition: none !important;
 }
 
+/* La transición conserva una entrada breve y vuelve a su posición de reposo. */
 @keyframes landing-panel-in {
   from {
     opacity: 0;
@@ -1544,11 +1579,13 @@
   }
 }
 
+/* Con más espacio disponible ajustamos la distribución manteniendo la jerarquía del contenido. */
 @media (min-width: 1600px) {
   .landing-hero {
     min-height: 790px;
   }
 }
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 1150px) {
   .landing-container {
     width: calc(100% - 72px);
@@ -1614,6 +1651,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 900px) {
   .landing-header {
     min-height: 86px;
@@ -1761,6 +1799,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 600px) {
   .landing-container {
     width: calc(100% - 40px);
@@ -2063,6 +2102,7 @@
   }
 }
 
+/* Al reducirse el ancho, las áreas y los controles se reorganizan para seguir siendo utilizables. */
 @media (max-width: 360px) {
   .landing-header__join {
     display: none;
@@ -2094,6 +2134,7 @@
   }
 }
 
+/* La preferencia de movimiento reducido conserva el contenido y las acciones sin animaciones innecesarias. */
 @media (prefers-reduced-motion: reduce) {
   .landing *,
   .landing *::before,

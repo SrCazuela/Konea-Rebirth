@@ -1,3 +1,4 @@
+/* La extensión usa la paleta morada y una tipografía local para no depender de recursos externos. */
 :root {
   color: #292032;
   background: #f8f5fc;
@@ -11,6 +12,7 @@
   box-sizing: border-box;
 }
 
+/* El ancho del popup deja espacio para revisar la captura sin cubrir toda la pestaña de AVA. */
 body {
   width: 390px;
   max-height: 580px;
@@ -22,6 +24,7 @@ main {
   padding: 18px;
 }
 
+/* Alineamos la marca, los títulos y las casillas de selección sobre una misma base. */
 header,
 .section-title,
 label {
@@ -33,6 +36,7 @@ header {
   gap: 11px;
 }
 
+/* La marca conserva sus proporciones dentro del encabezado compacto. */
 .connector-brand {
   width: 44px;
   height: 44px;
@@ -62,6 +66,7 @@ header small {
   text-transform: uppercase;
 }
 
+/* Los avisos de privacidad, estado y revisión comparten una tarjeta fácil de reconocer. */
 .privacy,
 .hint,
 .warning,
@@ -75,12 +80,14 @@ header small {
   font-size: 0.78rem;
 }
 
+/* La advertencia distingue la publicación de una novedad de su posible fecha de entrega. */
 .warning {
   color: #76540a;
   border-color: #ead9a9;
   background: #fff9e8;
 }
 
+/* Cada grupo de resultados queda separado para revisar materias y tareas por su cuenta. */
 #preview > section {
   margin-top: 16px;
 }
@@ -100,6 +107,7 @@ h2 small {
   font-weight: 600;
 }
 
+/* Los contadores muestran cuántos elementos hay en cada grupo sin ocupar otra fila. */
 .section-title span {
   min-width: 25px;
   padding: 2px 7px;
@@ -111,6 +119,7 @@ h2 small {
   text-align: center;
 }
 
+/* La lista tiene su propio desplazamiento para mantener a mano los botones del popup. */
 .items {
   max-height: 160px;
   margin-top: 7px;
@@ -119,6 +128,7 @@ h2 small {
   overflow-y: auto;
 }
 
+/* Toda la fila ayuda a marcar o desmarcar un resultado antes de exportarlo. */
 label {
   gap: 9px;
   padding: 8px 9px;
@@ -128,6 +138,7 @@ label {
   font-size: 0.77rem;
 }
 
+/* Las novedades tienen apariencia de lectura para no confundirlas con tareas seleccionables. */
 .read-only-item {
   display: grid;
   gap: 2px;
@@ -146,12 +157,14 @@ label {
   white-space: nowrap;
 }
 
+/* La nota recuerda por qué las fechas de publicación no se envían como entregas. */
 .read-only-note {
   margin-top: 7px;
   color: #766b80;
   font-size: 0.72rem;
 }
 
+/* El texto puede encogerse dentro de la fila sin empujar la casilla. */
 label span {
   min-width: 0;
   display: grid;
@@ -164,6 +177,7 @@ label small {
   white-space: nowrap;
 }
 
+/* Las acciones principales mantienen un área cómoda para pulsar y una señal clara cuando se desactivan. */
 button {
   width: 100%;
   min-height: 41px;
@@ -182,11 +196,13 @@ button:disabled {
   opacity: 0.55;
 }
 
+/* Reintentar conserva una apariencia secundaria frente a la acción de exportar. */
 #retry {
   color: #663aad;
   background: #eee5fa;
 }
 
+/* El estado de error reutiliza el espacio del mensaje sin cambiar el tamaño del popup. */
 .error {
   color: #973448 !important;
   border-color: #f0cbd2 !important;

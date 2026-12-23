@@ -1,3 +1,6 @@
+// Cada operación del chat vuelve a comprobar participantes y permisos; conocer un identificador
+// no da acceso a sus mensajes.
+
 import {
   and,
   count,
@@ -57,6 +60,7 @@ import { createNotification } from '../services/notification-service.js'
 import { requireOwnedLocalUpload } from '../services/upload-service.js'
 
 const uuidSchema = z.string().uuid()
+// Validamos el identificador antes de enviarlo a las consultas de la ruta.
 function parseId(value: string | undefined) {
   const result = uuidSchema.safeParse(value)
   if (!result.success) {
@@ -69,6 +73,8 @@ function parseId(value: string | undefined) {
   return result.data
 }
 
+// Validamos filtros y paginación antes de construir la consulta, con errores de campo
+// reconocibles.
 function parseQuery<TSchema extends z.ZodType>(
   schema: TSchema,
   value: unknown,
@@ -82,7 +88,10 @@ function parseQuery<TSchema extends z.ZodType>(
   return result.data as z.infer<TSchema>
 }
 
+// Para abrir un chat directo basta identificar a la otra cuenta; el servidor comprueba su
+// relación.
 const directChatSchema = z.strictObject({ userId: uuidSchema })
+// El grupo valida título e invitados antes de crear sus participaciones.
 const groupChatSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   participantIds: z
@@ -91,6 +100,7 @@ const groupChatSchema = z.strictObject({
     .max(99),
   avatarUrl: httpOrLocalUploadUrlSchema.nullable().optional(),
 })
+// Los cambios de presentación del grupo quedan separados de los cambios de miembros y roles.
 const updateChatSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(120).optional(),
@@ -99,14 +109,20 @@ const updateChatSchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Debes enviar al menos un cambio.',
   })
+// La invitación valida la cuenta y un rol permitido para incorporarla al grupo.
 const addParticipantSchema = z.strictObject({
   userId: uuidSchema,
   role: z.enum(['member', 'admin']).default('member'),
 })
+// El rol dentro del grupo debe ser uno de los admitidos, además de superar la autorización
+// posterior.
 const updateParticipantSchema = z.strictObject({
   role: z.enum(['member', 'admin', 'owner']),
 })
+// Las etiquetas usan el conjunto acordado para que búsqueda y presentación puedan reconocerlas.
 const messageTagSchema = z.enum(MESSAGE_TAGS)
+// El mensaje valida contenido, tipo, etiquetas y adjunto antes de comprobar su pertenencia al
+// chat.
 const sendMessageSchema = z
   .strictObject({
     content: z.string().trim().max(4_000).default(''),
@@ -141,6 +157,8 @@ const sendMessageSchema = z
 
 type PersistedDeliveryStatus = 'sent' | 'delivered' | 'read'
 
+// Agrupamos entregas y lecturas por mensaje para devolver su estado sin consultar destinatario
+// por destinatario.
 async function loadDeliveryStatuses(messageIds: string[]) {
   if (!messageIds.length) return new Map<string, PersistedDeliveryStatus>()
 
@@ -171,6 +189,7 @@ async function loadDeliveryStatuses(messageIds: string[]) {
   )
 }
 
+// Registramos la entrega a este participante sin duplicar recibos de una consulta anterior.
 async function markMessagesDelivered(userId: string, chatId?: string) {
   const chatFilter = chatId ? sql`and ${messages.chatId} = ${chatId}` : sql``
   await db.execute(sql`
@@ -208,6 +227,7 @@ async function markMessagesDelivered(userId: string, chatId?: string) {
     .set({ deliveredAt: new Date() })
     .where(and(...conditions))
 }
+// La edición conserva los límites de contenido y etiquetas del mensaje.
 const updateMessageSchema = z
   .strictObject({
     content: z.string().trim().min(1).max(4_000).optional(),
@@ -216,6 +236,7 @@ const updateMessageSchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Debes enviar al menos un cambio.',
   })
+// Búsqueda, cursor y límite se validan juntos antes de leer el historial del chat.
 const messageQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(50).catch(20),
   before: z.iso.datetime({ offset: true }).optional(),
@@ -223,12 +244,15 @@ const messageQuerySchema = z.strictObject({
   q: z.string().trim().max(100).optional(),
   tag: messageTagSchema.optional(),
 })
+// El lote de mensajes solicitado queda acotado antes de consultar sus recibos.
 const deliveryStatusRequestSchema = z.strictObject({
   messageIds: z.array(uuidSchema).min(1).max(200),
 })
+// La marca de lectura referencia un mensaje concreto que después se valida dentro del chat.
 const readChatSchema = z.strictObject({
   lastVisibleMessageId: uuidSchema.optional(),
 })
+// El pendiente valida título, estado, prioridad, fecha y su vínculo opcional con una materia.
 const taskCreateSchema = z.strictObject({
   assignedToId: uuidSchema.optional(),
   title: z.string().trim().min(1).max(160),
@@ -236,6 +260,7 @@ const taskCreateSchema = z.strictObject({
   dueDate: z.iso.date().nullable().optional(),
   priority: z.enum(['low', 'medium', 'high']).default('medium'),
 })
+// Una edición parcial del pendiente vuelve a validar cada dato recibido.
 const taskUpdateSchema = z
   .strictObject({
     assignedToId: uuidSchema.optional(),
@@ -248,6 +273,7 @@ const taskUpdateSchema = z
   .refine((value) => Object.keys(value).length > 0, {
     message: 'Debes enviar al menos un cambio.',
   })
+// Una encuesta necesita opciones válidas y un modo de selección coherente.
 const pollCreateSchema = z.strictObject({
   question: z.string().trim().min(1).max(80),
   options: z
@@ -265,6 +291,7 @@ const pollCreateSchema = z.strictObject({
   allowMultiple: z.boolean().default(false),
 })
 
+// Avisamos al resto de los participantes activos, dejando fuera al autor de la acción.
 async function notifyParticipants(input: {
   chatId: string
   actorId: string
@@ -300,6 +327,8 @@ async function notifyParticipants(input: {
   )
 }
 
+// Las tareas del chat se presentan junto a sus responsables, respetando el acceso ya
+// comprobado.
 async function loadTasks(chatId: string) {
   const rows = await db
     .select()
@@ -332,12 +361,14 @@ async function loadTasks(chatId: string) {
 export const chatsRouter = Router()
 chatsRouter.use(requireAuthentication)
 
+// Solo listamos las conversaciones en las que la cuenta sigue participando.
 chatsRouter.get('/', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   await markMessagesDelivered(currentUser.id)
   response.json({ chats: await listChatsForUser(currentUser.id) })
 })
 
+// El contador general se calcula desde las marcas de lectura de este participante.
 chatsRouter.get('/unread-count', async (_request, response) => {
   const currentUser = getAuthenticatedUser(response)
   await markMessagesDelivered(currentUser.id)
@@ -347,6 +378,7 @@ chatsRouter.get('/unread-count', async (_request, response) => {
   })
 })
 
+// Exigimos conexión mutua y reutilizamos el chat de la pareja cuando ya existe.
 chatsRouter.post('/direct', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(directChatSchema, request.body)
@@ -369,6 +401,8 @@ chatsRouter.post('/direct', async (request, response) => {
     .json({ chat, created: result.created })
 })
 
+// El creador y los invitados válidos se incorporan junto al grupo dentro de la misma
+// transacción.
 chatsRouter.post('/groups', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const input = parseBody(groupChatSchema, request.body)
@@ -386,6 +420,7 @@ chatsRouter.post('/groups', async (request, response) => {
   const participantIds = [currentUser.id, ...invitedParticipantIds]
   await requireConnections(currentUser.id, participantIds)
   const created = await db.transaction(async (transaction) => {
+    // Creamos grupo, participaciones y marcas iniciales de lectura como una sola operación.
     await requireActiveUsers(transaction, participantIds)
     const [chat] = await transaction
       .insert(chats)
@@ -430,6 +465,7 @@ chatsRouter.post('/groups', async (request, response) => {
   })
 })
 
+// El detalle requiere pertenencia activa, aunque el cliente conozca el identificador del chat.
 chatsRouter.get('/:chatId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -444,6 +480,8 @@ chatsRouter.get('/:chatId', async (request, response) => {
   })
 })
 
+// Los cambios del grupo necesitan permisos de gestión y los archivos deben pertenecer a quien
+// los usa.
 chatsRouter.patch('/:chatId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -466,6 +504,7 @@ chatsRouter.patch('/:chatId', async (request, response) => {
   response.json({ chat: updated })
 })
 
+// La lista de participantes solo se abre después de comprobar el acceso al chat.
 chatsRouter.get('/:chatId/participants', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -473,6 +512,7 @@ chatsRouter.get('/:chatId/participants', async (request, response) => {
   response.json({ participants: await getChatParticipants(chatId) })
 })
 
+// Añadir personas requiere gestionar el grupo y validar las cuentas invitadas.
 chatsRouter.post('/:chatId/participants', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -503,6 +543,8 @@ chatsRouter.post('/:chatId/participants', async (request, response) => {
   }
   await requireConnection(currentUser.id, input.userId)
   await db.transaction(async (transaction) => {
+    // La participación y su marca de lectura deben quedar preparadas juntas para el miembro
+    // nuevo.
     await requireActiveUsers(transaction, [input.userId])
     await transaction
       .insert(chatParticipants)
@@ -531,6 +573,7 @@ chatsRouter.post('/:chatId/participants', async (request, response) => {
   response.status(201).json({ participants: await getChatParticipants(chatId) })
 })
 
+// Los cambios de rol respetan las responsabilidades del propietario y del administrador.
 chatsRouter.patch(
   '/:chatId/participants/:userId',
   async (request, response) => {
@@ -563,6 +606,8 @@ chatsRouter.patch(
       }
 
       await db.transaction(async (transaction) => {
+        // Releemos los roles con bloqueo antes de cambiar la responsabilidad de un
+        // participante.
         await transaction.execute(
           sql`select 1 from ${chatParticipants} where ${chatParticipants.chatId} = ${chatId} for update`,
         )
@@ -618,6 +663,8 @@ chatsRouter.patch(
   },
 )
 
+// Retiramos la participación según los permisos del grupo, sin convertir el historial en
+// contenido público.
 chatsRouter.delete(
   '/:chatId/participants/:userId',
   async (request, response) => {
@@ -666,6 +713,8 @@ chatsRouter.delete(
   },
 )
 
+// Aplicamos búsqueda, cursor y límite de historial de este participante antes de marcar
+// entregas.
 chatsRouter.get('/:chatId/messages', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -749,6 +798,7 @@ chatsRouter.get('/:chatId/messages', async (request, response) => {
   })
 })
 
+// Consultamos recibos solo de mensajes que el participante puede ver en este chat.
 chatsRouter.post(
   '/:chatId/messages/delivery-statuses',
   async (request, response) => {
@@ -782,6 +832,8 @@ chatsRouter.post(
   },
 )
 
+// El mensaje se valida y guarda con sus recibos; los adjuntos también deben tener un
+// propietario autorizado.
 chatsRouter.post('/:chatId/messages', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -794,6 +846,8 @@ chatsRouter.post('/:chatId/messages', async (request, response) => {
   )
   const uniqueTags = [...new Set(input.tags)]
   const [message] = await db.transaction(async (transaction) => {
+    // Mensaje, recibos y actualización del chat se confirman juntos para conservar su última
+    // actividad coherente.
     const created = await transaction
       .insert(messages)
       .values({
@@ -855,6 +909,7 @@ chatsRouter.post('/:chatId/messages', async (request, response) => {
   })
 })
 
+// La edición comprueba el autor y el chat del mensaje antes de reemplazar su contenido.
 chatsRouter.patch('/:chatId/messages/:messageId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -891,6 +946,8 @@ chatsRouter.patch('/:chatId/messages/:messageId', async (request, response) => {
   response.json({ message: updated })
 })
 
+// La eliminación se autoriza con los permisos del recurso y mantiene coherencia con sus
+// referencias.
 chatsRouter.delete(
   '/:chatId/messages/:messageId',
   async (request, response) => {
@@ -928,6 +985,7 @@ chatsRouter.delete(
   },
 )
 
+// Avanzamos la marca de lectura y sus recibos sobre mensajes accesibles para esta persona.
 chatsRouter.post('/:chatId/read', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -959,6 +1017,8 @@ chatsRouter.post('/:chatId/read', async (request, response) => {
   }
 
   const notificationsRead = await db.transaction(async (transaction) => {
+    // La marca de lectura y los recibos avanzan juntos, junto a los avisos relacionados que
+    // dejan de estar pendientes.
     const visibleMessageIds = boundaryMessage
       ? transaction
           .select({ id: messages.id })
@@ -1032,6 +1092,7 @@ chatsRouter.post('/:chatId/read', async (request, response) => {
   })
 })
 
+// Las tareas colaborativas se leen dentro de la frontera de participación del chat.
 chatsRouter.get('/:chatId/tasks', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -1039,6 +1100,7 @@ chatsRouter.get('/:chatId/tasks', async (request, response) => {
   response.json({ tasks: await loadTasks(chatId) })
 })
 
+// Una tarea asignada debe quedar vinculada al chat y a participantes válidos.
 chatsRouter.post('/:chatId/tasks', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -1047,6 +1109,8 @@ chatsRouter.post('/:chatId/tasks', async (request, response) => {
   const assignedToId = input.assignedToId ?? currentUser.id
   await requireActiveParticipant(chatId, assignedToId)
   const task = await db.transaction(async (transaction) => {
+    // La tarea y el mensaje que anuncia su creación deben quedar vinculados a la misma
+    // operación.
     const [created] = await transaction
       .insert(tasks)
       .values({
@@ -1087,6 +1151,7 @@ chatsRouter.post('/:chatId/tasks', async (request, response) => {
   response.status(201).json({ task })
 })
 
+// La actualización revisa permisos y responsable antes de guardar el estado nuevo de la tarea.
 chatsRouter.patch('/:chatId/tasks/:taskId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -1134,6 +1199,7 @@ chatsRouter.patch('/:chatId/tasks/:taskId', async (request, response) => {
   response.json({ task: updated })
 })
 
+// Solo una operación autorizada dentro del chat puede retirar la tarea compartida.
 chatsRouter.delete('/:chatId/tasks/:taskId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
@@ -1160,12 +1226,16 @@ chatsRouter.delete('/:chatId/tasks/:taskId', async (request, response) => {
   response.status(204).send()
 })
 
+// Encuesta, opciones y mensaje se crean juntos para no dejar elementos sueltos si falla la
+// operación.
 chatsRouter.post('/:chatId/polls', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const chatId = parseId(request.params.chatId)
   const input = parseBody(pollCreateSchema, request.body)
   await requireActiveParticipant(chatId, currentUser.id)
   const pollId = await db.transaction(async (transaction) => {
+    // Mensaje, encuesta y opciones se guardan juntos para evitar una encuesta sin contenido o
+    // sin opciones.
     const [message] = await transaction
       .insert(messages)
       .values({

@@ -1,3 +1,5 @@
+// La gestión administrativa utiliza una bandeja distinta de las solicitudes personales.
+
 import { apiRequest } from './base'
 
 export type SupportRequestStatus =
@@ -53,6 +55,7 @@ export type ManagedSupportRequest = {
   timeline: SupportRequestEvent[]
 }
 
+// La bandeja administrativa se consulta mediante una ruta distinta de las solicitudes propias.
 export async function getManagedSupportRequests() {
   const response = await apiRequest<{ requests: ManagedSupportRequest[] }>(
     '/kuco/requests/all',
@@ -60,6 +63,7 @@ export async function getManagedSupportRequests() {
   return response.requests
 }
 
+// Una respuesta puede añadir una nota, cambiar el estado o hacer ambas cosas juntas.
 export async function updateManagedSupportRequest(
   requestId: string,
   update: { status?: SupportRequestStatus; note?: string },

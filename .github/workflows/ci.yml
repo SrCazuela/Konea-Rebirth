@@ -1,5 +1,7 @@
+# La validación de GitHub relaciona resultados y código por el commit de cada ejecución.
 name: CI
 
+# Se comprueban los pushes a main y las propuestas de cambio antes de integrarlas.
 on:
   push:
     branches: [main]
@@ -12,6 +14,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # La base de CI es desechable y sus credenciales de prueba no corresponden a producción.
     services:
       postgres:
         image: postgres:17-alpine
@@ -30,6 +33,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://konea:konea@localhost:5432/konea_test
       CORS_ORIGIN: http://localhost:5173
+    # Instalamos las versiones del lockfile y comprobamos formato, análisis, tipos, migraciones, pruebas y build.
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -65,12 +69,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Las auditorías revisan dependencias de ejecución y herramientas de desarrollo por separado.
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=moderate --json > audit-runtime.json
 
       - name: Audit development and build dependencies
         run: npm audit --audit-level=moderate --json > audit-all.json
 
+      # Los registros se conservan también si falla un paso, identificados por el hash del commit.
       - name: Preserve validation evidence
         if: always()
         uses: actions/upload-artifact@v4

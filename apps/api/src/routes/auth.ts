@@ -1,3 +1,6 @@
+// Registro, acceso y cambios de identidad comparten las reglas de sesión y la protección de
+// contraseñas del servidor.
+
 import { eq, or } from 'drizzle-orm'
 import { Router, type Request } from 'express'
 import { rateLimit } from 'express-rate-limit'
@@ -20,7 +23,9 @@ import {
   setSessionCookie,
 } from '../security/session.js'
 
+// Normalizamos el correo y aplicamos su límite antes de usarlo como identidad de acceso.
 const emailSchema = z.string().trim().toLowerCase().email().max(320)
+// El identificador público se valida con el alfabeto y las longitudes que acepta la cuenta.
 const usernameSchema = z
   .string()
   .trim()
@@ -31,6 +36,7 @@ const usernameSchema = z
     message: 'Username may only contain letters, numbers, dots and underscores',
   })
 
+// El registro admite datos de estudiante validados; los privilegios no vienen de este cuerpo.
 const registrationSchema = z.strictObject({
   email: emailSchema,
   password: z.string().min(10).max(128),
@@ -38,11 +44,13 @@ const registrationSchema = z.strictObject({
   displayName: z.string().trim().min(2).max(100),
 })
 
+// Acotamos identificador y contraseña antes de buscar la cuenta y comprobar su hash.
 const loginSchema = z.strictObject({
   identifier: z.union([emailSchema, usernameSchema]),
   password: z.string().min(1).max(128),
 })
 
+// La edición de identidad incluye la contraseña actual como confirmación de la persona.
 const accountSchema = z.strictObject({
   email: emailSchema,
   username: usernameSchema,
@@ -50,11 +58,14 @@ const accountSchema = z.strictObject({
   currentPassword: z.string().min(1).max(128),
 })
 
+// La contraseña nueva debe cumplir el límite previsto y acompañarse de la actual.
 const passwordChangeSchema = z.strictObject({
   currentPassword: z.string().min(1).max(128),
   newPassword: z.string().min(10).max(128),
 })
 
+// El cupo se calcula por cuenta autenticada para limitar esta operación sin mezclar usuarios de
+// la misma conexión.
 const accountWriteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -71,14 +82,16 @@ const accountWriteLimiter = rateLimit({
 
 type AuthTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
+// Comprobamos la contraseña actual y volvemos a validar la sesión después de bloquear la
+// cuenta.
 async function verifyAccountChange(
   transaction: AuthTransaction,
   userId: string,
   request: Request,
   password: string,
 ) {
-  // Account changes and login serialize on the same user row. Recheck the
-  // session after obtaining the lock: another change may just have revoked it.
+  // El acceso y los cambios de cuenta comparten el bloqueo de esta fila.
+  // Después de obtenerlo, revisamos la sesión por si otra petición la revocó.
   const [credentials] = await transaction
     .select({ passwordHash: users.passwordHash, status: users.status })
     .from(users)
@@ -107,6 +120,7 @@ async function verifyAccountChange(
   }
 }
 
+// Revocamos las sesiones anteriores y creamos la que continuará usando este navegador.
 async function rotateAccountSessions(
   transaction: AuthTransaction,
   userId: string,
@@ -115,6 +129,7 @@ async function rotateAccountSessions(
   return createSession(userId, transaction)
 }
 
+// Acotamos la frecuencia de esta operación para no dejarla abierta a una ráfaga de peticiones.
 const authWriteLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -130,6 +145,8 @@ const authWriteLimiter = rateLimit({
 
 export const authRouter = Router()
 
+// Cuenta, perfil y sesión se preparan juntos; los campos de rol del cliente no conceden
+// privilegios.
 authRouter.post('/register', authWriteLimiter, async (request, response) => {
   const input = parseBody(registrationSchema, request.body)
   const passwordHash = await hashPassword(input.password)
@@ -138,6 +155,8 @@ authRouter.post('/register', authWriteLimiter, async (request, response) => {
 
   try {
     user = await db.transaction(async (transaction) => {
+      // Usuario, perfil y sesión se confirman juntos; si falla el registro no debe quedar una
+      // cuenta incompleta.
       const [createdUser] = await transaction
         .insert(users)
         .values({
@@ -196,10 +215,13 @@ authRouter.post('/register', authWriteLimiter, async (request, response) => {
   response.status(201).json({ user })
 })
 
+// Buscamos por correo o usuario y comprobamos el hash antes de emitir una sesión nueva.
 authRouter.post('/login', authWriteLimiter, async (request, response) => {
   const input = parseBody(loginSchema, request.body)
 
   const { user, session } = await db.transaction(async (transaction) => {
+    // La sesión se emite sobre las credenciales releídas bajo el bloqueo que coordina acceso y
+    // cambios de cuenta.
     const [credentials] = await transaction
       .select({
         id: users.id,
@@ -238,8 +260,8 @@ authRouter.post('/login', authWriteLimiter, async (request, response) => {
 
     const session = await createSession(credentials.id, transaction)
     const user = await findUserBySession(session.token, transaction)
-    // A username/email can change while this request waits for the row lock.
-    // Validate against the fresh profile before committing its session.
+    // Mientras esperamos el bloqueo pueden cambiar el usuario o el correo.
+    // Comprobamos el perfil actualizado antes de confirmar la nueva sesión.
     if (
       !user ||
       (input.identifier !== user.email && input.identifier !== user.username)
@@ -257,6 +279,8 @@ authRouter.post('/login', authWriteLimiter, async (request, response) => {
   response.json({ user })
 })
 
+// Cambiar correo o usuario requiere confirmar la contraseña actual y resolver conflictos sin
+// dejar cambios parciales.
 authRouter.patch(
   '/account',
   requireAuthentication,
@@ -267,6 +291,8 @@ authRouter.patch(
     let result
     try {
       result = await db.transaction(async (transaction) => {
+        // Correo, usuario y renovación de sesiones se confirman juntos para no dejar una
+        // identidad a medio cambiar.
         await verifyAccountChange(
           transaction,
           currentUser.id,
@@ -306,6 +332,8 @@ authRouter.patch(
   },
 )
 
+// La clave nueva se guarda junto a la revocación de sesiones para que la anterior deje de
+// permitir acceso.
 authRouter.post(
   '/password',
   requireAuthentication,
@@ -315,6 +343,7 @@ authRouter.post(
     const input = parseBody(passwordChangeSchema, request.body)
     const passwordHash = await hashPassword(input.newPassword)
     const session = await db.transaction(async (transaction) => {
+      // Guardamos el hash nuevo y renovamos las sesiones en la misma operación.
       await verifyAccountChange(
         transaction,
         currentUser.id,
@@ -341,6 +370,7 @@ authRouter.post(
   },
 )
 
+// La interfaz recibe el perfil de la sesión comprobada por el middleware.
 authRouter.get('/me', async (request, response) => {
   const token = readSessionToken(request)
 
@@ -362,6 +392,8 @@ authRouter.get('/me', async (request, response) => {
   response.json({ user })
 })
 
+// Revocamos el token del servidor y retiramos la cookie, en lugar de limitar la salida a la
+// interfaz.
 authRouter.post('/logout', async (request, response) => {
   const token = readSessionToken(request)
 

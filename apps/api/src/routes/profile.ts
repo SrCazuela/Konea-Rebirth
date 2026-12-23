@@ -1,3 +1,6 @@
+// El perfil editable incluye portafolio y medios propios; la identidad de acceso se modifica
+// por la ruta de cuenta.
+
 import { eq } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -31,6 +34,7 @@ const nullableUrl = z
 
 const optionalUrl = nullableUrl.optional()
 
+// Cada formación del portafolio mantiene sus campos y longitudes dentro de límites conocidos.
 const educationSchema = z
   .strictObject({
     id: z.string().uuid(),
@@ -49,6 +53,8 @@ const educationSchema = z
     { message: 'El año de término debe ser posterior al de inicio.' },
   )
 
+// Los proyectos validan texto, fechas y enlaces antes de comprobar la propiedad de sus
+// imágenes.
 const projectSchema = z.strictObject({
   id: z.string().uuid(),
   title: z.string().trim().min(2).max(120),
@@ -61,6 +67,7 @@ const projectSchema = z.strictObject({
   technologies: z.array(z.string().trim().min(1).max(30)).max(12),
 })
 
+// Los logros y certificaciones admiten sus datos y medios con límites de entrada definidos.
 const achievementSchema = z.strictObject({
   id: z.string().uuid(),
   title: z.string().trim().min(2).max(160),
@@ -78,6 +85,8 @@ const achievementSchema = z.strictObject({
 const uniqueEntryIds = <T extends { id: string }>(entries: T[]) =>
   new Set(entries.map((entry) => entry.id)).size === entries.length
 
+// El perfil valida también el catálogo y los límites del portafolio, no solo los campos de
+// texto.
 const updateProfileSchema = z.strictObject({
   username: z
     .string()
@@ -122,10 +131,13 @@ export const profileRouter = Router()
 
 profileRouter.use(requireAuthentication)
 
+// La interfaz obtiene los valores permitidos de institución, sede y carrera para sus búsquedas.
 profileRouter.get('/catalog', (_request, response) => {
   response.json({ catalog: profileCatalog })
 })
 
+// La edición valida catálogo, portafolio y archivos propios; los cambios de identidad tienen su
+// confirmación aparte.
 profileRouter.patch('/', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const parsedInput = parseBody(updateProfileSchema, request.body)
@@ -139,8 +151,8 @@ profileRouter.patch('/', async (request, response) => {
       'Cambia tu nombre de usuario desde Configuración de cuenta y confirma tu contraseña actual.',
     )
   }
-  // Older clients send the unchanged username with profile updates. Accept it
-  // without writing the identity field or reverting a concurrent account edit.
+  // Los clientes anteriores incluyen el usuario sin cambios al guardar el perfil.
+  // Lo aceptamos sin reescribir la identidad ni revertir una edición simultánea.
   const { username: _username, ...profileInput } = parsedInput
   const institution = canonicalCatalogValue(
     parsedInput.institution,

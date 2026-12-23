@@ -1,3 +1,6 @@
+// La revisión de publicaciones se reserva a moderación y administración; el estado se decide en
+// la API.
+
 import { eq } from 'drizzle-orm'
 import { Router } from 'express'
 import { z } from 'zod'
@@ -12,6 +15,7 @@ import {
 } from '../middleware/authentication.js'
 import { getModerationPosts, getPostForUser } from '../services/post-service.js'
 
+// La decisión de revisión se restringe a los estados admitidos y su comentario acotado.
 const moderationDecisionSchema = z
   .strictObject({
     status: z.enum(['approved', 'rejected']),
@@ -38,6 +42,7 @@ export const moderationRouter = Router()
 
 moderationRouter.use(requireAuthentication, requireModerator)
 
+// La cola filtra publicaciones por su estado de revisión para los roles autorizados.
 moderationRouter.get('/posts', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const parsedStatus = moderationStatusFilterSchema.safeParse(
@@ -55,6 +60,7 @@ moderationRouter.get('/posts', async (request, response) => {
   })
 })
 
+// Guardamos la decisión de moderación y avisamos al autor sin aceptar un estado arbitrario.
 moderationRouter.patch('/posts/:postId', async (request, response) => {
   const currentUser = getAuthenticatedUser(response)
   const postId = parseId(request.params.postId)

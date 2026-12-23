@@ -1,5 +1,6 @@
-# Only the API is deployed here. Sites hosts the frontend; PostgreSQL and a
-# PRIVATE object-storage bucket live in Neon. No paid database/disk is created.
+# Aquí se configura la API. Sites sirve la web y Neon aloja PostgreSQL y
+# el bucket privado de adjuntos; este archivo no crea una base ni un disco de pago.
+# La API se despliega como contenedor y su disponibilidad se consulta por el endpoint de salud.
 services:
   - type: web
     name: konea-capstone-api
@@ -9,7 +10,9 @@ services:
     dockerfilePath: ./Dockerfile.api
     dockerContext: .
     healthCheckPath: /api/v1/health
+    # Los cambios del repositorio no se publican automáticamente: el despliegue se inicia por separado.
     autoDeployTrigger: off
+    # Los valores públicos quedan aquí; las variables sync:false se configuran como secretos en Render.
     envVars:
       - key: NODE_ENV
         value: production

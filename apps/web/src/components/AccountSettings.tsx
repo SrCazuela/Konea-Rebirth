@@ -1,3 +1,5 @@
+// La configuración separa datos de cuenta, contraseña y cierre de sesión.
+
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ApiClientError,
@@ -23,6 +25,7 @@ const fieldMessages: FieldErrors = {
   newPassword: 'Usa una contraseña de entre 10 y 128 caracteres.',
 }
 
+// Los errores por campo se separan del aviso general para señalar dónde corregir el formulario.
 function readError(error: unknown, fallback: string) {
   if (!(error instanceof ApiClientError))
     return { message: fallback, fields: {} }
@@ -45,6 +48,7 @@ function readError(error: unknown, fallback: string) {
   return { message: messages[error.code] ?? error.message ?? fallback, fields }
 }
 
+// Los iconos acompañan el texto; no sustituyen los nombres de las opciones de cuenta.
 function SettingsIcon({ kind }: { kind: 'account' | 'password' | 'logout' }) {
   const paths: Record<typeof kind, ReactNode> = {
     account: (
@@ -76,6 +80,7 @@ function SettingsIcon({ kind }: { kind: 'account' | 'password' | 'logout' }) {
   )
 }
 
+// Cada contraseña tiene su propio control de visibilidad y su mensaje de ayuda.
 function PasswordField({
   id,
   label,
@@ -143,6 +148,7 @@ function PasswordField({
   )
 }
 
+// Datos de cuenta, contraseña y salida mantienen estados de guardado independientes.
 export function AccountSettings({
   user,
   onUserChange,
@@ -179,12 +185,14 @@ export function AccountSettings({
     normalizedAccount.username !== user.username ||
     normalizedAccount.email !== user.email
 
+  // El foco se mueve después del render para que el campo con error ya exista en pantalla.
   function focusField(suffix: string) {
     window.requestAnimationFrame(() => {
       document.getElementById(`${id}-${suffix}`)?.focus()
     })
   }
 
+  // Validamos lo editable y guardamos la cuenta sin descartar la sesión ante un fallo temporal.
   async function saveAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || !changed) return
@@ -221,6 +229,7 @@ export function AccountSettings({
     }
   }
 
+  // La comparación de ambas claves se hace antes de pedir al servidor el cambio autenticado.
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
@@ -266,6 +275,7 @@ export function AccountSettings({
     }
   }
 
+  // Si la salida falla, dejamos la cuenta visible para que el usuario pueda reintentarlo.
   async function signOut() {
     if (busy) return
     setLogoutError('')
@@ -283,6 +293,7 @@ export function AccountSettings({
 
   return (
     <section className="account-settings" aria-labelledby={`${id}-title`}>
+      {/* La introducción explica el alcance privado de estos cambios. */}
       <div className="account-settings__intro">
         <div>
           <span className="account-settings__eyebrow">
@@ -297,6 +308,7 @@ export function AccountSettings({
           <SettingsIcon kind="password" /> Ajustes privados
         </span>
       </div>
+      {/* Las tarjetas se reparten entre columnas cuando hay espacio. */}
       <div className="account-settings__grid">
         <section
           className="account-settings__card"
@@ -414,6 +426,7 @@ export function AccountSettings({
                 error={accountFields.currentPassword}
                 hint="Confirma tu contraseña para guardar estos datos."
               />
+              {/* La ayuda de seguridad acompaña el formulario de contraseña. */}
               <p className="account-settings__security-note">
                 <SettingsIcon kind="password" /> Al guardar, se cerrarán las
                 sesiones abiertas en otros dispositivos.
@@ -523,6 +536,7 @@ export function AccountSettings({
           </form>
         </section>
       </div>
+      {/* El cierre de sesión mantiene su propia zona de acción. */}
       <section
         className="account-settings__card account-settings__session"
         aria-labelledby={`${id}-session-title`}

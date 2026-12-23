@@ -1,3 +1,6 @@
+// La demo pública sirve la web compilada y la API detrás de una protección adicional, con
+// límites propios para la presentación.
+
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
@@ -15,12 +18,14 @@ type DemoAppOptions = {
 
 const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
+// Comparamos la ruta resuelta con su directorio permitido para impedir que un archivo escape de
+// esa carpeta.
 function isInside(directory: string, candidate: string) {
   const path = relative(directory, candidate)
   return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
-/** Kept separate from createApp so tests and failed validation never connect to a DB. */
+/** La validación de la demo queda separada para no abrir PostgreSQL si falla su configuración. */
 export function createDemoApp({
   configuration,
   webDirectory,
@@ -62,7 +67,7 @@ export function createDemoApp({
     next()
   })
 
-  // Host is supplied by cloudflared, never trust X-Forwarded-Host from a visitor.
+  // cloudflared aporta Host; no aceptamos un X-Forwarded-Host inventado por el visitante.
   app.use((request, response, next) => {
     if (request.get('host')?.toLowerCase() !== publicUrl.host) {
       response.status(421).json({ error: { code: 'DEMO_HOST_REJECTED' } })
@@ -137,8 +142,8 @@ export function createDemoApp({
     next()
   })
 
-  // A shared presentation link must not turn the owner's paid AI key into an
-  // unlimited public endpoint. Only message generation consumes this allowance.
+  // Compartir la demo no debe abrir consumo ilimitado de la IA del propietario.
+  // El cupo se aplica a generar mensajes, sin bloquear las lecturas del chat.
   app.use(
     rateLimit({
       windowMs: 15 * 60 * 1_000,
@@ -232,7 +237,8 @@ export function createDemoApp({
   app.use((_request, response) => {
     response.status(404).json({ error: { code: 'NOT_FOUND' } })
   })
-  // Do not use Express' default HTML handler: production errors must not expose paths.
+  // El error se devuelve como JSON para no exponer rutas internas con la página HTML de
+  // Express.
   app.use(
     (
       _error: unknown,

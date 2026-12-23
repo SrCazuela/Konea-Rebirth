@@ -1,3 +1,5 @@
+// La descarga oficial y la apertura del cliente se limitan a destinos conocidos.
+
 export function normalizeFocusBuddyDownloadUrl(value: unknown) {
   if (typeof value !== 'string' || !value.trim()) return null
 
@@ -23,6 +25,7 @@ export function normalizeFocusBuddyDownloadUrl(value: unknown) {
   }
 }
 
+// El dominio local selecciona el canal de desarrollo; el resto utiliza el oficial.
 export function getFocusBuddyDesktopChannel(hostname: string) {
   const normalizedHostname = hostname.trim().toLowerCase().replace(/\.$/, '')
   return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(normalizedHostname)
@@ -30,13 +33,15 @@ export function getFocusBuddyDesktopChannel(hostname: string) {
     : 'production'
 }
 
-// Only opens the matching installed program. No session or endpoint enters this URL.
+// El enlace sólo abre el programa del canal correspondiente; no incluye sesión ni dirección de la API.
+// El enlace abre el canal instalado correspondiente sin transportar cuenta ni credenciales.
 export function getFocusBuddyLaunchUrl(hostname: string) {
   return getFocusBuddyDesktopChannel(hostname) === 'local'
     ? 'konea-focusbuddy-local://open'
     : 'konea-focusbuddy://open'
 }
 
+// La presencia del puente distingue el cliente de escritorio de un navegador normal.
 export function isFocusBuddyDesktopRuntime(bridge: unknown) {
   return typeof bridge === 'object' && bridge !== null
 }
